@@ -1,0 +1,26 @@
+# Per-project Python virtual environments (uv venv) — large, reproducible
+# from requirements.txt / README.md install commands.
+.venv/
+
+# Per-project conda environments (stplanr, movetk) — large, reproducible
+# from the commands in each project's README.md.
+.conda-env/
+
+# movetk: cloned upstream source (git clone --recursive) and CMake build
+# output — both reproducible via movetk/README.md and movetk/build.sh.
+movetk/src-repo/
+movetk/build/
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# OS cruft
+.DS_Store
+
+# R
+.Rhistory
+.RData
