@@ -1,0 +1,116 @@
+fastmob_function,HuMobi,MovingPandas,PTRAIL,PyMove,scikit-mobility,stplanr,trackintel,Tracktable,TransBigData,MoveTK,category
+distance_straight_line,,TrajectoryCollection.add_distance,KinematicFeatures.create_distance_from_start_column,,skmob.measures.individual.distance_straight_line,,,geomath.end_to_end_distance,,,individual measure
+home_location,,,,join_with_home_by_id,skmob.measures.individual.home_location,,,,mobile_identify_home,,individual measure
+jump_lengths,humobi.measures.collective.jump_lengths,TrajectoryCollection.add_distance,KinematicFeatures.create_distance_column,,skmob.measures.individual.jump_lengths,,geogr.calculate_distance_matrix / Positionfixes.calculate_distance_matrix,geomath.distance,getdistance,movetk::geom::ComputeLength,individual measure
+k_radius_of_gyration,,,,,skmob.measures.individual.k_radius_of_gyration,,,,,,individual measure
+max_distance_from_home,,,,,skmob.measures.individual.max_distance_from_home,,,,,,individual measure
+maximum_distance,,"TrajectoryCollection.add_distance (derived, max of)",,,skmob.measures.individual.maximum_distance,,,,,,individual measure
+number_of_locations,humobi.measures.individual.num_of_distinct_locations,,KinematicFeatures.get_number_of_locations,,skmob.measures.individual.number_of_locations,,,,,,individual measure
+number_of_visits,,,,,skmob.measures.individual.number_of_visits,,,,,,individual measure
+radius_of_gyration,humobi.measures.individual.radius_of_gyration,,,,skmob.measures.individual.radius_of_gyration,,metrics.radius_gyration,geomath.radius_of_gyration,,,individual measure
+waiting_times,humobi.measures.individual.waiting_times,TrajectoryCollection.add_timedelta,,,skmob.measures.individual.waiting_times,,,,,,individual measure
+random_entropy,humobi.measures.individual.random_entropy,,,,skmob.measures.individual.random_entropy,,,,,,individual measure
+uncorrelated_entropy,humobi.measures.individual.unc_entropy,,,,skmob.measures.individual.uncorrelated_entropy,,,,,,individual measure
+real_entropy,humobi.measures.individual.real_entropy,,,,skmob.measures.individual.real_entropy,,,,,,individual measure
+trajectory_entropy,,,,,,,,,entropy,,individual measure
+trajectory_predictability,humobi.measures.individual.real_predictability,,,,,,,,,,individual measure
+location_frequency,humobi.measures.individual.visitation_frequency,,,,skmob.measures.individual.location_frequency,,,,,,individual measure
+individual_mobility_network,,,,,skmob.measures.individual.individual_mobility_network,,,,,,individual measure
+recency_rank,,,,,skmob.measures.individual.recency_rank,,,,,,individual measure
+frequency_rank,,,,,skmob.measures.individual.frequency_rank,,,,,,individual measure
+regularity,humobi.measures.individual.regularity,,,,,,,,,,individual measure
+mean_area_volume,,,,,,,,,,,individual measure
+diversity,,,,,,,,,,,individual measure
+fast_diversity,,,,,,,,,,,individual measure
+mean_square_displacement,humobi.measures.individual.mean_square_displacement,,,,skmob.measures.collective.mean_square_displacement,,,,,,collective measure
+visits_per_location,humobi.measures.individual.visitation_frequency,,,,skmob.measures.collective.visits_per_location,,,,,,collective measure
+homes_per_location,,,,,skmob.measures.collective.homes_per_location,,,,,,collective measure
+visits_per_time_unit,,,,,skmob.measures.collective.visits_per_time_unit,,,,,,collective measure
+random_location_entropy,,,,,skmob.measures.collective.random_location_entropy,,,,,,collective measure
+uncorrelated_location_entropy,,,,,skmob.measures.collective.uncorrelated_location_entropy,,,,,,collective measure
+od_matrix,humobi.measures.collective.flows,,,,,od_to_odmatrix / odmatrix_to_od,,,odagg_grid / odagg_shape,,collective measure
+od_metrics_per_area,,,,,,,,,,,collective measure
+common_part_of_commuters,,,,,skmob.measures.evaluation.common_part_of_commuters,,,,,,collective measure
+common_part_of_commuters_distance,,,,,skmob.measures.evaluation.common_part_of_commuters_distance,,,,,,collective measure
+common_part_of_links,,,,,skmob.measures.evaluation.common_part_of_links,,,,,,collective measure
+od_matrix_common_part_of_commuters,,,,,,,,,,,collective measure
+trajectory_common_part_of_commuters,,,,,,,,,,,collective measure
+trajectory_common_part_of_commuters_multi,,,,,,,,,,,collective measure
+discover_daily_motifs_from_agents,,,,,,,,,,,motif / activity
+compute_daily_motifs_distribution,,,,,,,,,,,motif / activity
+motif_distribution_jensen_shannon_divergence,,,,,,,,,,,motif / activity
+daily_activity_distribution,,,,,,,,,"plot_activity (visual only, no distribution function)",,motif / activity
+activity_transition_matrix,,,,,,,,,,,motif / activity
+activity_transition_matrix_jensen_shannon_divergence,,,,,,,,,,,motif / activity
+activity_distribution_jensen_shannon_divergence,,,,,,,,,,,motif / activity
+visit_purpose_distribution,,,,,,,,,,,motif / activity
+fit_visitation_law,,,,,,,,,,,visitation-law fitting
+fit_values_to_truncated_powerlaw,,,,,,,,,,,visitation-law fitting
+log_truncated_powerlaw,,,,,,,,,,,visitation-law fitting
+visitation_law_curve,,,,,,,,,,,visitation-law fitting
+bin_visitation_law_data,,,,,,,,,,,visitation-law fitting
+compute_visitation_law_data,,,,,,,,,,,visitation-law fitting
+stvd_emd,,,,,,,,,,,visitation-law fitting
+r_squared,,,,,skmob.measures.evaluation.r_squared,,,,,,evaluation / statistics
+rmse,,,,,skmob.measures.evaluation.rmse,,,,,,evaluation / statistics
+nrmse,,,,,skmob.measures.evaluation.nrmse,,,,,,evaluation / statistics
+mse,,,,,skmob.measures.evaluation.mse,,,,,,evaluation / statistics
+max_error,,,,,skmob.measures.evaluation.max_error,,,,,,evaluation / statistics
+information_gain,,,,,skmob.measures.evaluation.information_gain,,,,,,evaluation / statistics
+pearson_correlation,,,,,skmob.measures.evaluation.pearson_correlation,,,,,,evaluation / statistics
+spearman_correlation,,,,,skmob.measures.evaluation.spearman_correlation,,,,,,evaluation / statistics
+kullback_leibler_divergence,,,,,skmob.measures.evaluation.kullback_leibler_divergence,,,,,,evaluation / statistics
+jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
+wasserstein_distance,,,,,,,,,,,evaluation / statistics
+column_distribution_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
+column_distribution_wasserstein_distance,,,,,,,,,,,evaluation / statistics
+histogram_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
+matrix_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
+profile_metric_wasserstein_distance,,,,,,,,,,,evaluation / statistics
+radius_of_gyration_wasserstein_distance,,,,,,,,,,,evaluation / statistics
+time_bin_matrix_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
+visits_per_user_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
+visits_per_user_wasserstein_distance,,,,,,,,,,,evaluation / statistics
+dwell_time_wasserstein_distance,,,,,,,,,,,evaluation / statistics
+filter,,OutlierCleaner / SpeedSplitter,Filters.filter_by_max_speed (and other filter_by_* variants),clean_gps_jumps_by_distance,skmob.preprocessing.filtering.filter,,preprocessing.util.applyParallel + geogr.filter.spatial_filter,,,movetk::outlierdetection::OutlierDetection (Greedy/SmartGreedy/OutputSensitive/Zheng),preprocessing
+compress,,MinDistanceGeneralizer.generalize,"preprocessing.filters (redundant-point removal, no direct compress)",preprocessing.compression.compress,skmob.preprocessing.compression.compress,,,,,movetk::simplification::DouglasPeucker / ImaiIri / Agarwal / ChanChin,preprocessing
+stay_locations,humobi.preprocessing.filters.stop_detection,TrajectoryStopDetector.get_stop_points,,preprocessing.stay_point_detection.create_or_update_move_and_stop_by_radius,skmob.preprocessing.detection.stay_locations,,Positionfixes.generate_staypoints,,traj_stay_move / mobile_stay_duration,"movetk::segmentation::BrownianBridge (stop model, not point detector)",preprocessing
+cluster,,,,clustering.dbscan_clustering,skmob.preprocessing.clustering.cluster,,,cluster_trajectories / compute_cluster_labels (DBSCAN over trajectories),,movetk::clustering::SubTrajectoryClustering,preprocessing
+cdr_to_trips_df,,,,,,,,,,,preprocessing
+cdr_to_visitation_df,,,,,,,,,,,preprocessing
+Gravity,,,,,skmob.models.gravity.Gravity,,,,,,model
+Radiation,,,,,skmob.models.radiation.Radiation,,,,,,model
+EPR,,,,,skmob.models.epr.EPR,,,,,,model
+DensityEPR,,,,,skmob.models.epr.DensityEPR,,,,,,model
+SpatialEPR,,,,,skmob.models.epr.SpatialEPR,,,,,,model
+Ditras,,,,,skmob.models.epr.Ditras,,,,,,model
+GeoSim,,,,,skmob.models.geosim.GeoSim,,,,,,model
+STS_epr,,,,,skmob.models.sts_epr.STS_epr,,,,,,model
+MarkovDiaryGenerator,"markovian_sequences_generator (sequence-level, not full diary model)",,,,skmob.models.markov_diary_generator.MarkovDiaryGenerator,,,,,,model
+compute_distance_matrix,,,,,skmob.models.gravity.compute_distance_matrix / skmob.models.sts_epr.compute_distance_matrix,,geogr.calculate_distance_matrix,,,,model
+compute_od_matrix,,,,,skmob.models.epr.compute_od_matrix,od_to_odmatrix,,,odagg_grid / odagg_shape,,model
+exponential_deterrence_func,,,,,skmob.models.gravity.exponential_deterrence_func,,,,,,model
+powerlaw_deterrence_func,,,,,skmob.models.gravity.powerlaw_deterrence_func,,,,,,model
+ci,,,,,skmob.models.gravity.ci,,,,,,model
+LocationAttack,,,,,skmob.privacy.attacks.LocationAttack,,,,,,privacy
+LocationSequenceAttack,,,,,skmob.privacy.attacks.LocationSequenceAttack,,,,,,privacy
+LocationTimeAttack,,,,,skmob.privacy.attacks.LocationTimeAttack,,,,,,privacy
+LocationFrequencyAttack,,,,,skmob.privacy.attacks.LocationFrequencyAttack,,,,,,privacy
+LocationProbabilityAttack,,,,,skmob.privacy.attacks.LocationProbabilityAttack,,,,,,privacy
+LocationProportionAttack,,,,,skmob.privacy.attacks.LocationProportionAttack,,,,,,privacy
+UniqueLocationAttack,,,,,skmob.privacy.attacks.UniqueLocationAttack,,,,,,privacy
+HomeWorkAttack,,,,,skmob.privacy.attacks.HomeWorkAttack,,,,,,privacy
+tessellate_squared,humobi.misc.create_grid,,,grid.create_all_polygons_on_grid,skmob.tessellation.tilers.SquaredTessellationTiler,,,,area_to_grid / GPS_to_grids_rect,,tessellation
+tessellate_voronoi,,,,,skmob.tessellation.tilers.VoronoiTessellationTiler,,,,,,tessellation
+tessellate_h3,,,,,skmob.tessellation.tilers.H3TessellationTiler,,,,"geohash_togrid (geohash, not H3, but same purpose)",,tessellation
+bbox_from_name,,,,,skmob.utils.utils.bbox_from_name,geo_bb,,,,,tessellation
+bbox_from_points,,,,,skmob.utils.utils.bbox_from_points,bb2poly / bbox_scale,,,area_to_params,,tessellation
+read,,,,,skmob.read (TrajDataFrame.from_file),,io.read_positionfixes_csv (and read_*_csv/gpd/postgis family),rw.load / TrajectoryReaderTerrestrial,,movetk::io::TrajectoryReader / ProbeReader,io
+write,,,,,skmob.write (TrajDataFrame.to_file),,io.write_positionfixes_csv (and write_*_csv/postgis family),TrajectoryWriterTerrestrial,,movetk::io::TrajectoryWriterTerrestrial (domain writer),io
+load_geolife_trajectories,,,,,skmob.io.file.load_geolife_trajectories,,,,,,io
+load_dataset,,,,,skmob.data.load.DatasetBuilder.prepare,,,data_directory (path to bundled tracktable-data example datasets),,,dataset loading
+list_datasets,,,,,skmob.data.load.list_datasets,,,,,,dataset loading
+get_dataset_info,,,,,skmob.data.load.get_dataset_info,,,,,,dataset loading
+is_arrow_backed,,,,,,,,,,,utility
+sort_by_uid_and_datetime,,,,"MoveDataFrame.sort_values (generic pandas override, not mobility-specific)",skmob.core.trajectorydataframe.sort_by_uid_and_datetime,,,,,,utility
+timezone_conversion,,,,,skmob.core.trajectorydataframe.timezone_conversion,,preprocessing.util (timezone handling helpers),,,,utility

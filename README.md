@@ -48,6 +48,18 @@ instead. `movetk` (C++, no runtime reflection) uses
 `scripts/extract_cpp_api.py`, a static regex scan of the header tree — see
 that file's own intro for what that approach can and can't capture.
 
+## fastmob API comparison
+
+[`FASTMOB_API_COMPARISION.csv`](FASTMOB_API_COMPARISION.csv) maps every
+fastmob function (rows) against its closest-match function in each of the
+10 libraries above (columns) — empty where no close match exists.
+[`FASTMOB_API_COMPARISION.md`](FASTMOB_API_COMPARISION.md) has the stats:
+per-library and per-category coverage, which fastmob functions are most
+distinctive (matched nowhere else), and which are near-universal primitives
+across the field. Regenerate both via `scripts/build_api_comparison.py`
+(the mapping itself lives in that script, not the CSV — don't hand-edit the
+CSV directly).
+
 ## Conventions
 
 - Python projects: `uv venv .venv --python 3.11` (Python 3.9 for `pymove`,
