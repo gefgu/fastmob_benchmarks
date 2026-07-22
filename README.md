@@ -10,9 +10,11 @@ install/usage/docs notes for future agentic sessions.
 **Current status (2026-07-21):** every project below has an installed,
 working environment, a verified-passing minimal example, and an
 `API_COVERAGE.md` documenting its public API (functions/classes, expected
-input shape, and output — see "API coverage" below). No real benchmark
-datasets are wired in yet (that's the next phase — see `data/`, currently
-empty).
+input shape, and output — see "API coverage" below). The Brightkite
+check-in dataset is wired in under `data/` (raw + presorted size-sliced
+CSVs, gitignored/reproducible via `benchmarks/jump_lengths/prepare_data.py`)
+and powers the first real speed comparison — see "Performance benchmarks"
+below.
 
 ## Projects
 
@@ -60,6 +62,20 @@ across the field. Regenerate both via `scripts/build_api_comparison.py`
 (the mapping itself lives in that script, not the CSV — don't hand-edit the
 CSV directly).
 
+## Performance benchmarks
+
+[`benchmarks/jump_lengths/`](benchmarks/jump_lengths/) is the first real
+speed comparison: `jump_lengths` (the most widely-matched fastmob function,
+8/10 libraries per the CSV above) measured across all 8 matched libraries
+on the real Brightkite check-in dataset at 5 sizes, via `hyperfine` with a
+baseline-subtraction design to isolate compute-only time from
+process-startup/import overhead. fastmob's own numbers are cited from its
+existing benchmark results, not re-run. See
+[`benchmarks/jump_lengths/README.md`](benchmarks/jump_lengths/README.md)
+for the full methodology and
+[`benchmarks/jump_lengths/results/`](benchmarks/jump_lengths/results/) for
+the output.
+
 ## Conventions
 
 - Python projects: `uv venv .venv --python 3.11` (Python 3.9 for `pymove`,
@@ -82,6 +98,7 @@ CSV directly).
 `fastmob` already benchmarks itself against `scikit-mobility` and
 `movingpandas` directly (see `../fastmob/benchmarks/`). The other libraries
 here (HuMobi, PTRAIL, PyMove, trackintel, Tracktable, TransBigData, stplanr,
-MoveTK) broaden that comparison set. Nothing here currently touches
-`fastmob`'s own benchmark harness — these are just isolated environments per
-library, to be wired into real comparative benchmarks in a later phase.
+MoveTK) broaden that comparison set. `benchmarks/jump_lengths/` (see above)
+mimics fastmob's own dataset/sizing conventions and cites fastmob's
+existing results directly, so the two comparisons sit side by side without
+duplicating fastmob's benchmark runs.
