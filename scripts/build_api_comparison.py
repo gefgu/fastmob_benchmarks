@@ -227,11 +227,11 @@ ROWS = [
 # ---- preprocessing ----
 ("preprocessing", "filter", {
     "MovingPandas": "OutlierCleaner / SpeedSplitter",
-    "PTRAIL": "Filters.filter_by_max_speed (and other filter_by_* variants)",
+    "PTRAIL": "Filters.hampel_outlier_detection (fastmob's method=\"hampel\" ports this directly) / Filters.filter_by_max_speed (and other filter_by_* variants)",
     "PyMove": "clean_gps_jumps_by_distance",
     "scikit-mobility": "skmob.preprocessing.filtering.filter",
     "trackintel": "preprocessing.util.applyParallel + geogr.filter.spatial_filter",
-    "MoveTK": "movetk::outlierdetection::OutlierDetection (Greedy/SmartGreedy/OutputSensitive/Zheng)",
+    "MoveTK": "movetk::outlierdetection::OutlierDetection (fastmob's method=\"greedy\"/\"smart_greedy\"/\"zheng\" port Greedy/SmartGreedy/Zheng directly; OutputSensitive not yet implemented)",
 }),
 ("preprocessing", "compress", {
     "MovingPandas": "MinDistanceGeneralizer.generalize",
@@ -239,6 +239,13 @@ ROWS = [
     "PyMove": "preprocessing.compression.compress",
     "scikit-mobility": "skmob.preprocessing.compression.compress",
     "MoveTK": "movetk::simplification::DouglasPeucker / ImaiIri / Agarwal / ChanChin",
+}),
+("preprocessing", "simplify", {
+    "MovingPandas": "DouglasPeuckerGeneralizer / TopDownTimeRatioGeneralizer / MinDistanceGeneralizer / MinTimeDeltaGeneralizer / MaxDistanceGeneralizer (fastmob's method=\"douglas_peucker\"/\"top_down_time_ratio\"/\"min_distance\"/\"min_time_delta\"/\"max_distance\" port these directly)",
+    "MoveTK": "movetk::simplification::DouglasPeucker / ChanChin / ImaiIri (fastmob's method=\"chan_chin\"/\"imai_iri\" port these directly; Agarwal not yet implemented)",
+}),
+("preprocessing", "segment", {
+    "MovingPandas": "AngleChangeSplitter / ObservationGapSplitter / SpeedSplitter / StopSplitter / TemporalSplitter / ValueChangeSplitter (fastmob's method=\"angle_change\"/\"observation_gap\"/\"speed\"/\"stop\"/\"temporal\"/\"value_change\" port all six directly)",
 }),
 ("preprocessing", "stay_locations", {
     "HuMobi": "humobi.preprocessing.filters.stop_detection",

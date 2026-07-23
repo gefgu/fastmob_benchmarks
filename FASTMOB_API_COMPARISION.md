@@ -1,7 +1,7 @@
 # fastmob API Comparison — Stats
 
 Companion to [`FASTMOB_API_COMPARISION.csv`](FASTMOB_API_COMPARISION.csv):
-every public fastmob function/capability (115 rows, derived from
+every public fastmob function/capability (117 rows, derived from
 [`../fastmob/API_COVERAGE.md`](../fastmob/API_COVERAGE.md)) against its
 closest-match function in each of the 10 benchmark libraries in this repo.
 
@@ -45,32 +45,34 @@ python3 scripts/build_api_comparison.py
 
 ## Headline numbers
 
-- **115** fastmob functions/capabilities compared against **10** libraries
-  = **1,150** possible matches.
-- **145** cells filled (**12.6%** overall fill rate).
-- **36 / 115 (31%)** fastmob functions have **no match in any of the 10
+- **117** fastmob functions/capabilities compared against **10** libraries
+  = **1,170** possible matches (up from 115/1,150 — fastmob's new `simplify`
+  and `segment` functions added 2 rows; see "Capability areas fastmob
+  doesn't cover at all" below for what closed).
+- **148** cells filled (**12.6%** overall fill rate).
+- **36 / 117 (31%)** fastmob functions have **no match in any of the 10
   libraries** — these are where fastmob's API is most distinctive.
-- **scikit-mobility (skmob)** matches **74 / 115 (64.3%)** — by far the
+- **scikit-mobility (skmob)** matches **74 / 117 (63.2%)** — by far the
   highest, unsurprising since fastmob's naming and module layout
   deliberately mirror skmob's (see `../fastmob/README.md`: fastmob is
   positioned as a Rust-accelerated, backend-agnostic skmob-alike).
-- Excluding skmob, the next-best coverage is **HuMobi at 16 / 115 (13.9%)**,
-  then **TransBigData at 10 / 115 (8.7%)**.
+- Excluding skmob, the next-best coverage is **HuMobi at 16 / 117 (13.7%)**,
+  then **TransBigData at 10 / 117 (8.5%)**.
 
 ## Coverage per library
 
 | Library | Matches | Coverage |
 |---|---:|---:|
-| scikit-mobility | 74 / 115 | 64.3% |
-| HuMobi | 16 / 115 | 13.9% |
-| TransBigData | 10 / 115 | 8.7% |
-| trackintel | 8 / 115 | 7.0% |
-| MovingPandas | 7 / 115 | 6.1% |
-| PyMove | 7 / 115 | 6.1% |
-| Tracktable | 7 / 115 | 6.1% |
-| MoveTK | 7 / 115 | 6.1% |
-| PTRAIL | 5 / 115 | 4.3% |
-| stplanr | 4 / 115 | 3.5% |
+| scikit-mobility | 74 / 117 | 63.2% |
+| HuMobi | 16 / 117 | 13.7% |
+| TransBigData | 10 / 117 | 8.5% |
+| MovingPandas | 9 / 117 | 7.7% |
+| trackintel | 8 / 117 | 6.8% |
+| MoveTK | 8 / 117 | 6.8% |
+| PyMove | 7 / 117 | 6.0% |
+| Tracktable | 7 / 117 | 6.0% |
+| PTRAIL | 5 / 117 | 4.3% |
+| stplanr | 4 / 117 | 3.4% |
 
 **Read this carefully**: a low score is not a quality judgment. PTRAIL and
 stplanr score low because they're **narrowly scoped by design** (PTRAIL:
@@ -166,13 +168,13 @@ Point-to-point distance (`jump_lengths`) and stop/stay detection
 this whole domain — every library that does anything with raw GPS points
 implements some version of both.
 
-Distribution of match breadth across all 115 rows:
+Distribution of match breadth across all 117 rows:
 
 | Matched by N libraries | # of fastmob functions |
 |---:|---:|
 | 0 | 36 |
-| 1 | 49 |
-| 2 | 14 |
+| 1 | 50 |
+| 2 | 15 |
 | 3 | 6 |
 | 4 | 6 |
 | 5 | 1 |
@@ -180,7 +182,7 @@ Distribution of match breadth across all 115 rows:
 | 7 | 1 |
 | 8 | 1 |
 
-Most fastmob functions (49) are matched by exactly **one** other library —
+Most fastmob functions (50) are matched by exactly **one** other library —
 almost always scikit-mobility, since fastmob's naming mirrors it directly.
 45 of the 74 skmob matches have **no corroborating match anywhere else**,
 underscoring that fastmob's API surface is fundamentally "skmob's API,
@@ -194,7 +196,7 @@ section is the reverse: real, distinct analytical capabilities that appear
 in one or more of the 10 libraries with **no fastmob equivalent at all** —
 not just a differently-named version of something fastmob already does.
 Found by reviewing each library's full `API_COVERAGE.md` (not just the rows
-already captured in the CSV) for whole feature areas outside fastmob's 115
+already captured in the CSV) for whole feature areas outside fastmob's 117
 functions.
 
 ### Scale: how much of each library goes beyond fastmob's scope
@@ -203,9 +205,9 @@ functions.
 |---|---:|---:|---:|
 | Tracktable | 240 | 7 | 233 |
 | PyMove | 233 | 7 | 226 |
-| MoveTK | 131 (classes) | 7 | 124 |
+| MoveTK | 131 (classes) | 8 | 123 |
 | scikit-mobility | 121 | 74 | 47 |
-| MovingPandas | 112 | 7 | 105 |
+| MovingPandas | 112 | 9 | 103 |
 | TransBigData | 89 | 10 | 79 |
 | HuMobi | 88 | 16 | 72 |
 | PTRAIL | 85 | 5 | 80 |
@@ -221,13 +223,19 @@ categories below are the actual substance behind these numbers.
 
 ### Capability areas fastmob doesn't cover at all
 
-**Named trajectory simplification/generalization algorithms.** fastmob has
-one generic `compress`; it doesn't expose named algorithm choices.
-MoveTK implements Douglas-Peucker, Imai-Iri, Agarwal, and Chan-Chin
-polyline simplification as separate selectable strategies; MovingPandas
-offers the same idea as generalizer classes (`DouglasPeuckerGeneralizer`,
-`TopDownTimeRatioGeneralizer`, `MinDistanceGeneralizer`,
-`MinTimeDeltaGeneralizer`, `MaxDistanceGeneralizer`).
+**Named trajectory simplification/generalization algorithms — mostly closed.**
+fastmob still has its original generic `compress`, but now also exposes a
+dedicated `simplify(traj, method=...)` with 7 named, selectable algorithms:
+MovingPandas' `DouglasPeuckerGeneralizer`, `TopDownTimeRatioGeneralizer`,
+`MinDistanceGeneralizer`, `MinTimeDeltaGeneralizer`, and
+`MaxDistanceGeneralizer` are ported directly (methods `"douglas_peucker"`,
+`"top_down_time_ratio"`, `"min_distance"`, `"min_time_delta"`,
+`"max_distance"`), and MoveTK's Chan-Chin and Imai-Iri polyline
+simplification are ported directly (methods `"chan_chin"`, `"imai_iri"`).
+The one remaining gap is MoveTK's Agarwal simplification, which is not yet
+implemented (no small hand-rollable core and no existing Rust crate
+primitive to lean on, judged low value-add over Chan-Chin's already-shipped
+approximation).
 
 **Trajectory interpolation.** MoveTK has `LinearInterpolator`,
 `KinematicInterpolator`, and `RandomInterpolator` strategies; PTRAIL has
@@ -243,19 +251,31 @@ toolkit for comparing two trajectories' shapes. fastmob's closest concept
 OD flows, not pairwise trajectory geometry, so this is a genuine gap, not
 a naming difference.
 
-**Named outlier/noise-detection algorithms.** fastmob's `filter` is a
-single generic entry point. MoveTK exposes four distinct, selectable
-detector algorithms (Greedy, Smart Greedy, Output-Sensitive, Zheng et
-al.); PTRAIL has a dedicated Hampel-filter outlier detector
-(`hampel_outlier_detection`).
+**Named outlier/noise-detection algorithms — mostly closed.** fastmob's
+`filter(traj, method=...)` now exposes 5 selectable algorithms alongside
+its original speed-threshold heuristic (`method="speed"`, the default,
+unchanged for backward compatibility): PTRAIL's Hampel-filter outlier
+detector is ported directly (`method="hampel"`), and MoveTK's Greedy,
+Smart Greedy, and Zheng et al. detectors are ported directly
+(`method="greedy"`/`"smart_greedy"`/`"zheng"`). The one remaining gap is
+MoveTK's Output-Sensitive detector, not yet implemented (its
+incremental/interval-based structure was judged disproportionately
+complex relative to its expected value once Greedy/SmartGreedy/Zheng
+already cover the "fast heuristic" and "physics-based" niches).
 
-**Named trajectory segmentation strategies.** MoveTK: Monotone
-segmentation, Model-based segmentation, Brownian-bridge segmentation.
-MovingPandas: seven splitter classes (`AngleChangeSplitter`,
-`ObservationGapSplitter`, `SpeedSplitter`, `StopSplitter`,
-`TemporalSplitter`, `ValueChangeSplitter`, plus the base class). fastmob's
-`stay_locations` detects stops but doesn't expose a menu of segmentation
-criteria for cutting a trajectory into sub-trajectories more generally.
+**Named trajectory segmentation strategies — partially closed.** fastmob's
+`stay_locations` still only detects stops, but a new `segment(traj,
+method=...)` now ports all six of MovingPandas' splitter classes directly
+(`method="angle_change"`/`"observation_gap"`/`"speed"`/`"stop"`/`"temporal"`/`"value_change"`,
+matching `AngleChangeSplitter`, `ObservationGapSplitter`, `SpeedSplitter`,
+`StopSplitter`, `TemporalSplitter`, `ValueChangeSplitter`). Unlike those
+splitters, `segment` never drops rows — it adds a `segment_id` column
+aligned 1:1 with the input. MoveTK's three segmentation strategies
+(Monotone segmentation, Model-based segmentation, Brownian-bridge
+segmentation) remain unimplemented: each is judged a separate,
+research-grade feature (a generic criterion-family, a change-point/model-
+selection framework, and a full probabilistic movement model,
+respectively) rather than a single portable algorithm.
 
 **Map matching and road-network integration.** TransBigData's
 `traj_mapmatch` snaps GPS points onto a road network graph; PyMove's
@@ -366,8 +386,11 @@ on elsewhere for benchmark test generation.
 
 ## Status
 
-Built 2026-07-21 from the `API_COVERAGE.md` files as they existed at that
-time. Re-run `scripts/build_api_comparison.py` after any library upgrade or
+Built 2026-07-21, updated 2026-07-22 (added `simplify`/`segment` rows and
+refreshed the `filter` row's PTRAIL/MoveTK matches after fastmob shipped
+named simplification/outlier-detection/segmentation algorithms) from the
+`API_COVERAGE.md` files as they existed at that time. Re-run
+`scripts/build_api_comparison.py` after any library upgrade or
 `API_COVERAGE.md` regeneration to keep this current — the mapping itself
 lives in that script (`ROWS`), not in the CSV, so the CSV/MD are always
 regenerated outputs, never hand-edited directly.
