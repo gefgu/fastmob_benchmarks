@@ -121,6 +121,9 @@ ROWS = [
 ("individual measure", "mean_area_volume", {}),
 ("individual measure", "diversity", {}),
 ("individual measure", "fast_diversity", {}),
+("individual measure", "compute_profiles", {}),
+("individual measure", "jump_lengths_km", {}),
+("individual measure", "radius_of_gyration_km", {}),
 
 # ---- collective measures ----
 ("collective measure", "mean_square_displacement", {
@@ -161,6 +164,14 @@ ROWS = [
 ("collective measure", "od_matrix_common_part_of_commuters", {}),
 ("collective measure", "trajectory_common_part_of_commuters", {}),
 ("collective measure", "trajectory_common_part_of_commuters_multi", {}),
+("collective measure", "co_presence_graph_from_visits", {}),
+("collective measure", "graph_from_edges", {}),
+("collective measure", "NetworkGraph", {}),
+("collective measure", "clustering_coefficients", {}),
+("collective measure", "topological_overlap", {}),
+("collective measure", "degree_preserving_random_graph", {}),
+("collective measure", "random_persistence", {}),
+("collective measure", "infer_social_ties", {}),
 
 # ---- motifs / activity ----
 ("motif / activity", "discover_daily_motifs_from_agents", {}),
@@ -182,6 +193,7 @@ ROWS = [
 ("visitation-law fitting", "bin_visitation_law_data", {}),
 ("visitation-law fitting", "compute_visitation_law_data", {}),
 ("visitation-law fitting", "stvd_emd", {}),
+("visitation-law fitting", "daily_location_lognormal_fit", {}),
 
 # ---- evaluation / statistics ----
 ("evaluation / statistics", "r_squared", {
@@ -223,6 +235,8 @@ ROWS = [
 ("evaluation / statistics", "visits_per_user_jensen_shannon_divergence", {}),
 ("evaluation / statistics", "visits_per_user_wasserstein_distance", {}),
 ("evaluation / statistics", "dwell_time_wasserstein_distance", {}),
+("evaluation / statistics", "distribution_summary", {}),
+("evaluation / statistics", "safe_wasserstein", {}),
 
 # ---- preprocessing ----
 ("preprocessing", "filter", {
@@ -264,6 +278,33 @@ ROWS = [
 }),
 ("preprocessing", "cdr_to_trips_df", {}),
 ("preprocessing", "cdr_to_visitation_df", {}),
+("preprocessing", "trajectory_to_od", {
+    "scikit-mobility": "TrajDataFrame.to_flowdataframe",
+}),
+("preprocessing", "latlng_to_h3", {
+    "TransBigData": "geohash_encode (geohash grid code, not H3, but same row-level lat/lng -> spatial-cell-id purpose)",
+}),
+
+# ---- network (road/rail graph construction + routing) ----
+("network", "fetch_road_network", {
+    "stplanr": "overline / overline2 / rnet_* (route-network graph construction from line geometries; fastmob builds directly from raw Overture road segments)",
+}),
+("network", "build_road_graph", {
+    "stplanr": "overline / overline2 / rnet_* (route-network graph construction, cached to disk)",
+}),
+("network", "fetch_rail_network", {
+    "TransBigData": "metro_network / split_subwayline",
+}),
+("network", "build_rail_graph", {
+    "TransBigData": "metro_network / split_subwayline (cached to disk)",
+}),
+("network", "RoadNetwork", {
+    "stplanr": "route / route_dodgr / route_osrm / route_google",
+}),
+("network", "snap_locations_to_graph", {
+    "TransBigData": "traj_mapmatch",
+}),
+("network", "haversine_m_batch", {}),
 
 # ---- models ----
 ("model", "Gravity", {

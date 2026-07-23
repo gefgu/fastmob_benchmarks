@@ -22,6 +22,9 @@ regularity,humobi.measures.individual.regularity,,,,,,,,,,individual measure
 mean_area_volume,,,,,,,,,,,individual measure
 diversity,,,,,,,,,,,individual measure
 fast_diversity,,,,,,,,,,,individual measure
+compute_profiles,,,,,,,,,,,individual measure
+jump_lengths_km,,,,,,,,,,,individual measure
+radius_of_gyration_km,,,,,,,,,,,individual measure
 mean_square_displacement,humobi.measures.individual.mean_square_displacement,,,,skmob.measures.collective.mean_square_displacement,,,,,,collective measure
 visits_per_location,humobi.measures.individual.visitation_frequency,,,,skmob.measures.collective.visits_per_location,,,,,,collective measure
 homes_per_location,,,,,skmob.measures.collective.homes_per_location,,,,,,collective measure
@@ -36,6 +39,14 @@ common_part_of_links,,,,,skmob.measures.evaluation.common_part_of_links,,,,,,col
 od_matrix_common_part_of_commuters,,,,,,,,,,,collective measure
 trajectory_common_part_of_commuters,,,,,,,,,,,collective measure
 trajectory_common_part_of_commuters_multi,,,,,,,,,,,collective measure
+co_presence_graph_from_visits,,,,,,,,,,,collective measure
+graph_from_edges,,,,,,,,,,,collective measure
+NetworkGraph,,,,,,,,,,,collective measure
+clustering_coefficients,,,,,,,,,,,collective measure
+topological_overlap,,,,,,,,,,,collective measure
+degree_preserving_random_graph,,,,,,,,,,,collective measure
+random_persistence,,,,,,,,,,,collective measure
+infer_social_ties,,,,,,,,,,,collective measure
 discover_daily_motifs_from_agents,,,,,,,,,,,motif / activity
 compute_daily_motifs_distribution,,,,,,,,,,,motif / activity
 motif_distribution_jensen_shannon_divergence,,,,,,,,,,,motif / activity
@@ -51,6 +62,7 @@ visitation_law_curve,,,,,,,,,,,visitation-law fitting
 bin_visitation_law_data,,,,,,,,,,,visitation-law fitting
 compute_visitation_law_data,,,,,,,,,,,visitation-law fitting
 stvd_emd,,,,,,,,,,,visitation-law fitting
+daily_location_lognormal_fit,,,,,,,,,,,visitation-law fitting
 r_squared,,,,,skmob.measures.evaluation.r_squared,,,,,,evaluation / statistics
 rmse,,,,,skmob.measures.evaluation.rmse,,,,,,evaluation / statistics
 nrmse,,,,,skmob.measures.evaluation.nrmse,,,,,,evaluation / statistics
@@ -72,6 +84,8 @@ time_bin_matrix_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
 visits_per_user_jensen_shannon_divergence,,,,,,,,,,,evaluation / statistics
 visits_per_user_wasserstein_distance,,,,,,,,,,,evaluation / statistics
 dwell_time_wasserstein_distance,,,,,,,,,,,evaluation / statistics
+distribution_summary,,,,,,,,,,,evaluation / statistics
+safe_wasserstein,,,,,,,,,,,evaluation / statistics
 filter,,OutlierCleaner / SpeedSplitter,"Filters.hampel_outlier_detection (fastmob's method=""hampel"" ports this directly) / Filters.filter_by_max_speed (and other filter_by_* variants)",clean_gps_jumps_by_distance,skmob.preprocessing.filtering.filter,,preprocessing.util.applyParallel + geogr.filter.spatial_filter,,,"movetk::outlierdetection::OutlierDetection (fastmob's method=""greedy""/""smart_greedy""/""zheng"" port Greedy/SmartGreedy/Zheng directly; OutputSensitive not yet implemented)",preprocessing
 compress,,MinDistanceGeneralizer.generalize,"preprocessing.filters (redundant-point removal, no direct compress)",preprocessing.compression.compress,skmob.preprocessing.compression.compress,,,,,movetk::simplification::DouglasPeucker / ImaiIri / Agarwal / ChanChin,preprocessing
 simplify,,"DouglasPeuckerGeneralizer / TopDownTimeRatioGeneralizer / MinDistanceGeneralizer / MinTimeDeltaGeneralizer / MaxDistanceGeneralizer (fastmob's method=""douglas_peucker""/""top_down_time_ratio""/""min_distance""/""min_time_delta""/""max_distance"" port these directly)",,,,,,,,"movetk::simplification::DouglasPeucker / ChanChin / ImaiIri (fastmob's method=""chan_chin""/""imai_iri"" port these directly; Agarwal not yet implemented)",preprocessing
@@ -80,6 +94,15 @@ stay_locations,humobi.preprocessing.filters.stop_detection,TrajectoryStopDetecto
 cluster,,,,clustering.dbscan_clustering,skmob.preprocessing.clustering.cluster,,,cluster_trajectories / compute_cluster_labels (DBSCAN over trajectories),,movetk::clustering::SubTrajectoryClustering,preprocessing
 cdr_to_trips_df,,,,,,,,,,,preprocessing
 cdr_to_visitation_df,,,,,,,,,,,preprocessing
+trajectory_to_od,,,,,TrajDataFrame.to_flowdataframe,,,,,,preprocessing
+latlng_to_h3,,,,,,,,,"geohash_encode (geohash grid code, not H3, but same row-level lat/lng -> spatial-cell-id purpose)",,preprocessing
+fetch_road_network,,,,,,overline / overline2 / rnet_* (route-network graph construction from line geometries; fastmob builds directly from raw Overture road segments),,,,,network
+build_road_graph,,,,,,"overline / overline2 / rnet_* (route-network graph construction, cached to disk)",,,,,network
+fetch_rail_network,,,,,,,,,metro_network / split_subwayline,,network
+build_rail_graph,,,,,,,,,metro_network / split_subwayline (cached to disk),,network
+RoadNetwork,,,,,,route / route_dodgr / route_osrm / route_google,,,,,network
+snap_locations_to_graph,,,,,,,,,traj_mapmatch,,network
+haversine_m_batch,,,,,,,,,,,network
 Gravity,,,,,skmob.models.gravity.Gravity,,,,,,model
 Radiation,,,,,skmob.models.radiation.Radiation,,,,,,model
 EPR,,,,,skmob.models.epr.EPR,,,,,,model

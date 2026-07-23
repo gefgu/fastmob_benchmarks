@@ -1,7 +1,7 @@
 # fastmob API Comparison — Stats
 
 Companion to [`FASTMOB_API_COMPARISION.csv`](FASTMOB_API_COMPARISION.csv):
-every public fastmob function/capability (117 rows, derived from
+every public fastmob function/capability (140 rows, derived from
 [`../fastmob/API_COVERAGE.md`](../fastmob/API_COVERAGE.md)) against its
 closest-match function in each of the 10 benchmark libraries in this repo.
 
@@ -45,72 +45,99 @@ python3 scripts/build_api_comparison.py
 
 ## Headline numbers
 
-- **117** fastmob functions/capabilities compared against **10** libraries
-  = **1,170** possible matches (up from 115/1,150 — fastmob's new `simplify`
-  and `segment` functions added 2 rows; see "Capability areas fastmob
-  doesn't cover at all" below for what closed).
-- **148** cells filled (**12.6%** overall fill rate).
-- **36 / 117 (31%)** fastmob functions have **no match in any of the 10
+- **140** fastmob functions/capabilities compared against **10** libraries
+  = **1,400** possible matches (up from 117/1,170 — the citybehavex
+  migration added 23 rows: a road/rail network-graph + contraction-hierarchy
+  routing subsystem (`fastmob.network`), a co-presence/social-tie graph
+  suite (`NetworkGraph`, `co_presence_graph_from_visits`,
+  `infer_social_ties`, ...), `latlng_to_h3`/`trajectory_to_od`
+  preprocessing, `compute_profiles` (Routiner/Regular/Scouter
+  classification), `daily_location_lognormal_fit`, and the
+  network-distance measure variants `jump_lengths_km`/
+  `radius_of_gyration_km`; see "Capability areas fastmob doesn't cover at
+  all" below for what closed).
+- **156** cells filled (**11.1%** overall fill rate, down from 12.6% — the
+  new rows are mostly novel capabilities with few or no matches elsewhere,
+  so the denominator grew faster than the numerator).
+- **51 / 140 (36%)** fastmob functions have **no match in any of the 10
   libraries** — these are where fastmob's API is most distinctive.
-- **scikit-mobility (skmob)** matches **74 / 117 (63.2%)** — by far the
+- **scikit-mobility (skmob)** matches **75 / 140 (53.6%)** — by far the
   highest, unsurprising since fastmob's naming and module layout
   deliberately mirror skmob's (see `../fastmob/README.md`: fastmob is
   positioned as a Rust-accelerated, backend-agnostic skmob-alike).
-- Excluding skmob, the next-best coverage is **HuMobi at 16 / 117 (13.7%)**,
-  then **TransBigData at 10 / 117 (8.5%)**.
+- Excluding skmob, the next-best coverage is **HuMobi at 16 / 140 (11.4%)**,
+  then **TransBigData at 14 / 140 (10.0%)** — TransBigData picked up 4 new
+  matches this round (`latlng_to_h3`, `fetch_rail_network`,
+  `build_rail_graph`, `snap_locations_to_graph`) since its geohashing,
+  metro-network, and map-matching tools turned out to be the closest
+  available analogues for fastmob's new network/H3 functions.
 
 ## Coverage per library
 
 | Library | Matches | Coverage |
 |---|---:|---:|
-| scikit-mobility | 74 / 117 | 63.2% |
-| HuMobi | 16 / 117 | 13.7% |
-| TransBigData | 10 / 117 | 8.5% |
-| MovingPandas | 9 / 117 | 7.7% |
-| trackintel | 8 / 117 | 6.8% |
-| MoveTK | 8 / 117 | 6.8% |
-| PyMove | 7 / 117 | 6.0% |
-| Tracktable | 7 / 117 | 6.0% |
-| PTRAIL | 5 / 117 | 4.3% |
-| stplanr | 4 / 117 | 3.4% |
+| scikit-mobility | 75 / 140 | 53.6% |
+| HuMobi | 16 / 140 | 11.4% |
+| TransBigData | 14 / 140 | 10.0% |
+| MovingPandas | 9 / 140 | 6.4% |
+| trackintel | 8 / 140 | 5.7% |
+| MoveTK | 8 / 140 | 5.7% |
+| PyMove | 7 / 140 | 5.0% |
+| stplanr | 7 / 140 | 5.0% |
+| Tracktable | 7 / 140 | 5.0% |
+| PTRAIL | 5 / 140 | 3.6% |
 
-**Read this carefully**: a low score is not a quality judgment. PTRAIL and
-stplanr score low because they're **narrowly scoped by design** (PTRAIL:
-kinematic/temporal feature generation only; stplanr: transport-network/OD
-desire-line planning, an adjacent but different domain from individual
-mobility analytics) — they were never trying to cover EPR models, privacy
-attacks, or Jensen-Shannon divergence suites. HuMobi and TransBigData score
-comparatively high because they, like fastmob/skmob, target general
-individual-mobility analysis (entropy, predictability, radius of gyration,
-gridding) rather than a narrower niche.
+**Read this carefully**: a low score is not a quality judgment. PTRAIL
+scores low because it's **narrowly scoped by design** (kinematic/temporal
+feature generation only) — it was never trying to cover EPR models,
+privacy attacks, or Jensen-Shannon divergence suites. HuMobi and
+TransBigData score comparatively high because they, like fastmob/skmob,
+target general individual-mobility analysis (entropy, predictability,
+radius of gyration, gridding) rather than a narrower niche. stplanr moved
+from the lowest-scoring library (4/117) to mid-pack (7/140) this round:
+its transport-network/OD desire-line/routing focus, previously an adjacent
+but different domain from individual mobility analytics, turned out to be
+the closest match available for fastmob's new road/rail network-graph and
+routing subsystem (`fetch_road_network`/`build_road_graph`/`RoadNetwork`).
 
 ## Coverage per fastmob function category
 
 | Category | Rows | Avg. coverage across 10 libs |
 |---|---:|---:|
-| preprocessing (`filter`, `compress`, `stay_locations`, `cluster`) | 6 | 36.7% |
 | io (`read`, `write`, `load_geolife_trajectories`) | 3 | 30.0% |
+| preprocessing (`filter`, `compress`, `stay_locations`, `cluster`, ...) | 10 | 27.0% |
 | tessellation | 5 | 24.0% |
-| individual measure | 23 | 19.1% |
+| individual measure | 26 | 16.9% |
 | dataset loading | 3 | 13.3% |
 | utility | 3 | 13.3% |
 | model (Gravity/Radiation/EPR family/GeoSim/...) | 14 | 12.9% |
-| collective measure | 14 | 10.0% |
 | privacy (attack classes) | 8 | 10.0% |
-| evaluation / statistics | 21 | 4.3% |
+| network (road/rail graph + routing) | 7 | 8.6% |
+| collective measure | 22 | 6.4% |
+| evaluation / statistics | 23 | 3.9% |
 | motif / activity | 8 | 1.2% |
-| visitation-law fitting | 7 | 0.0% |
+| visitation-law fitting | 8 | 0.0% |
 
-**Preprocessing is the most universally-recognized category** — nearly
-every trajectory library has *some* notion of filtering, compressing, and
-detecting stay points, because these are prerequisite steps before any
-higher-level analysis. **Visitation-law fitting has zero coverage anywhere**
+**Preprocessing is the most universally-recognized category among
+higher-level operations** — nearly every trajectory library has *some*
+notion of filtering, compressing, and detecting stay points, because these
+are prerequisite steps before any higher-level analysis (io ranks slightly
+higher, but "read a file"/"write a file" is a much lower bar than a named
+mobility algorithm). **Visitation-law fitting has zero coverage anywhere**
 outside fastmob/skmob — no other library in this set fits truncated
-power-law curves to visitation frequency data as a first-class operation.
+power-law or lognormal curves to visitation/location-count data as a
+first-class operation. The new **network** category (road/rail graph
+construction + contraction-hierarchy routing) lands mid-table at 8.6%,
+carried entirely by stplanr's routing/route-network tools and
+TransBigData's metro-network/map-matching tools — no other library has
+anything comparable. **Collective measure dropped from 10.0% to 6.4%**
+this round: the new co-presence/social-tie graph suite
+(`NetworkGraph`, `co_presence_graph_from_visits`, `infer_social_ties`, ...)
+is entirely novel and added 8 zero-match rows to that category.
 
 ## Where fastmob is most distinctive (zero matches in any of the 10 libraries)
 
-36 functions, clustering into four clear groups:
+51 functions, clustering into six clear groups:
 
 1. **The Jensen-Shannon-divergence / Wasserstein-distance evaluation suite**
    (17 functions: `jensen_shannon_divergence`, `wasserstein_distance`, and
@@ -137,13 +164,33 @@ power-law curves to visitation frequency data as a first-class operation.
 4. **CDR (Call Detail Record) ingestion** (`cdr_to_trips_df`,
    `cdr_to_visitation_df`) — telecom-specific data-loading helpers with no
    equivalent elsewhere.
+5. **Co-presence / social-tie graph inference** (8 functions:
+   `NetworkGraph`, `graph_from_edges`, `co_presence_graph_from_visits`,
+   `clustering_coefficients`, `topological_overlap`,
+   `degree_preserving_random_graph`, `random_persistence`,
+   `infer_social_ties`) — new this round. Builds a co-presence graph
+   directly from raw visit data (two users are "co-present" if seen at the
+   same location on the same day) and promotes edges to inferred social
+   ties via a Fournet & Barrat-style random-graph-baseline significance
+   test. `scikit-mobility`'s GeoSim/STS-EPR models *take* a `social_graph`
+   as a generation input but neither skmob nor any other library in this
+   set *infers* one from observed co-presence data.
+6. **Network-distance measure variants** (`jump_lengths_km`,
+   `radius_of_gyration_km`) — new this round. Compute the same two measures
+   fastmob already has, but over real road/rail network distance (via
+   `fastmob.network.RoadNetwork`) instead of Haversine straight-line
+   distance. No library in this set offers a network-distance-aware
+   variant of any individual measure.
 
 Plus a handful of one-offs: `mean_area_volume`, `diversity`,
-`fast_diversity`, `od_metrics_per_area`, and the multi-trajectory
-`*_common_part_of_commuters*` variants have no equivalent either, and
-`is_arrow_backed` is fastmob's own backend-detection internal (expected to
-be unmatched — no other library in this set has a pandas/Polars-agnostic
-backend abstraction to detect).
+`fast_diversity`, `od_metrics_per_area`, `compute_profiles`
+(Routiner/Regular/Scouter mobility-profile classification, new this
+round), `daily_location_lognormal_fit` (new this round), and the
+multi-trajectory `*_common_part_of_commuters*` variants have no equivalent
+either. `is_arrow_backed` and `haversine_m_batch` are fastmob's own
+internal helpers (backend detection and a vectorized-metres Haversine
+primitive used by the network module) — expected to be unmatched, not
+gaps.
 
 ## Where fastmob overlaps most with the field (widely-recognized primitives)
 
@@ -168,12 +215,12 @@ Point-to-point distance (`jump_lengths`) and stop/stay detection
 this whole domain — every library that does anything with raw GPS points
 implements some version of both.
 
-Distribution of match breadth across all 117 rows:
+Distribution of match breadth across all 140 rows:
 
 | Matched by N libraries | # of fastmob functions |
 |---:|---:|
-| 0 | 36 |
-| 1 | 50 |
+| 0 | 51 |
+| 1 | 58 |
 | 2 | 15 |
 | 3 | 6 |
 | 4 | 6 |
@@ -182,9 +229,9 @@ Distribution of match breadth across all 117 rows:
 | 7 | 1 |
 | 8 | 1 |
 
-Most fastmob functions (50) are matched by exactly **one** other library —
+Most fastmob functions (58) are matched by exactly **one** other library —
 almost always scikit-mobility, since fastmob's naming mirrors it directly.
-45 of the 74 skmob matches have **no corroborating match anywhere else**,
+46 of the 75 skmob matches have **no corroborating match anywhere else**,
 underscoring that fastmob's API surface is fundamentally "skmob's API,
 accelerated" rather than a lowest-common-denominator across the field.
 
@@ -196,7 +243,7 @@ section is the reverse: real, distinct analytical capabilities that appear
 in one or more of the 10 libraries with **no fastmob equivalent at all** —
 not just a differently-named version of something fastmob already does.
 Found by reviewing each library's full `API_COVERAGE.md` (not just the rows
-already captured in the CSV) for whole feature areas outside fastmob's 117
+already captured in the CSV) for whole feature areas outside fastmob's 140
 functions.
 
 ### Scale: how much of each library goes beyond fastmob's scope
@@ -206,13 +253,13 @@ functions.
 | Tracktable | 240 | 7 | 233 |
 | PyMove | 233 | 7 | 226 |
 | MoveTK | 131 (classes) | 8 | 123 |
-| scikit-mobility | 121 | 74 | 47 |
+| scikit-mobility | 121 | 75 | 46 |
 | MovingPandas | 112 | 9 | 103 |
-| TransBigData | 89 | 10 | 79 |
+| TransBigData | 89 | 14 | 75 |
 | HuMobi | 88 | 16 | 72 |
 | PTRAIL | 85 | 5 | 80 |
 | trackintel | 74 | 8 | 66 |
-| stplanr | 63 | 4 | 59 |
+| stplanr | 63 | 7 | 56 |
 
 Take the raw counts as a rough scale indicator, not a precise gap count —
 each library's total includes generic pandas-passthrough overrides,
@@ -277,21 +324,35 @@ research-grade feature (a generic criterion-family, a change-point/model-
 selection framework, and a full probabilistic movement model,
 respectively) rather than a single portable algorithm.
 
-**Map matching and road-network integration.** TransBigData's
-`traj_mapmatch` snaps GPS points onto a road network graph; PyMove's
-`integration` module joins trajectories with POI/event data
-(`join_with_pois`, `join_with_pois_by_category`, `join_with_events`);
-trackintel and PTRAIL both build on `osmnx` for street-network download
-and matching. fastmob has no road-network-aware operations at all —
-everything is pure geometry/statistics on raw coordinates.
+**Map matching and road-network integration — partially closed.**
+fastmob's new `fastmob.network` subsystem (`fetch_road_network`,
+`fetch_rail_network`, `RoadNetwork`, `snap_locations_to_graph`) now builds
+routable road/rail graphs directly from Overture Maps segments, prepares a
+contraction hierarchy for point-to-point network distance, and snaps
+lat/lng locations onto the nearest graph node — closing the gap with
+TransBigData's `traj_mapmatch` (nearest-node map matching) and providing
+the same building blocks trackintel/PTRAIL get from `osmnx`. What remains
+open: PyMove's `integration` module joins trajectories with POI/event data
+(`join_with_pois`, `join_with_pois_by_category`, `join_with_events`) —
+fastmob's network module snaps *locations* to a graph, it doesn't join
+trajectories against a separate POI dataset.
 
-**Route planning and OD desire-line / route-network analysis.** This is
-stplanr's entire reason for existing and fastmob has none of it: routing
-via multiple backends (`route`, `route_dodgr`, `route_osrm`,
-`route_google`), route-network topology construction and cleanup
-(`overline`, `overline2`, the `rnet_*` family), and route-attribute
-processing (gradient, elevation, slope). fastmob works with trip
-origin-destination *statistics*, never actual road/path geometry.
+**Route planning and OD desire-line / route-network analysis — partially
+closed.** This was stplanr's entire reason for existing and fastmob had
+none of it; the new `fastmob.network` subsystem now covers the core of
+it: route-network graph construction from raw road/rail segments
+(`fetch_road_network`/`build_road_graph`/`fetch_rail_network`/
+`build_rail_graph`, the Overture-native analogue of stplanr's
+`overline`/`overline2`/`rnet_*`) and batched point-to-point network
+distance via a prepared contraction hierarchy (`RoadNetwork`, the analogue
+of stplanr's `route`/`route_dodgr`/`route_osrm`/`route_google`). What
+remains open: fastmob returns distances/times, not actual route
+*geometry* — no desire-line/linestring output, no route-attribute
+processing (gradient, elevation, slope), and no external routing-API
+backends (OSRM, Google, dodgr). `jump_lengths_km`/`radius_of_gyration_km`
+now let the two flagship individual measures run over network distance
+instead of Haversine, closing the "no road-network-aware operations at
+all" gap called out in an earlier version of this document.
 
 **Individual next-location prediction models.** fastmob's `models.*`
 (Gravity, Radiation, EPR family, GeoSim, STS-EPR, MarkovDiaryGenerator)
@@ -326,11 +387,16 @@ types directly to/from PostGIS (`read_positionfixes_postgis`,
 `write_staypoints_postgis`, ... one pair per data type). fastmob's `read`
 and `write` are file-based only (see `fastmob.io`) — no database backend.
 
-**Geohashing and China-specific coordinate system conversions.**
-TransBigData has `geohash_encode`/`geohash_decode`/`geohash_togrid` and
-conversions between WGS84/GCJ02/BD09/BD09MC (needed for any data sourced
-from Chinese map providers — Amap/Baidu/Tencent). fastmob has neither; its
-tessellation is limited to square/Voronoi/H3 grids in WGS84.
+**Geohashing and China-specific coordinate system conversions — partially
+closed.** fastmob's new `latlng_to_h3` converts raw lat/lng rows to an H3
+cell index directly (Rust-accelerated, null-safe), covering the same
+row-level "point -> spatial cell code" niche as TransBigData's
+`geohash_encode`/`geohash_togrid` (different grid system — H3 hexagons vs.
+geohash — but the same operation). Still open: fastmob has no
+`geohash_decode` (cell -> polygon is already covered separately by
+`tessellate_h3`, but not a decode-a-single-code helper) and no
+WGS84/GCJ02/BD09/BD09MC conversions (needed for any data sourced from
+Chinese map providers — Amap/Baidu/Tencent).
 
 **Isochrone computation.** TransBigData's `get_isochrone_amap` /
 `get_isochrone_mapbox` compute reachable-area polygons from a travel-time
@@ -388,7 +454,15 @@ on elsewhere for benchmark test generation.
 
 Built 2026-07-21, updated 2026-07-22 (added `simplify`/`segment` rows and
 refreshed the `filter` row's PTRAIL/MoveTK matches after fastmob shipped
-named simplification/outlier-detection/segmentation algorithms) from the
+named simplification/outlier-detection/segmentation algorithms), updated
+2026-07-23 (added 23 rows after merging the citybehavex-migration branch:
+the `fastmob.network` road/rail graph + contraction-hierarchy routing
+subsystem, the co-presence/social-tie graph suite in
+`fastmob.measures.collective.contact_network`, `latlng_to_h3` /
+`trajectory_to_od` preprocessing, `compute_profiles` mobility-profile
+classification, `daily_location_lognormal_fit`, and the network-distance
+measure variants `jump_lengths_km`/`radius_of_gyration_km` — picked up 3
+new stplanr matches and 4 new TransBigData matches along the way) from the
 `API_COVERAGE.md` files as they existed at that time. Re-run
 `scripts/build_api_comparison.py` after any library upgrade or
 `API_COVERAGE.md` regeneration to keep this current — the mapping itself
