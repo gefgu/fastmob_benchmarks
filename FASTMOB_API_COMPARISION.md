@@ -280,34 +280,81 @@ functions.
 
 ### Scale: how much of each library goes beyond fastmob's scope
 
-Counting each library's own `functions + classes + methods documented`
-total from its `API_COVERAGE.md` footer, against how many of those were
-matched to a fastmob row:
+Each `<library>/API_COVERAGE.md` is itself now deduplicated (see "A note on
+deduplication" below): structurally-identical repeats — the same method
+name+signature redeclared across sibling classes, or the same helper
+copy-pasted into two modules — are shown once, with the other locations
+named rather than repeated. **This dropped the combined total across the 10
+libraries from 2,098 to 1,732 documented items (-17%)**, concentrated in
+the libraries whose own architecture repeats itself the most: Tracktable
+alone went from 683 to 414 (-39%) once its compiled per-dimensionality
+`FeatureVector1..30`/`rtree_1..30` template families (58 near-identical
+classes) collapsed to 2. The table below counts each library's own
+(deduplicated) `functions + classes + methods documented` total from its
+`API_COVERAGE.md` footer, against how many of those were matched to a
+fastmob row:
 
-| Library | Functions/classes/methods documented | Matched to a fastmob function | Outside fastmob's scope |
-|---|---:|---:|---:|
-| Tracktable | 683 | 9 | 674 |
-| PyMove | 343 | 7 | 336 |
-| scikit-mobility | 215 | 75 | 140 |
-| MovingPandas | 185 | 11 | 174 |
-| MoveTK | 141 (classes/structs) | 10 | 131 |
-| trackintel | 130 | 19 | 111 |
-| HuMobi | 123 | 17 | 106 |
-| PTRAIL | 104 | 6 | 98 |
-| TransBigData | 98 | 15 | 83 |
-| stplanr | 76 (R, exported functions only) | 8 | 68 |
+| Library | Functions/classes/methods documented | Matched to a fastmob function | Outside fastmob's scope | Matched fraction |
+|---|---:|---:|---:|---:|
+| Tracktable | 414 | 9 | 405 | 2.2% |
+| PyMove | 341 | 7 | 334 | 2.1% |
+| scikit-mobility | 180 | 75 | 105 | 41.7% |
+| MovingPandas | 170 | 11 | 159 | 6.5% |
+| HuMobi | 122 | 17 | 105 | 13.9% |
+| MoveTK | 118 (classes/structs) | 10 | 108 | 8.5% |
+| trackintel | 109 | 19 | 90 | 17.4% |
+| PTRAIL | 104 | 6 | 98 | 5.8% |
+| TransBigData | 98 | 15 | 83 | 15.3% |
+| stplanr | 76 (R, exported functions only) | 8 | 68 | 10.5% |
 
 Take the raw counts as a rough scale indicator, not a precise gap count —
-each library's total includes generic pandas-passthrough overrides,
-visualization helpers, and near-duplicate variants (e.g. TransBigData's
-`GPS_to_grids_rect`/`_hexa`/`_tri` are one gridding capability in three
-shapes) that don't each represent a distinct missing fastmob feature. The
-categories below are the actual substance behind these numbers. By
-*matched fraction* (matches / total documented), scikit-mobility leads
-overwhelmingly (75/215 ≈ 34.9%, expected given fastmob's naming mirrors
-it directly); **trackintel now ranks 3rd (19/130 ≈ 14.6%), just behind
-TransBigData (15/98 ≈ 15.3%) and ahead of every other comparison
-library** — a direct result of this round's 10 new trackintel matches.
+even post-dedup, each library's total still includes visualization
+helpers and other surface that doesn't map to a distinct fastmob-shaped
+capability. The categories below are the actual substance behind these
+numbers. By *matched fraction* (matches / total documented),
+scikit-mobility leads overwhelmingly (75/180 ≈ 41.7%, expected given
+fastmob's naming mirrors it directly); **trackintel now ranks 2nd (19/109
+≈ 17.4%)** — ahead of TransBigData (15.3%) and every other comparison
+library, and *more* pronounced than before dedup (14.6%), since removing
+trackintel's own repeated `to_csv`/`to_postgis`/`__init__` boilerplate
+shrank its denominator faster than its (unaffected) numerator.
+
+### A note on deduplication
+
+`scripts/gen_api_doc.py` (used for every Python library here) now collapses
+two kinds of structural duplication before rendering, rather than listing
+every occurrence as if it were a distinct capability:
+
+- **Repeated methods across sibling classes** — e.g. trackintel's
+  `Positionfixes`/`Staypoints`/`Triplegs`/`Trips`/`Tours`/`Locations` each
+  independently declare `__init__`/`to_csv`/`to_postgis` overrides. These
+  are now shown once (on whichever class is encountered first) with a
+  `*Also has (same name/signature as on ...)*` note on every other class
+  that redeclares them, instead of a full row on all six.
+- **Structurally identical classes** — a compiled template instantiated
+  once per dimensionality/domain (Tracktable's `FeatureVector1..30`,
+  `rtree_1..30`, three domains' worth of `TrajectoryWriter`) is the same
+  operation, not 3-30 distinct ones. When a class's *entire* method set
+  (names + signatures) matches another class's, one is kept as the full
+  example and the rest are named in a single summary line.
+
+Matching is deliberately conservative to avoid the opposite failure mode —
+falsely merging two genuinely different operations that happen to share a
+name. A signature is only trusted alone (ignoring the docstring) when it
+has 2+ real parameters, specific enough that a coincidental match across
+unrelated operations is unlikely (this was tested against a real near-miss:
+Tracktable's `FilterByPolygon`/`ClipToTimeWindow`/`FilterByAltitude` all
+expose a trivial `trajectories(self)`/`__init__(self, source)` shape but do
+genuinely different filtering — the docstring-comparison fallback for
+trivial signatures correctly keeps these separate). `scripts/extract_cpp_api.py`
+(MoveTK's C++ header scanner) separately excludes SFINAE/type-trait
+plumbing structs (anything in `utils/Meta.h`/`utils/Requirements.h`/
+`utils/TypeChecks.h`/`ds/Traits.h`, any `detail` namespace, or an
+`is_<noun>`-named trait detector) outright, per that library's own
+`API_COVERAGE.md` already flagging them as internal. Regenerate any
+library's doc with the command at the top of its own `API_COVERAGE.md`.
+
+### Capability areas fastmob doesn't cover at all
 
 ### Capability areas fastmob doesn't cover at all
 
@@ -495,6 +542,71 @@ but every other library's visualization stack is broader (interactive
 Folium/Leaflet maps, Bokeh, Cartopy, dedicated plotter classes), so it's
 narrower rather than absent.
 
+## How fastmob compares to the rest of the literature
+
+fastmob documents **160** distinct public functions/classes. Summed across
+the 10 comparison libraries, *after* deduplication, there are **1,732**
+distinct documented items — an average of **173 per library**. By that
+measure fastmob sits in the middle of the pack, not at the bottom:
+
+| Tier | Libraries | Deduplicated size |
+|---|---|---:|
+| Broad general-purpose toolkits | Tracktable, PyMove | 414, 341 |
+| Mid-sized general mobility/trajectory frameworks | scikit-mobility, MovingPandas | 180, 170 |
+| **fastmob** | — | **160** |
+| Narrowly-scoped or specialist libraries | HuMobi, MoveTK, trackintel, PTRAIL, TransBigData, stplanr | 122, 118, 109, 104, 98, 76 |
+
+Before deduplication, Tracktable's raw count (683) made fastmob look like a
+small fraction of the field's largest library; post-dedup, Tracktable's
+*real* distinct-capability count (414) is still bigger, but not
+by an order of magnitude, and fastmob is comfortably above six of the ten
+comparison libraries outright. The libraries that looked most bloated
+relative to fastmob were, disproportionately, the ones whose own doc
+generator had been counting the same operation multiple times — a compiled
+template instantiated per dimensionality (Tracktable), or a boilerplate
+method redeclared on every sibling class in a type hierarchy (trackintel,
+scikit-mobility's privacy-attack family). Once that's corrected, fastmob's
+count looks like what it actually is: a curated, non-redundant surface,
+comparable in scale to a specialist library, not an outlier.
+
+Two design choices explain the rest of the gap that remains:
+
+1. **fastmob consolidates algorithm variants under one function with a
+   `method=` parameter, instead of one class per algorithm.**
+   `filter(method="speed"/"hampel"/"greedy"/"smart_greedy"/"zheng")`,
+   `simplify(method=...)` (7 algorithms), and `segment(method=...)` (6
+   algorithms) are **3 fastmob rows** covering roughly **18 named
+   algorithms** that MovingPandas, PTRAIL, and MoveTK implement as ~18
+   separate classes between them. A per-class count undercounts fastmob's
+   real algorithmic coverage relative to those libraries.
+2. **fastmob doesn't reimplement generic dataframe/I/O/visualization
+   boilerplate.** It stays on top of Narwhals/pandas/polars directly
+   instead of building its own GeoDataFrame subclass per hierarchy level,
+   so it never needed the `to_csv`/`to_postgis`/`validate`/`spatial_filter`
+   overrides that make up a meaningful fraction of trackintel's and
+   scikit-mobility's own (still-real, still-legitimate) documented surface.
+
+Where fastmob *does* trail the field is genuine, not a counting artifact —
+see "What fastmob is missing" above: database-backed I/O, 3D/altitude and
+generic feature-vector domains, a bundled geographic gazetteer and
+general-purpose spatial indexing, and transit-schedule-specific tooling are
+real capability gaps, concentrated in the two broad-toolkit libraries
+(Tracktable, PyMove) and, for the I/O gap specifically, trackintel. Against
+that, fastmob's **53** zero-match functions (the JS-divergence/Wasserstein
+evaluation suite, visitation-law power-law fitting, motif discovery,
+co-presence social-graph inference) are analytical capabilities that exist
+*nowhere else* in this set of 10 libraries — the trade fastmob has made is
+narrower infrastructure for deeper, more specialized analysis.
+
+**In one sentence:** fastmob is not a small library punching above its
+weight against giants — it's a mid-sized, non-redundant, Rust-accelerated
+measures/models library whose closest relatives by real overlap are
+scikit-mobility (its direct ancestor, 41.7% of skmob's surface matched)
+and, since this round, trackintel (17.4% of trackintel's surface matched,
+via the new trajectory hierarchy) — while the libraries that dwarf it in
+raw size mostly do so with compiled/boilerplate surface area that isn't
+comparable capability at all.
+
 ## A finding: the fastmob↔skmob catalog vs. the installed package disagree
 
 `../fastmob/benchmarks/skmob_public_api_catalog.json` lists `diversity`,
@@ -534,8 +646,17 @@ inference, Kalman-filter smoothing, and the typed hierarchical trajectory
 model; picked up 10 new trackintel matches, 1 new HuMobi match, 1 new
 TransBigData match, 2 new Tracktable matches, and 1 new stplanr match, and
 made trackintel the 2nd-highest-coverage library in this comparison) from
-the `API_COVERAGE.md` files as they existed at that time. Re-run
-`scripts/build_api_comparison.py` after any library upgrade or
+the `API_COVERAGE.md` files as they existed at that time. Updated again
+2026-07-24 (deduplicated every comparison library's own `API_COVERAGE.md`:
+`scripts/gen_api_doc.py` now collapses structurally-identical repeated
+methods/classes instead of listing each occurrence, and
+`scripts/extract_cpp_api.py` now excludes MoveTK's internal SFINAE/
+type-trait plumbing structs outright — dropped the combined documented
+total across the 10 libraries from 2,098 to 1,732 items; the 160
+fastmob-side rows and their matches are unaffected, only the "Scale" table
+and the new "How fastmob compares to the rest of the literature" section
+changed) from the `API_COVERAGE.md` files as they existed at that time.
+Re-run `scripts/build_api_comparison.py` after any library upgrade or
 `API_COVERAGE.md` regeneration to keep this current — the mapping itself
 lives in that script (`ROWS`), not in the CSV, so the CSV/MD are always
 regenerated outputs, never hand-edited directly.

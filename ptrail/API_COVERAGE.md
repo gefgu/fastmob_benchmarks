@@ -1,15 +1,6 @@
 # PTRAIL: API Coverage
 
-Auto-generated from the installed package (`ptrail==1.0`, see `requirements.txt` — requires the `ipython<8` pin noted in `README.md`) via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). `ptrail.GUI` and `ptrail.visualization` were excluded (desktop GUI / plotting, not analysis API).
-
-## Conventions
-
-PTRAIL has no free-standing functions — everything is a `@staticmethod` on a feature/preprocessing class (`KinematicFeatures`, `TemporalFeatures`, `ContextualFeatures`, `Filters`, `Interpolation`, `Statistics`, ...), called as `ClassName.method(dataframe, ...)`. Every method takes and returns a `ptrail.core.TrajectoryDF.PTRAILDataFrame` (a pandas-DataFrame subclass with a `(traj_id, DateTime)` MultiIndex plus `lat`/`lon` columns, built via `PTRAILDataFrame(data_set, latitude=..., longitude=..., datetime=..., traj_id=...)`). Feature-generation methods (`create_*_column`) mutate/return the frame with one new named column added (e.g. `Distance_prev_to_curr`, `Speed_prev_to_curr`); they operate row-wise within each `traj_id` group, resetting at trajectory boundaries.
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py ptrail API_COVERAGE.md "PTRAIL" --skip-modules "ptrail.GUI,ptrail.visualization"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `ptrail.core.Datasets`
@@ -234,4 +225,4 @@ Common base class for all non-exit exceptions.
 
 
 ---
-*Coverage: 0 functions, 19 classes, 85 methods documented.*
+*Coverage: 0 functions, 19 classes, 85 methods documented (0 duplicate function definitions, 0 structurally-identical duplicate classes, and 0 duplicate method definitions collapsed into the entries above).*

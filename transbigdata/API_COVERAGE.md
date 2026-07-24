@@ -1,15 +1,6 @@
 # TransBigData: API Coverage
 
-Auto-generated from the installed package (`transbigdata==0.5.3`, see `requirements.txt`) via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden).
-
-## Conventions
-
-TransBigData is a flat function library (no custom trajectory class) that operates directly on plain `pandas.DataFrame` / `geopandas.GeoDataFrame` objects. Almost every function takes a `col` parameter — a list of column *names* (not fixed names) identifying which columns hold e.g. `[lon, lat]`, `[uid, time, lon, lat]`, `[stime, etime, LONCOL, LATCOL]`, etc. — so the same DataFrame shape works throughout as long as you tell each function which columns mean what via `col=[...]`. There is no required schema beyond "one row per GPS ping / trip / grid cell", and coordinates are plain WGS84 lon/lat floats unless otherwise noted.
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py transbigdata API_COVERAGE.md "TransBigData"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `transbigdata`
@@ -146,4 +137,4 @@ Regenerate with (from this directory):
 | `points_to_traj(*args, **kwargs)` | args, kwargs |  |  |
 
 ---
-*Coverage: 98 functions, 0 classes, 0 methods documented.*
+*Coverage: 98 functions, 0 classes, 0 methods documented (0 duplicate function definitions, 0 structurally-identical duplicate classes, and 0 duplicate method definitions collapsed into the entries above).*

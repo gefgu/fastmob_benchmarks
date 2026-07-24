@@ -1,15 +1,6 @@
 # PyMove: API Coverage
 
-Auto-generated from the installed package (`pymove==3.0.1` on Python 3.9, see `requirements.txt` and the `numpy`/`pandas` pins in `README.md`) via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). `pymove.tests` and `pymove.visualization` were excluded (test suite / plotting, not analysis API).
-
-## Conventions
-
-The main entry point is `pymove.MoveDataFrame(data, latitude=, longitude=, datetime=, traj_id=)`, a factory that returns a `PandasMoveDataFrame` (or `DaskMoveDataFrame` for large/distributed data) — both subclass `DataFrame` and *override* most standard pandas methods (`drop`, `dropna`, `fillna`, `astype`, `append`, `copy`, ...) purely to preserve the `*MoveDataFrame` type across chained calls; their behavior matches vanilla pandas, just documented again here since introspection can't tell "override for type-preservation" from "override with different behavior". `pymove.core.grid.Grid` builds a spatial grid index over a `MoveDataFrame`. The real trajectory-processing logic lives in the flat function submodules — `preprocessing.filters`, `preprocessing.compression`, `preprocessing.segmentation`, `preprocessing.stay_point_detection`, `semantic.semantic`, `utils.distances`, etc. — which take/return a `MoveDataFrame` (or plain `DataFrame`) and mutate it in place by adding named columns, following the same pattern as `generate_dist_time_speed_features()` in `example.py`.
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py pymove API_COVERAGE.md "PyMove" --skip-modules "pymove.tests,pymove.visualization"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `pymove`
@@ -19,91 +10,6 @@ Regenerate with (from this directory):
 | Function | Input | Output | Description |
 |---|---|---|---|
 | `read_csv(filepath_or_buffer: 'FilePathOrBuffer', latitude: 'str' = 'lat', longitude: 'str' = 'lon', datetime: 'str' = 'datetime', traj_id: 'str' = 'id', type_: 'str' = 'pandas', n_partitions: 'int' = 1, **kwargs)` | **filepath_or_buffer** (*str or path object or file-like object*): Any valid string path is acceptable. The string could be a URL. Valid URL schemes include http, ftp, s3, gs, and file. For file URLs, a host is expected. A loc…<br>**latitude** (*str, optional*): Represents the column name of feature latitude, by default 'lat'<br>**longitude** (*str, optional*): Represents the column name of feature longitude, by default 'lon'<br>**datetime** (*str, optional*): Represents the column name of feature datetime, by default 'datetime'<br>**traj_id** (*str, optional*): Represents the column name of feature id trajectory, by default 'id'<br>**type_** (*str, optional*): Represents the type of the MoveDataFrame, by default 'pandas'<br>**n_partitions** (*int, optional*): Represents number of partitions for DaskMoveDataFrame, by default 1<br>****kwargs** (*Pandas read_csv arguments*): https://pandas.pydata.org/docs/reference/api/pandas.read_csv.html?highlight=read_csv#pandas.read_csv | *MoveDataFrameAbstract subclass*: Trajectory data Examples -------- >>> from pymove.utils.trajectories import read_csv >>> move_df = read_csv('geolife_sample.csv') >>> move_df.head() lat       … | Reads a `csv` file and structures the data. |
-
-## Module `pymove.core.dask`
-
-
-### `pymove.core.dask.DaskMoveDataFrame` (extends `DataFrame, MoveDataFrameAbstractModel`)
-
-PyMove dataframe extending Dask DataFrame.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, data: 'DataFrame | list | dict', latitude: 'str' = 'lat', longitude: 'str' = 'lon', datetime: 'str' = 'datetime', traj_id: 'str' = 'id', n_partitions: 'int' = 1)` | **data** (*dict, list, numpy array or pandas.core.DataFrame*): Input trajectory data.<br>**latitude** (*str, optional, default 'lat'.*): Represents column name latitude.<br>**longitude** (*str, optional, default 'lon'.*): Represents column name longitude.<br>**datetime** (*str, optional, default 'datetime'.*): Represents column name datetime.<br>**traj_id** (*str, optional, default 'id'.*): Represents column name trajectory id.<br>**n_partitions** (*int, optional, default 1.*): Number of partitions of the dask dataframe. Raises ------ KeyError If missing one of lat, lon, datetime columns ValueError, ParserError If the data types can't… |  | Checks whether past data has 'lat', 'lon', 'datetime' columns. Renames it with the PyMove lib standard. After starts the attributes of the class. - self._data : Represents trajectory data. - self._ty… |
-| `all(self, *args, **kwargs)` | args, kwargs |  | Indicates if all elements are True, potentially over an axis. |
-| `any(self, *args, **kwargs)` | args, kwargs |  | Indicates if any element is True, potentially over an axis. |
-| `append(self, *args, **kwargs)` | args, kwargs |  | Append rows of other to the end of caller, returning a new object. |
-| `astype(self, *args, **kwargs)` | args, kwargs |  | Casts a dask object to a specified dtype. |
-| `convert_to(self, new_type: 'str') -> "MoveDataFrame | 'PandasMoveDataFrame' | 'DaskMoveDataFrame'"` | **new_type** (*'pandas' or 'dask'*): The type for which the object will be converted. | A subclass of MoveDataFrameAbstractModel The converted object. | Convert an object from one type to another specified by the user. |
-| `copy(self, *args, **kwargs)` | args, kwargs |  | Make a copy of this object’srs indices and data. |
-| `count(self, *args, **kwargs)` | args, kwargs |  | Counts the non-NA cells for each column or row. |
-| `describe(self, *args, **kwargs)` | args, kwargs |  | Generate descriptive statistics. |
-| `drop(self, *args, **kwargs)` | args, kwargs |  | Drops specified rows or columns of the dask Dataframe. |
-| `drop_duplicates(self, *args, **kwargs)` | args, kwargs |  | Removes duplicated rows from the data. |
-| `dropna(self, *args, **kwargs)` | args, kwargs |  | Removes missing data from dask DataFrame. |
-| `duplicated(self, *args, **kwargs)` | args, kwargs |  | Returns boolean Series denoting duplicate rows. |
-| `fillna(self, *args, **kwargs)` | args, kwargs |  | Fills missing data in the dask DataFrame. |
-| `generate_date_features(self, *args, **kwargs)` | args, kwargs |  | Create or update date feature. |
-| `generate_datetime_in_format_cyclical(self, *args, **kwargs)` | args, kwargs |  | Create or update column with cyclical datetime feature. |
-| `generate_day_of_the_week_features(self, *args, **kwargs)` | args, kwargs |  | Create or update a feature day of the week from datatime. |
-| `generate_dist_features(self, *args, **kwargs)` | args, kwargs |  | Create the three distance in meters to an GPS point P. |
-| `generate_dist_time_speed_features(self, *args, **kwargs)` | args, kwargs |  | Creates features of distance, time and speed between points. |
-| `generate_hour_features(self, *args, **kwargs)` | args, kwargs |  | Create or update hour feature. |
-| `generate_move_and_stop_by_radius(self, *args, **kwargs)` | args, kwargs |  | Create or update column with move and stop points by radius. |
-| `generate_speed_features(self, *args, **kwargs)` | args, kwargs |  | Create the three speed in meters by seconds to an GPS point P. |
-| `generate_tid_based_on_id_datetime(self, *args, **kwargs)` | args, kwargs |  | Create or update trajectory id based on id e datetime. |
-| `generate_time_features(self, *args, **kwargs)` | args, kwargs |  | Create the three time in seconds to an GPS point P. |
-| `generate_time_of_day_features(self, *args, **kwargs)` | args, kwargs |  | Create a feature time of day or period from datatime. |
-| `generate_weekend_features(self, *args, **kwargs)` | args, kwargs |  | Create or update the feature weekend to the dataframe. |
-| `get_bbox(self, *args, **kwargs)` | args, kwargs |  | Creates the bounding box of the trajectories. |
-| `get_type(self) -> 'str'` | *(none)* | *str*: A string representing the type of the object. | Returns the type of the object. |
-| `get_users_number(self, *args, **kwargs)` | args, kwargs |  | Check and return number of users in trajectory data. |
-| `groupby(self, *args, **kwargs)` | args, kwargs |  | Groups dask DataFrame using a mapper or by a Series of columns. |
-| `head(self, n: 'int' = 5, npartitions: 'int' = 1, compute: 'bool' = True) -> 'DataFrame'` | **n** (*int, optional, default 5*): Number of rows to select.<br>**npartitions** (*int, optional, default 1.*): Represents the number partitions.<br>**compute** (*bool, optional, default True.*): Wether to perform the operation | same type as caller The first n rows of the caller object. | Return the first n rows. This function returns the first n rows for the object based on position. It is useful for quickly testing if your object has the right type of data in it. |
-| `info(self, *args, **kwargs)` | args, kwargs |  | Print a concise summary of a DataFrame. |
-| `isin(self, *args, **kwargs)` | args, kwargs |  | Determines whether each element is contained in values. |
-| `isna(self, *args, **kwargs)` | args, kwargs |  | Detect missing values. |
-| `join(self, *args, **kwargs)` | args, kwargs |  | Join columns of another DataFrame. |
-| `len(self, *args, **kwargs)` | args, kwargs |  | Returns the length/row numbers in trajectory data. |
-| `max(self, *args, **kwargs)` | args, kwargs |  | Return the maximum of the values for the requested axis. |
-| `memory_usage(self, *args, **kwargs)` | args, kwargs |  | Return the memory usage of each column in bytes. |
-| `merge(self, *args, **kwargs)` | args, kwargs |  | Merge columns of another DataFrame. |
-| `min(self, *args, **kwargs)` | args, kwargs |  | Return the minimum of the values for the requested axis. |
-| `nunique(self, *args, **kwargs)` | args, kwargs |  | Count distinct observations over requested axis. |
-| `plot(self, *args, **kwargs)` | args, kwargs |  | Plot the data of the dask DataFrame. |
-| `plot_all_features(self, *args, **kwargs)` | args, kwargs |  | Generate a visualization for each column that type is equal dtype. |
-| `plot_traj_id(self, *args, **kwargs)` | args, kwargs |  | Generate a visualization for a trajectory with the specified tid. |
-| `plot_trajs(self, *args, **kwargs)` | args, kwargs |  | Generate a visualization that show trajectories. |
-| `rename(self, *args, **kwargs)` | args, kwargs |  | Alter axes labels.. |
-| `reset_index(self, *args, **kwargs)` | args, kwargs |  | Resets the dask DataFrame'srs index, and use the default one. |
-| `sample(self, *args, **kwargs)` | args, kwargs |  | Samples data from the dask DataFrame. |
-| `select_dtypes(self, *args, **kwargs)` | args, kwargs |  | Returns a subset of the columns based on the column dtypes. |
-| `set_index(self, *args, **kwargs)` | args, kwargs |  | Set of row labels using one or more existing columns or arrays. |
-| `shift(self, *args, **kwargs)` | args, kwargs |  | Shifts by desired number of periods with an optional time freq. |
-| `show_trajectories_info(self, *args, **kwargs)` | args, kwargs |  | Show dataset information from dataframe. |
-| `sort_values(self, *args, **kwargs)` | args, kwargs |  | Sorts the values of the dask DataFrame. |
-| `tail(self, n: 'int' = 5, npartitions: 'int' = 1, compute: 'bool' = True) -> 'DataFrame'` | **n** (*int, optional, default 5*): Number of rows to select.<br>**npartitions** (*int, optional, default 1.*): Represents the number partitions.<br>**compute** (*bool, optional, default True.*): ? | same type as caller The last n rows of the caller object. | Return the last n rows. This function returns the last n rows for the object based on position. It is useful for quickly testing if your object has the right type of data in it. |
-| `time_interval(self, *args, **kwargs)` | args, kwargs |  | Get time difference between max and min datetime in trajectory. |
-| `to_csv(self, *args, **kwargs)` | args, kwargs |  | Write object to a comma-separated values (csv) file. |
-| `to_data_frame(self) -> 'DataFrame'` | *(none)* | *dask.dataframe.DataFrame*: Represents the trajectory in DataFrame format. | Converts trajectory data to DataFrame format. |
-| `to_dict(self, *args, **kwargs)` | args, kwargs |  | Converts trajectory data to dict format. |
-| `to_grid(self, *args, **kwargs)` | args, kwargs |  | Converts trajectory data to grid format. |
-| `to_numpy(self, *args, **kwargs)` | args, kwargs |  | Converts trajectory data to numpy array format. |
-| `unique(self, *args, **kwargs)` | args, kwargs |  | Return unique values of Series object. |
-| `write_file(self, *args, **kwargs)` | args, kwargs |  | Write trajectory data to a new file. |
-
-## Module `pymove.core.dataframe`
-
-
-### `pymove.core.dataframe.MoveDataFrame`
-
-Auxiliary class to check and transform data into Pymove Dataframes.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `format_labels(current_id: 'str', current_lat: 'str', current_lon: 'str', current_datetime: 'str') -> 'dict'` | **current_id** (*str*): Represents the column name of feature id<br>**current_lat** (*str*): Represents the column name of feature latitude<br>**current_lon** (*str*): Represents the column name of feature longitude<br>**current_datetime** (*str*): Represents the column name of feature datetime | *Dict*: Represents a dict with mapping current columns of data to format of PyMove column. | Format the labels for the PyMove lib pattern labels output lat, lon and datatime. |
-| `has_columns(data: 'DataFrame') -> 'bool'` | **data** (*DataFrame*): Input trajectory data | *bool*: Represents whether or not you have the required columns | Checks whether the received dataset has 'lat', 'lon', 'datetime' columns. |
-| `validate_move_data_frame(data: 'DataFrame')` | **data** (*DataFrame*): Input trajectory data Raises ------ KeyError If missing one of lat, lon, datetime columns ValueError, ParserError If the data types can't be converted |  | Converts the column type to the default type used by PyMove lib. |
 
 ## Module `pymove.core.grid`
 
@@ -134,87 +40,6 @@ PyMove class representing a grid.
 | `read_grid_pkl(self, filename: 'str') -> "'Grid'"` | **filename** (*str*): Represents the name of a file. | *Grid*: Grid object containing informations about virtual grid | Read grid dict from a file .pkl. |
 | `save_grid_pkl(self, filename: 'str')` | **filename** (*Text*): Represents the name of a file. |  | Save a grid with new file .pkl. |
 
-## Module `pymove.core.interface`
-
-
-### `pymove.core.interface.MoveDataFrameAbstractModel` (extends `ABC`)
-
-Helper class that provides a standard way to create an ABC using inheritance.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `all(self)` | *(none)* |  |  |
-| `any(self)` | *(none)* |  |  |
-| `append(self)` | *(none)* |  |  |
-| `astype(self)` | *(none)* |  |  |
-| `at(self)` | *(none)* |  |  |
-| `columns(self)` | *(none)* |  |  |
-| `convert_to(self, new_type: str)` | new_type |  |  |
-| `copy(self)` | *(none)* |  |  |
-| `count(self)` | *(none)* |  |  |
-| `datetime(self)` | *(none)* |  |  |
-| `describe(self)` | *(none)* |  |  |
-| `drop(self)` | *(none)* |  |  |
-| `drop_duplicates(self)` | *(none)* |  |  |
-| `dropna(self)` | *(none)* |  |  |
-| `dtypes(self)` | *(none)* |  |  |
-| `duplicated(self)` | *(none)* |  |  |
-| `fillna(self)` | *(none)* |  |  |
-| `generate_date_features(self)` | *(none)* |  |  |
-| `generate_datetime_in_format_cyclical(self)` | *(none)* |  |  |
-| `generate_day_of_the_week_features(self)` | *(none)* |  |  |
-| `generate_dist_features(self)` | *(none)* |  |  |
-| `generate_dist_time_speed_features(self)` | *(none)* |  |  |
-| `generate_hour_features(self)` | *(none)* |  |  |
-| `generate_move_and_stop_by_radius(self)` | *(none)* |  |  |
-| `generate_speed_features(self)` | *(none)* |  |  |
-| `generate_tid_based_on_id_datetime(self)` | *(none)* |  |  |
-| `generate_time_features(self)` | *(none)* |  |  |
-| `generate_time_of_day_features(self)` | *(none)* |  |  |
-| `generate_weekend_features(self)` | *(none)* |  |  |
-| `get_bbox(self)` | *(none)* |  |  |
-| `get_type(self)` | *(none)* |  |  |
-| `get_users_number(self)` | *(none)* |  |  |
-| `groupby(self)` | *(none)* |  |  |
-| `head(self)` | *(none)* |  |  |
-| `iloc(self)` | *(none)* |  |  |
-| `index(self)` | *(none)* |  |  |
-| `info(self)` | *(none)* |  |  |
-| `isin(self)` | *(none)* |  |  |
-| `isna(self)` | *(none)* |  |  |
-| `join(self)` | *(none)* |  |  |
-| `lat(self)` | *(none)* |  |  |
-| `len(self)` | *(none)* |  |  |
-| `lng(self)` | *(none)* |  |  |
-| `loc(self)` | *(none)* |  |  |
-| `max(self)` | *(none)* |  |  |
-| `memory_usage(self)` | *(none)* |  |  |
-| `merge(self)` | *(none)* |  |  |
-| `min(self)` | *(none)* |  |  |
-| `nunique(self)` | *(none)* |  |  |
-| `plot(self)` | *(none)* |  |  |
-| `plot_all_features(self)` | *(none)* |  |  |
-| `plot_traj_id(self)` | *(none)* |  |  |
-| `plot_trajs(self)` | *(none)* |  |  |
-| `rename(self)` | *(none)* |  |  |
-| `reset_index(self)` | *(none)* |  |  |
-| `sample(self)` | *(none)* |  |  |
-| `select_dtypes(self)` | *(none)* |  |  |
-| `set_index(self)` | *(none)* |  |  |
-| `shape(self)` | *(none)* |  |  |
-| `shift(self)` | *(none)* |  |  |
-| `show_trajectories_info(self)` | *(none)* |  |  |
-| `sort_values(self)` | *(none)* |  |  |
-| `tail(self)` | *(none)* |  |  |
-| `time_interval(self)` | *(none)* |  |  |
-| `to_csv(self)` | *(none)* |  |  |
-| `to_data_frame(self)` | *(none)* |  |  |
-| `to_dict(self)` | *(none)* |  |  |
-| `to_grid(self)` | *(none)* |  |  |
-| `to_numpy(self)` | *(none)* |  |  |
-| `values(self)` | *(none)* |  |  |
-| `write_file(self)` | *(none)* |  |  |
-
 ## Module `pymove.core.pandas`
 
 ### `pymove.core.pandas` — functions
@@ -233,7 +58,6 @@ PyMove dataframe extending Pandas DataFrame.
 | `__init__(self, data: 'DataFrame | list | dict', latitude: 'str' = 'lat', longitude: 'str' = 'lon', datetime: 'str' = 'datetime', traj_id: 'str' = 'id')` | **data** (*DataFrame or list or dict*): Input trajectory data<br>**latitude** (*str, optional*): Represents column name latitude, by default LATITUDE<br>**longitude** (*str, optional*): Represents column name longitude, by default LONGITUDE<br>**datetime** (*str, optional*): Represents column name datetime, by default DATETIME<br>**traj_id** (*str, optional*): Represents column name trajectory id, by default TRAJ_ID Raises ------ KeyError If missing one of lat, lon, datetime columns ValueError, ParserError If the dat… |  | Checks whether past data has 'lat', 'lon', 'datetime' columns. Renames it with the PyMove lib standard. After starts the attributes of the class. - self._mgr : Represents trajectory data. - self._typ… |
 | `append(self, other: "'PandasMoveDataFrame' | DataFrame", ignore_index: 'bool' = False, verify_integrity: 'bool' = False, sort: 'bool' = False) -> "'PandasMoveDataFrame'"` | **other** (*DataFrame or Series/dict-like object, or list of these*): The data to append.<br>**ignore_index** (*bool, optional*): If True, do not use the index labels, by default False<br>**verify_integrity** (*bool, optional*): If True, raise ValueError on creating index with duplicates, by default False<br>**sort** (*bool, optional*): Sort columns if the columns of self and other are not aligned The default sorting is deprecated and will change to not-sorting in a future version of pandas. b… | *PandasMoveDataFrame*: A dataframe containing rows from both the caller and `other`. References ---------- https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame… | Append rows of other to the end of caller, returning a new object. Columns in other that are not in the caller are added as new columns. |
 | `astype(self, dtype: 'Callable | dict', copy: 'bool' = True, errors: 'str' = 'raise') -> 'DataFrame'` | **dtype** (*callable, dict*): Use a numpy.dtype or Python type to cast entire pandas object to the same type. Alternatively, use {col: dtype, …}, where col is a column label and dtype is a …<br>**copy** (*bool, optional*): Return a copy when copy=True (be very careful setting copy=False as changes to values then may propagate to other pandas objects), by default True<br>**errors** (*str, optional*): Control raising of exceptions on invalid data for provided dtype, by default 'raise - raise : allow exceptions to be raised - ignore : suppress exceptions. On … | *DataFrame*: Casted object to specified type. References ---------- https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.astype.html Raises ------ At… | Cast a pandas object to a specified dtype. |
-| `convert_to(self, new_type: 'str') -> "MoveDataFrame | 'PandasMoveDataFrame' | 'DaskMoveDataFrame'"` | **new_type** (*'pandas' or 'dask'*): The type for which the object will be converted. | A subclass of MoveDataFrameAbstractModel The converted object. | Convert an object from one type to another specified by the user. |
 | `copy(self, deep: 'bool' = True) -> "'PandasMoveDataFrame'"` | **deep** (*bool, optional*): Make a deep copy, including a copy of the data and the indices. With deep=False neither the indices nor the data are copied, by default True | *PandasMoveDataFrame*: Object type matches caller. Notes ----- When deep=True, data is copied but actual Python objects will not be copied recursively, only the reference to the obje… | Make a copy of this object’s indices and data. When deep=True (default), a new object will be created with a copy of the calling object data and indices. Modifications to the data or indices of the c… |
 | `drop(self, labels: 'str | list[str] | None' = None, axis: 'int | str' = 0, index: 'str | list[str] | None' = None, columns: 'str | list[str] | None' = None, level: 'int | str | None' = None, inplace: 'bool' = False, errors: 'str' = 'raise') -> "'PandasMoveDataFrame' | DataFrame | None"` | **labels** (*str or list, optional*): Index or column labels to drop, by default None<br>**axis** (*int or str, optional*): Whether to drop labels from the index (0 or 'index') or columns (1 or 'columns'), by default 0<br>**index** (*str or list, optional*): Alternative to specifying axis (labels, axis=0 is equivalent to index=labels), by default None<br>**columns** (*str or list, optional*): Alternative to specifying axis (labels, axis=1 is equivalent to columns=labels), by default None<br>**level** (*str or int, optional*): For MultiIndex, level from which the labels will be removed, by default None<br>**inplace** (*bool, optional*): If True, do operation inplace and return None Otherwise, make a copy, do operations and return, by default False<br>**errors** (*bool, optional*): 'ignore', 'raise', by default 'raise' If 'ignore', suppress error and only existing labels are dropped. | *PandasMoveDataFrame, DataFrame*: Object without the removed index or column labels or None Raises ------ AttributeError If trying to drop a required column inplace KeyError If any of the label… | Removes rows or columns. By specifying label names and corresponding axis, or by specifying directly index or column names. When using a multiindex, labels on different levels can be removed by speci… |
 | `drop_duplicates(self, subset: 'int | str | None' = None, keep: 'str | bool' = 'first', inplace: 'bool' = False) -> "'PandasMoveDataFrame' | None"` | **subset** (*int or str, optional*): Only consider certain columns for identifying duplicates, by default use all of the columns, by default None<br>**keep** (*str, optional*): - first : Drop duplicates except for the first occurrence. - last : Drop duplicates except for the last occurrence. - False : Drop all duplicates. by default '…<br>**inplace** (*bool, optional*): Whether to drop duplicates in place or to return a copy, by default False | *PandasMoveDataFrame*: Object with duplicated rows or None References ---------- https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.groupby.html | Uses the pandas's function drop_duplicates, to remove duplicated rows from data. |
@@ -252,7 +76,6 @@ PyMove dataframe extending Pandas DataFrame.
 | `generate_time_of_day_features(self, inplace: 'bool' = True) -> "'PandasMoveDataFrame' | None"` | **inplace** (*bool, optional*): Represents whether the operation will be performed on the data provided or in a copy, by default True | *PandasMoveDataFrame*: Object with new features or None Early morning from 0H to 6H Morning from 6H to 12H Afternoon from 12H to 18H Evening from 18H to 24H Examples -------- - datet… | Create or update time of day features based on datetime. |
 | `generate_weekend_features(self, create_day_of_week: 'bool' = False, inplace: 'bool' = True) -> "'PandasMoveDataFrame' | None"` | **create_day_of_week** (*bool, optional*): Indicates if the column day should be keeped in the dataframe. If set to False the column will be dropped, by default False<br>**inplace** (*bool, optional*): Represents whether the operation will be performed on the data provided or in a copy, by default True | *PandasMoveDataFrame*: Object with new features or None | Adds information to rows determining if it is a weekend day. Create or update the feature weekend to the dataframe, if this resource indicates that the given day is the weekend, otherwise, it is a da… |
 | `get_bbox(self) -> 'tuple[float, float, float, float]'` | *(none)* | *Tuple[float, float, float, float]*: Represents a bound box, that is a tuple of 4 values with the min and max limits of latitude e longitude. lat_min, lon_min, lat_max, lon_max Examples -------- (… | Returns the bounding box of the dataframe. A bounding box (usually shortened to bbox) is an area defined by two longitudes and two latitudes, where: - Latitude is a decimal number between -90.0 and 9… |
-| `get_type(self) -> 'str'` | *(none)* | *str*: A string representing the type of the object. | Returns the type of the object. |
 | `get_users_number(self) -> 'int'` | *(none)* | *int*: Represents the number of users in trajectory data. | Check and return number of users in trajectory data. |
 | `head(self, n: 'int' = 5) -> "'PandasMoveDataFrame'"` | **n** (*int, optional*): Number of rows to select, by default 5 | *PandasMoveDataFrame*: The first n rows of the caller object. References ---------- https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.head.html | Return the first n rows. This function returns the first n rows for the object based on position. It is useful for quickly testing if your object has the right type of data in it. |
 | `isin(self, values: 'list | Series | DataFrame | dict') -> 'DataFrame'` | values | *DataFrame*: DataFrame of booleans showing whether each element in the DataFrame is contained in values References ---------- https://pandas.pydata.org/pandas-docs/stable/r… | Determines whether each element in the DataFrame is contained in values. values : iterable, Series, DataFrame or dict The result will only be true at a location if all the labels match. If values is … |
@@ -272,6 +95,9 @@ PyMove dataframe extending Pandas DataFrame.
 | `to_dicrete_move_df(self, local_label: 'str' = 'local_label') -> "'PandasMoveDataFrame'"` | **local_label** (*str, optional*): Represents the column name of feature local label, default LOCAL_LABEL | *PandasDiscreteMoveDataFrame*: Represents an PandasMoveDataFrame discretized. | Generate a discrete dataframe move. |
 | `to_grid(self, cell_size: 'float', meters_by_degree: 'float | None' = None) -> 'Grid'` | **cell_size** (*float*): Represents grid cell size.<br>**meters_by_degree** (*float, optional*): Represents the corresponding meters of lat by degree, by default lat_meters(-3.71839) | *Grid*: Represents the trajectory in grid format | Converts trajectory data to grid format. |
 | `write_file(self, file_name: 'str', separator: 'str' = ',')` | **file_name** (*str*): Represents the filename.<br>**separator** (*str, optional*): Represents the information separator in a new file, by default ',' |  | Write trajectory data to a new file. |
+
+*Also has (same name/signature as on `pymove.core.dask.DaskMoveDataFrame`): `convert_to`, `get_type`.*
+
 
 ## Module `pymove.core.pandas_discrete`
 
@@ -561,5 +387,171 @@ PyMove discrete dataframe extending PandasMoveDataFrame.
 | `rgb(rgb_colors: 'tuple[float, float, float]') -> 'tuple[int, int, int]'` | **rgb_colors** (*tuple*): Represents a tuple with three positions that correspond to the percentage red, green and blue colors. | *tuple*: Represents a tuple of integers that correspond the colors values. Examples -------- >>> from pymove.utils.visual import rgb >>> print(rgb((0.1, 0.2, 0.7)), typ… | Return a tuple of integers, as used in AWT/Java plots. |
 | `save_wkt(move_data: 'DataFrame', filename: 'str', label_id: 'str' = 'id')` | **move_data** (*DataFrame*): Input trajectory data<br>**filename** (*str*): Represents the filename<br>**label_id** (*str*): Represents column name of trajectory id | *File*: A file.wkt that contains geometric points that build a map visualization Examples -------- >>> from pymove.utils.visual import save_wkt >>> df.head() lat      … | Save a visualization in a map in a new file .wkt. |
 
+## Module `pymove.core.dask`
+
+
+### `pymove.core.dask.DaskMoveDataFrame` (extends `DataFrame, MoveDataFrameAbstractModel`)
+
+PyMove dataframe extending Dask DataFrame.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, data: 'DataFrame | list | dict', latitude: 'str' = 'lat', longitude: 'str' = 'lon', datetime: 'str' = 'datetime', traj_id: 'str' = 'id', n_partitions: 'int' = 1)` | **data** (*dict, list, numpy array or pandas.core.DataFrame*): Input trajectory data.<br>**latitude** (*str, optional, default 'lat'.*): Represents column name latitude.<br>**longitude** (*str, optional, default 'lon'.*): Represents column name longitude.<br>**datetime** (*str, optional, default 'datetime'.*): Represents column name datetime.<br>**traj_id** (*str, optional, default 'id'.*): Represents column name trajectory id.<br>**n_partitions** (*int, optional, default 1.*): Number of partitions of the dask dataframe. Raises ------ KeyError If missing one of lat, lon, datetime columns ValueError, ParserError If the data types can't… |  | Checks whether past data has 'lat', 'lon', 'datetime' columns. Renames it with the PyMove lib standard. After starts the attributes of the class. - self._data : Represents trajectory data. - self._ty… |
+| `all(self, *args, **kwargs)` | args, kwargs |  | Indicates if all elements are True, potentially over an axis. |
+| `any(self, *args, **kwargs)` | args, kwargs |  | Indicates if any element is True, potentially over an axis. |
+| `append(self, *args, **kwargs)` | args, kwargs |  | Append rows of other to the end of caller, returning a new object. |
+| `astype(self, *args, **kwargs)` | args, kwargs |  | Casts a dask object to a specified dtype. |
+| `convert_to(self, new_type: 'str') -> "MoveDataFrame | 'PandasMoveDataFrame' | 'DaskMoveDataFrame'"` | **new_type** (*'pandas' or 'dask'*): The type for which the object will be converted. | A subclass of MoveDataFrameAbstractModel The converted object. | Convert an object from one type to another specified by the user. |
+| `copy(self, *args, **kwargs)` | args, kwargs |  | Make a copy of this object’srs indices and data. |
+| `count(self, *args, **kwargs)` | args, kwargs |  | Counts the non-NA cells for each column or row. |
+| `describe(self, *args, **kwargs)` | args, kwargs |  | Generate descriptive statistics. |
+| `drop(self, *args, **kwargs)` | args, kwargs |  | Drops specified rows or columns of the dask Dataframe. |
+| `drop_duplicates(self, *args, **kwargs)` | args, kwargs |  | Removes duplicated rows from the data. |
+| `dropna(self, *args, **kwargs)` | args, kwargs |  | Removes missing data from dask DataFrame. |
+| `duplicated(self, *args, **kwargs)` | args, kwargs |  | Returns boolean Series denoting duplicate rows. |
+| `fillna(self, *args, **kwargs)` | args, kwargs |  | Fills missing data in the dask DataFrame. |
+| `generate_date_features(self, *args, **kwargs)` | args, kwargs |  | Create or update date feature. |
+| `generate_datetime_in_format_cyclical(self, *args, **kwargs)` | args, kwargs |  | Create or update column with cyclical datetime feature. |
+| `generate_day_of_the_week_features(self, *args, **kwargs)` | args, kwargs |  | Create or update a feature day of the week from datatime. |
+| `generate_dist_features(self, *args, **kwargs)` | args, kwargs |  | Create the three distance in meters to an GPS point P. |
+| `generate_dist_time_speed_features(self, *args, **kwargs)` | args, kwargs |  | Creates features of distance, time and speed between points. |
+| `generate_hour_features(self, *args, **kwargs)` | args, kwargs |  | Create or update hour feature. |
+| `generate_move_and_stop_by_radius(self, *args, **kwargs)` | args, kwargs |  | Create or update column with move and stop points by radius. |
+| `generate_speed_features(self, *args, **kwargs)` | args, kwargs |  | Create the three speed in meters by seconds to an GPS point P. |
+| `generate_tid_based_on_id_datetime(self, *args, **kwargs)` | args, kwargs |  | Create or update trajectory id based on id e datetime. |
+| `generate_time_features(self, *args, **kwargs)` | args, kwargs |  | Create the three time in seconds to an GPS point P. |
+| `generate_time_of_day_features(self, *args, **kwargs)` | args, kwargs |  | Create a feature time of day or period from datatime. |
+| `generate_weekend_features(self, *args, **kwargs)` | args, kwargs |  | Create or update the feature weekend to the dataframe. |
+| `get_bbox(self, *args, **kwargs)` | args, kwargs |  | Creates the bounding box of the trajectories. |
+| `get_type(self) -> 'str'` | *(none)* | *str*: A string representing the type of the object. | Returns the type of the object. |
+| `get_users_number(self, *args, **kwargs)` | args, kwargs |  | Check and return number of users in trajectory data. |
+| `groupby(self, *args, **kwargs)` | args, kwargs |  | Groups dask DataFrame using a mapper or by a Series of columns. |
+| `head(self, n: 'int' = 5, npartitions: 'int' = 1, compute: 'bool' = True) -> 'DataFrame'` | **n** (*int, optional, default 5*): Number of rows to select.<br>**npartitions** (*int, optional, default 1.*): Represents the number partitions.<br>**compute** (*bool, optional, default True.*): Wether to perform the operation | same type as caller The first n rows of the caller object. | Return the first n rows. This function returns the first n rows for the object based on position. It is useful for quickly testing if your object has the right type of data in it. |
+| `info(self, *args, **kwargs)` | args, kwargs |  | Print a concise summary of a DataFrame. |
+| `isin(self, *args, **kwargs)` | args, kwargs |  | Determines whether each element is contained in values. |
+| `isna(self, *args, **kwargs)` | args, kwargs |  | Detect missing values. |
+| `join(self, *args, **kwargs)` | args, kwargs |  | Join columns of another DataFrame. |
+| `len(self, *args, **kwargs)` | args, kwargs |  | Returns the length/row numbers in trajectory data. |
+| `max(self, *args, **kwargs)` | args, kwargs |  | Return the maximum of the values for the requested axis. |
+| `memory_usage(self, *args, **kwargs)` | args, kwargs |  | Return the memory usage of each column in bytes. |
+| `merge(self, *args, **kwargs)` | args, kwargs |  | Merge columns of another DataFrame. |
+| `min(self, *args, **kwargs)` | args, kwargs |  | Return the minimum of the values for the requested axis. |
+| `nunique(self, *args, **kwargs)` | args, kwargs |  | Count distinct observations over requested axis. |
+| `plot(self, *args, **kwargs)` | args, kwargs |  | Plot the data of the dask DataFrame. |
+| `plot_all_features(self, *args, **kwargs)` | args, kwargs |  | Generate a visualization for each column that type is equal dtype. |
+| `plot_traj_id(self, *args, **kwargs)` | args, kwargs |  | Generate a visualization for a trajectory with the specified tid. |
+| `plot_trajs(self, *args, **kwargs)` | args, kwargs |  | Generate a visualization that show trajectories. |
+| `rename(self, *args, **kwargs)` | args, kwargs |  | Alter axes labels.. |
+| `reset_index(self, *args, **kwargs)` | args, kwargs |  | Resets the dask DataFrame'srs index, and use the default one. |
+| `sample(self, *args, **kwargs)` | args, kwargs |  | Samples data from the dask DataFrame. |
+| `select_dtypes(self, *args, **kwargs)` | args, kwargs |  | Returns a subset of the columns based on the column dtypes. |
+| `set_index(self, *args, **kwargs)` | args, kwargs |  | Set of row labels using one or more existing columns or arrays. |
+| `shift(self, *args, **kwargs)` | args, kwargs |  | Shifts by desired number of periods with an optional time freq. |
+| `show_trajectories_info(self, *args, **kwargs)` | args, kwargs |  | Show dataset information from dataframe. |
+| `sort_values(self, *args, **kwargs)` | args, kwargs |  | Sorts the values of the dask DataFrame. |
+| `tail(self, n: 'int' = 5, npartitions: 'int' = 1, compute: 'bool' = True) -> 'DataFrame'` | **n** (*int, optional, default 5*): Number of rows to select.<br>**npartitions** (*int, optional, default 1.*): Represents the number partitions.<br>**compute** (*bool, optional, default True.*): ? | same type as caller The last n rows of the caller object. | Return the last n rows. This function returns the last n rows for the object based on position. It is useful for quickly testing if your object has the right type of data in it. |
+| `time_interval(self, *args, **kwargs)` | args, kwargs |  | Get time difference between max and min datetime in trajectory. |
+| `to_csv(self, *args, **kwargs)` | args, kwargs |  | Write object to a comma-separated values (csv) file. |
+| `to_data_frame(self) -> 'DataFrame'` | *(none)* | *dask.dataframe.DataFrame*: Represents the trajectory in DataFrame format. | Converts trajectory data to DataFrame format. |
+| `to_dict(self, *args, **kwargs)` | args, kwargs |  | Converts trajectory data to dict format. |
+| `to_grid(self, *args, **kwargs)` | args, kwargs |  | Converts trajectory data to grid format. |
+| `to_numpy(self, *args, **kwargs)` | args, kwargs |  | Converts trajectory data to numpy array format. |
+| `unique(self, *args, **kwargs)` | args, kwargs |  | Return unique values of Series object. |
+| `write_file(self, *args, **kwargs)` | args, kwargs |  | Write trajectory data to a new file. |
+
+## Module `pymove.core.dataframe`
+
+
+### `pymove.core.dataframe.MoveDataFrame`
+
+Auxiliary class to check and transform data into Pymove Dataframes.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `format_labels(current_id: 'str', current_lat: 'str', current_lon: 'str', current_datetime: 'str') -> 'dict'` | **current_id** (*str*): Represents the column name of feature id<br>**current_lat** (*str*): Represents the column name of feature latitude<br>**current_lon** (*str*): Represents the column name of feature longitude<br>**current_datetime** (*str*): Represents the column name of feature datetime | *Dict*: Represents a dict with mapping current columns of data to format of PyMove column. | Format the labels for the PyMove lib pattern labels output lat, lon and datatime. |
+| `has_columns(data: 'DataFrame') -> 'bool'` | **data** (*DataFrame*): Input trajectory data | *bool*: Represents whether or not you have the required columns | Checks whether the received dataset has 'lat', 'lon', 'datetime' columns. |
+| `validate_move_data_frame(data: 'DataFrame')` | **data** (*DataFrame*): Input trajectory data Raises ------ KeyError If missing one of lat, lon, datetime columns ValueError, ParserError If the data types can't be converted |  | Converts the column type to the default type used by PyMove lib. |
+
+## Module `pymove.core.interface`
+
+
+### `pymove.core.interface.MoveDataFrameAbstractModel` (extends `ABC`)
+
+Helper class that provides a standard way to create an ABC using inheritance.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `all(self)` | *(none)* |  |  |
+| `any(self)` | *(none)* |  |  |
+| `append(self)` | *(none)* |  |  |
+| `astype(self)` | *(none)* |  |  |
+| `at(self)` | *(none)* |  |  |
+| `columns(self)` | *(none)* |  |  |
+| `convert_to(self, new_type: str)` | new_type |  |  |
+| `copy(self)` | *(none)* |  |  |
+| `count(self)` | *(none)* |  |  |
+| `datetime(self)` | *(none)* |  |  |
+| `describe(self)` | *(none)* |  |  |
+| `drop(self)` | *(none)* |  |  |
+| `drop_duplicates(self)` | *(none)* |  |  |
+| `dropna(self)` | *(none)* |  |  |
+| `dtypes(self)` | *(none)* |  |  |
+| `duplicated(self)` | *(none)* |  |  |
+| `fillna(self)` | *(none)* |  |  |
+| `generate_date_features(self)` | *(none)* |  |  |
+| `generate_datetime_in_format_cyclical(self)` | *(none)* |  |  |
+| `generate_day_of_the_week_features(self)` | *(none)* |  |  |
+| `generate_dist_features(self)` | *(none)* |  |  |
+| `generate_dist_time_speed_features(self)` | *(none)* |  |  |
+| `generate_hour_features(self)` | *(none)* |  |  |
+| `generate_move_and_stop_by_radius(self)` | *(none)* |  |  |
+| `generate_speed_features(self)` | *(none)* |  |  |
+| `generate_tid_based_on_id_datetime(self)` | *(none)* |  |  |
+| `generate_time_features(self)` | *(none)* |  |  |
+| `generate_time_of_day_features(self)` | *(none)* |  |  |
+| `generate_weekend_features(self)` | *(none)* |  |  |
+| `get_bbox(self)` | *(none)* |  |  |
+| `get_type(self)` | *(none)* |  |  |
+| `get_users_number(self)` | *(none)* |  |  |
+| `groupby(self)` | *(none)* |  |  |
+| `head(self)` | *(none)* |  |  |
+| `iloc(self)` | *(none)* |  |  |
+| `index(self)` | *(none)* |  |  |
+| `info(self)` | *(none)* |  |  |
+| `isin(self)` | *(none)* |  |  |
+| `isna(self)` | *(none)* |  |  |
+| `join(self)` | *(none)* |  |  |
+| `lat(self)` | *(none)* |  |  |
+| `len(self)` | *(none)* |  |  |
+| `lng(self)` | *(none)* |  |  |
+| `loc(self)` | *(none)* |  |  |
+| `max(self)` | *(none)* |  |  |
+| `memory_usage(self)` | *(none)* |  |  |
+| `merge(self)` | *(none)* |  |  |
+| `min(self)` | *(none)* |  |  |
+| `nunique(self)` | *(none)* |  |  |
+| `plot(self)` | *(none)* |  |  |
+| `plot_all_features(self)` | *(none)* |  |  |
+| `plot_traj_id(self)` | *(none)* |  |  |
+| `plot_trajs(self)` | *(none)* |  |  |
+| `rename(self)` | *(none)* |  |  |
+| `reset_index(self)` | *(none)* |  |  |
+| `sample(self)` | *(none)* |  |  |
+| `select_dtypes(self)` | *(none)* |  |  |
+| `set_index(self)` | *(none)* |  |  |
+| `shape(self)` | *(none)* |  |  |
+| `shift(self)` | *(none)* |  |  |
+| `show_trajectories_info(self)` | *(none)* |  |  |
+| `sort_values(self)` | *(none)* |  |  |
+| `tail(self)` | *(none)* |  |  |
+| `time_interval(self)` | *(none)* |  |  |
+| `to_csv(self)` | *(none)* |  |  |
+| `to_data_frame(self)` | *(none)* |  |  |
+| `to_dict(self)` | *(none)* |  |  |
+| `to_grid(self)` | *(none)* |  |  |
+| `to_numpy(self)` | *(none)* |  |  |
+| `values(self)` | *(none)* |  |  |
+| `write_file(self)` | *(none)* |  |  |
+
 ---
-*Coverage: 144 functions, 6 classes, 193 methods documented.*
+*Coverage: 144 functions, 6 classes, 191 methods documented (0 duplicate function definitions, 0 structurally-identical duplicate classes, and 2 duplicate method definitions collapsed into the entries above).*

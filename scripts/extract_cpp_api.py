@@ -10,6 +10,29 @@ import re
 import sys
 from pathlib import Path
 
+# Headers that are entirely SFINAE/type-trait plumbing (compile-time
+# metaprogramming helpers), not public algorithmic API -- excluded outright
+# rather than listed as if they were user-facing classes.
+INTERNAL_HEADERS = {"utils/Meta.h", "utils/Requirements.h", "utils/TypeChecks.h", "ds/Traits.h"}
+
+# Outside those headers, the same kind of internal helper is still
+# identifiable by convention: C++'s own idiom for "implementation detail,
+# not public API" is a `detail` namespace, and MoveTK's own trait-detector
+# structs follow an `is_<noun>` naming convention (e.g. `is_tuple`,
+# `is_L2_norm`). Filter both rather than hardcoding every occurrence.
+IS_TRAIT_NAME_RE = re.compile(r"^is_[a-z0-9_]+$")
+
+
+def is_internal_plumbing(rel_path, namespace, name):
+    if rel_path in INTERNAL_HEADERS:
+        return True
+    if "detail" in namespace.split("::"):
+        return True
+    if IS_TRAIT_NAME_RE.match(name):
+        return True
+    return False
+
+
 TEMPLATE_CLASS_RE = re.compile(
     r"template\s*<([^;{]*?)>\s*\n?\s*(class|struct)\s+(\w+)", re.MULTILINE | re.DOTALL
 )
@@ -90,9 +113,13 @@ def main():
     root = Path(sys.argv[1])
     files = sorted(root.rglob("*.h"))
     total = 0
+    skipped_internal = 0
     for f in files:
         rel = f.relative_to(root.parent.parent)  # movetk/... relative path
-        classes = extract_file(f)
+        header_key = f.relative_to(root).as_posix()  # e.g. "utils/Meta.h"
+        all_classes = extract_file(f)
+        classes = [c for c in all_classes if not is_internal_plumbing(header_key, c["namespace"], c["name"])]
+        skipped_internal += len(all_classes) - len(classes)
         if not classes:
             continue
         print(f"\n### `{rel}`\n")
@@ -105,7 +132,11 @@ def main():
             desc = md_escape(c["brief"])[:220] if c["brief"] else ""
             print(f"| `{full}` ({c['kind']}) | `{tp}` | `{call}` | {desc} |")
             total += 1
-    print(f"\n<!-- total classes/structs extracted: {total} -->", file=sys.stderr)
+    print(
+        f"\n<!-- total classes/structs extracted: {total} "
+        f"({skipped_internal} internal SFINAE/type-trait plumbing structs excluded) -->",
+        file=sys.stderr,
+    )
 
 
 if __name__ == "__main__":

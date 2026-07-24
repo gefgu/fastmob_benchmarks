@@ -9,16 +9,19 @@ regex-scans every header under `src-repo/src/include/movetk/` for top-level
 parameters, the `operator()` call signature where present (MoveTK's
 algorithms are almost all functors — construct once, call like a function),
 and any preceding `@brief` Doxygen comment as the description. Coverage:
-**141 classes/structs across 45 headers** (verified against the header tree
+**118 classes/structs across 45 headers** (verified against the header tree
 present after `git clone --recursive` — see `README.md`).
 
 Many entries have no description — the header genuinely has no `@brief`
 comment for that type in the source; this is not a parsing gap. Internal
 template-metaprogramming helpers (`movetk::utils::is_tuple`,
-`detail::index_sequence_for_tuple`, etc., mostly in `utils/Meta.h`,
-`utils/Requirements.h`, `utils/TypeChecks.h`, `ds/Traits.h`) are included
-for completeness but are SFINAE/type-trait plumbing, not part of the
-algorithm API a user would call directly.
+`detail::index_sequence_for_tuple`, etc.) are **excluded outright** rather
+than listed as user-facing classes: anything in `utils/Meta.h`,
+`utils/Requirements.h`, `utils/TypeChecks.h`, or `ds/Traits.h`, anything in
+a `detail` namespace, and anything matching the `is_<noun>` trait-detector
+naming convention (`is_tuple`, `is_stack`, `is_L2_norm`, ...) is
+SFINAE/type-trait plumbing, not part of the algorithm API a user would call
+directly (23 such structs excluded this way).
 
 ## Conventions
 
@@ -89,12 +92,6 @@ python3 ../scripts/extract_cpp_api.py src-repo/src/include/movetk
 | `movetk::interpolation::InterpolationTraits` (struct) | `class _GeometryTraits, class _GeoProjection, class _ProbeTraits, class _Norm` | `(const TrajectoryPoint& p1, const TrajectoryPoint& p2, double offset)` | Convenience traits class for the interpolation algorithms |
 | `movetk::interpolation::DummyOffsetInterpolator_2` (class) | `class TrajectoryPoint, int LatIdx, int LonIdx, int SpeedIdx = -1, int HeadingIdx = -1` | `(const TrajectoryPoint& p1, const TrajectoryPoint& p2, double offset)` |  |
 
-### `include/movetk/PolylineUtils.h`
-
-| Class | Template parameters | `operator()` / call signature | Description |
-|---|---|---|---|
-| `movetk::algo::is_monotone` (struct) | `class GeometryTraits` | `(InputIterator first, InputIterator beyond, OutputIterator result)` | Functor for computnig monotonicity of a trajectory |
-
 ### `include/movetk/Search.h`
 
 | Class | Template parameters | `operator()` / call signature | Description |
@@ -136,14 +133,6 @@ python3 ../scripts/extract_cpp_api.py src-repo/src/include/movetk
 | `movetk::ds::TabularTrajectory` (class) | `class... FIELDS` | `` | Trajectory datastructure that stores fields in "row major" order: |
 | `movetk::ds::LookupByOffsetFn` (class) | `class GeometryTraits, int LatIdx, int LonIdx` | `(double offset, double& offset_begin, double& offset_end)` | Functor to lookup probes by an offset |
 | `movetk::ds::FieldIterator` (class) | `int field_idx` | `` |  |
-
-### `include/movetk/ds/Traits.h`
-
-| Class | Template parameters | `operator()` / call signature | Description |
-|---|---|---|---|
-| `movetk_support::Container` (class) | `class T, template<typename, typename` | `` |  |
-| `movetk_support::DataContainer` (class) | `class K, class V, template<typename, typename` | `` |  |
-| `movetk_support::LinkContainer` (class) | `typename, typename, typename, typename` | `` |  |
 
 ### `include/movetk/ds/Tree.h`
 
@@ -514,53 +503,14 @@ python3 ../scripts/extract_cpp_api.py src-repo/src/include/movetk
 | `concepts::movetk_grid_iterator` (class) | `concepts::RandomAccessIterable Container` | `` |  |
 | `concepts::movetk_accumulator_output_iterator` (class) | `typename ValueType` | `` | An output iterator that will accumulate the assigned values. |
 
-### `include/movetk/utils/Meta.h`
-
-| Class | Template parameters | `operator()` / call signature | Description |
-|---|---|---|---|
-| `detail::index_sequence_for_tuple` (struct) | `typename TUPLE` | `` |  |
-| `detail::tuple_contains_type_impl` (struct) | `typename TUPLE, typename TYPE, typename INDEX_SEQ` | `` |  |
-| `detail::transfer_types_impl` (struct) | `typename TUPLE_LIKE_TYPE, template <typename...> typename TARGET_CONTAINER, typename... FRONT_TYPES` | `` |  |
-| `detail::tuple_contains_type` (struct) | `typename TUPLE, typename TYPE` | `` |  |
-
-### `include/movetk/utils/Requirements.h`
-
-| Class | Template parameters | `operator()` / call signature | Description |
-|---|---|---|---|
-| `movetk::utils::is_specialization_of` (struct) | `typename T, template <typename...> typename ELEMENT` | `` | An collection of requirements for types used in movetk |
-| `movetk::utils::TypeAt` (struct) | `size_t tuple_index, typename EXPECTED_TYPE` | `` | Models an output iterator that is assignable with a VALUE object |
-| `movetk::utils::TypeSatisfying` (struct) | `size_t tuple_index, template <typename> typename PREDICATE` | `` |  |
-| `movetk::utils::is_planar_geometry2` (struct) | `typename T` | `` |  |
-
 ### `include/movetk/utils/StringUtils.h`
 
 | Class | Template parameters | `operator()` / call signature | Description |
 |---|---|---|---|
 | `movetk::utils::cast` (struct) | `class NT` | `(std::string &str)` | Splits a string into substring |
 
-### `include/movetk/utils/TrajectoryUtils.h`
-
-| Class | Template parameters | `operator()` / call signature | Description |
-|---|---|---|---|
-| `detail::RepeatedTypeTuple` (struct) | `template <typename...> typename TupleType, typename T, std::size_t I` | `` |  |
-| `detail::TransferTypes` (struct) | `typename SrcType, template <typename...> typename TupleType` | `` |  |
-| `detail::TypeHolder` (struct) | `typename T` | `` |  |
-| `detail::SegmentIdGenerator` (class) | `std::random_access_iterator PolyLineIdxIterator` | `` |  |
-
 ### `include/movetk/utils/Transpose.h`
 
 | Class | Template parameters | `operator()` / call signature | Description |
 |---|---|---|---|
 | `movetk::utils::Transpose` (struct) | `class... FIELDS` | `` |  |
-
-### `include/movetk/utils/TypeChecks.h`
-
-| Class | Template parameters | `operator()` / call signature | Description |
-|---|---|---|---|
-| `movetk::utils::is_planar_geometry` (struct) | `size_t dimensions` | `` | the core of movetk |
-| `movetk::utils::is_L2_norm` (struct) | `std::size_t p` | `` | Models the concept of a Pair: an element being exactly a std::pair<U,V> for now. |
-| `movetk::utils::is_simple_graph` (struct) | `class ValueType, class Container` | `` | Models the concept of a Pair: an element being exactly a std::pair<U,V> for now. |
-| `movetk::utils::is_directed_graph` (struct) | `class T` | `` |  |
-| `movetk::utils::is_tuple` (struct) | `class T` | `` |  |
-| `movetk::utils::is_stack` (struct) | `class T, class Container` | `` |  |
-| `movetk::utils::is_date` (struct) | `class T` | `` |  |

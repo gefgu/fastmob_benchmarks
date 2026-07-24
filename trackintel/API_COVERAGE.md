@@ -1,15 +1,6 @@
 # trackintel: API Coverage
 
-Auto-generated from the installed package (`trackintel==1.4.2`, see `requirements.txt`) via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). `trackintel.visualization` was excluded (plotting, not analysis API).
-
-## Conventions
-
-trackintel models mobility as a hierarchy of GeoDataFrame-subclassing classes, each requiring specific columns: `Positionfixes` (raw GPS fixes, needs `user_id`, `tracked_at`, point geometry) -> `Staypoints` (via `generate_staypoints()`) -> `Triplegs` (via `generate_triplegs()`) -> `Trips`/`Tours` -> `Locations` (via `generate_locations()`). Every class method is a thin wrapper that just calls the "real" implementation in the matching flat-function submodule (e.g. `Positionfixes.generate_staypoints()` calls `trackintel.preprocessing.positionfixes.generate_staypoints()` — the docstring for the actual parameters/behavior lives on the module-level function, not the method wrapper, so check both sections for a given operation). Output is generally a new trackintel class instance (or a tuple of two, e.g. `(positionfixes, staypoints)`), plus `trackintel.io` for reading/writing CSV/PostGIS/GeoLife-format data and `trackintel.analysis` for higher-level metrics (modal split, tracking quality, location labelling).
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py trackintel API_COVERAGE.md "trackintel" --skip-modules "trackintel.visualization"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `trackintel`
@@ -133,154 +124,6 @@ Regenerate with (from this directory):
 |---|---|---|---|
 | `doc(*docstrings, **params)` | ***docstrings** (*None, str, or callable*): The string / docstring / docstring template to be appended in order after default docstring under callable. **params The string which would be used to format d… |  | A decorator to take docstring templates, concatenate them and perform string substitution on them. This decorator will add a variable "_docstring_components" to the wrapped callable to keep track the… |
 
-## Module `trackintel.model.locations`
-
-
-### `trackintel.model.locations.Locations` (extends `TrackintelBase, TrackintelGeoDataFrame`)
-
-Trackintel class to treat a GeoDataFrames as a collections of locations. Requires at least the following columns: ['user_id', 'center'] For several usecases, the following additional columns are required: ['elevation', 'extent'] Notes ----- `Locations` are spatially aggregated `Staypoints` where a …
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `spatial_filter(self, areas, method='within', re_project=False)` | areas, method, re_project |  | Filter Locations on a geo extent. See :func:`trackintel.geogr.spatial_filter` for full documentation. |
-| `to_csv(self, filename, *args, **kwargs)` | **filename** (*str*): The file to write to. args Additional arguments passed to pd.DataFrame.to_csv(). kwargs Additional keyword arguments passed to pd.DataFrame.to_csv(). Examples … |  | Write locations to csv file. Wraps the pandas to_csv function. Geometry get transformed to WKT before writing. |
-| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> locs.to_postgis(c… |  | Stores locations to PostGIS. Usually, this is directly called on a locations DataFrame (see example below). |
-| `validate(obj)` | obj |  |  |
-
-## Module `trackintel.model.positionfixes`
-
-
-### `trackintel.model.positionfixes.Positionfixes` (extends `TrackintelBase, TrackintelGeoDataFrame, GeoDataFrame`)
-
-Trackintel class to treat GeoDataFrames as collections of `Positionfixes`. Requires at least the following columns: ['user_id', 'tracked_at'] Requires valid point geometries; the 'index' of the GeoDataFrame will be treated as unique identifier of the `Positionfixes`. For several usecases, the follo…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `calculate_distance_matrix(self, Y=None, dist_metric='haversine', n_jobs=0, **kwds)` | Y, dist_metric, n_jobs, kwds |  | Calculate a distance matrix based on a specific distance metric. See :func:`trackintel.geogr.calculate_distance_matrix` for full documentation. |
-| `generate_staypoints(self, method='sliding', distance_metric='haversine', dist_threshold=100, time_threshold=5.0, gap_threshold=15.0, include_last=False, print_progress=False, exclude_duplicate_pfs=True, n_jobs=1)` | method, distance_metric, dist_threshold, time_threshold, gap_threshold, include_last, print_progress, exclude_duplicate_pfs, n_jobs |  | Generate staypoints based on positionfixes. See :func:`trackintel.preprocessing.generate_staypoints` for full documentation. |
-| `generate_triplegs(self, staypoints=None, method='between_staypoints', gap_threshold=15)` | staypoints, method, gap_threshold |  | Generate triplegs from positionfixes. See :func:`trackintel.preprocessing.generate_triplegs` for full documentation. |
-| `get_speed(self)` | *(none)* |  | Compute speed per positionfix (in m/s) See :func:`trackintel.geogr.get_speed_positionfixes` for full documentation. |
-| `to_csv(self, filename, *args, **kwargs)` | filename, args, kwargs |  | Write positionfixes to csv file. See :func:`trackintel.io.write_positionfixes_csv` for full documentation. |
-| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> pfs.to_postgis(co… |  | Stores positionfixes to PostGIS. Usually, this is directly called on a positionfixes DataFrame (see example below). |
-| `validate(obj)` | obj |  |  |
-
-## Module `trackintel.model.staypoints`
-
-
-### `trackintel.model.staypoints.Staypoints` (extends `TrackintelBase, TrackintelGeoDataFrame`)
-
-Trackintel class to treat a GeoDataFrame as collections of `Staypoints`. Requires at least the following columns: ['user_id', 'started_at', 'finished_at'] Requires valid point geometries; the 'index' of the GeoDataFrame will be treated as unique identifier of the `Staypoints`. For several usecases,…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `create_activity_flag(self, method='time_threshold', time_threshold=15.0, activity_column_name='is_activity')` | method, time_threshold, activity_column_name |  | Add a flag whether or not a staypoint is considered an activity based on a time threshold. See :func:`trackintel.analysis.create_activity_flag` for full documentation. |
-| `generate_locations(self, method='dbscan', epsilon=100, num_samples=1, distance_metric='haversine', agg_level='user', activities_only=False, print_progress=False, n_jobs=1)` | method, epsilon, num_samples, distance_metric, agg_level, activities_only, print_progress, n_jobs |  | Generate locations from the staypoints. See :func:`trackintel.preprocessing.generate_locations` for full documentation. |
-| `generate_trips(self, triplegs, gap_threshold=15, add_geometry=True)` | triplegs, gap_threshold, add_geometry |  | Generate trips based on staypoints and triplegs. See :func:`trackintel.preprocessing.generate_trips` for full documentation. |
-| `jump_length(self)` | *(none)* |  | Calculate jump length per user between consecutive staypoints. See :func:`trackintel.analysis.jump_length` for full documentation. |
-| `merge_staypoints(self, triplegs, max_time_gap='10min', agg={})` | triplegs, max_time_gap, agg |  | Aggregate staypoints horizontally via time threshold. See :func:`trackintel.preprocessing.merge_staypoints` for full documentation. |
-| `radius_gyration(self, method='count', print_progress=False)` | method, print_progress |  | Calculate radius for gyration for Staypoints See :func:`trackintel.analysis.radius_gyration` for full documentation. |
-| `spatial_filter(self, areas, method='within', re_project=False)` | areas, method, re_project |  | Filter Staypoints on a geo extent. See :func:`trackintel.geogr.spatial_filter` for full documentation. |
-| `temporal_tracking_quality(self, granularity='all')` | granularity |  | Calculate per-user temporal tracking quality (temporal coverage). See :func:`trackintel.analysis.temporal_tracking_quality` for full documentation. |
-| `to_csv(self, filename, *args, **kwargs)` | **filename** (*str*): The file to write to. args Additional arguments passed to pd.DataFrame.to_csv(). kwargs Additional keyword arguments passed to pd.DataFrame.to_csv(). Examples … |  | Write staypoints to csv file. Wraps the pandas to_csv function. Geometry get transformed to WKT before writing. |
-| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> sp.to_postgis(con… |  | Stores staypoints to PostGIS. Usually, this is directly called on a staypoints DataFrame (see example below). |
-| `validate(obj)` | obj |  |  |
-
-## Module `trackintel.model.tours`
-
-
-### `trackintel.model.tours.Tours` (extends `TrackintelBase, TrackintelDataFrame`)
-
-Trackintel class to treat DataFrames as collections of `Tours`. Requires at least the following columns: ['user_id', 'started_at', 'finished_at'] The 'index' of the DataFrame will be treated as unique identifier of the `Tours` For several usecases, the following additional columns are required: ['l…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `to_csv(self, filename, *args, **kwargs)` | **filename** (*str*): The file to write to. args Additional arguments passed to pd.DataFrame.to_csv(). kwargs Additional keyword arguments passed to pd.DataFrame.to_csv(). Examples … |  | Write tours to csv file. Wraps the pandas to_csv function. Geometry get transformed to WKT before writing. |
-| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> tours.to_postgis(… |  | Stores tours to PostGIS. Usually, this is directly called on a tours DataFrame (see example below). |
-| `validate(obj)` | obj |  |  |
-
-## Module `trackintel.model.triplegs`
-
-
-### `trackintel.model.triplegs.Triplegs` (extends `TrackintelBase, TrackintelGeoDataFrame`)
-
-Trackintel class to treat a GeoDataFrame as a collections of `Tripleg`. Requires at least the following columns: ['user_id', 'started_at', 'finished_at'] Requires valid line geometries; the 'index' of the GeoDataFrame will be treated as unique identifier of the `triplegs` For several usecases, the …
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `calculate_distance_matrix(self, Y=None, dist_metric='haversine', n_jobs=0, **kwds)` | Y, dist_metric, n_jobs, kwds |  | Calculate a distance matrix based on a specific distance metric. See :func:`trackintel.geogr.calculate_distance_matrix` for full documentation. |
-| `calculate_modal_split(self, freq=None, metric='count', per_user=False, norm=False)` | freq, metric, per_user, norm |  | Calculate the modal split of triplegs. See :func:`trackintel.analysis.calculate_modal_split` for full documentation. |
-| `generate_trips(self, staypoints, gap_threshold=15, add_geometry=True)` | staypoints, gap_threshold, add_geometry |  | Generate trips based on staypoints and triplegs. See :func:`trackintel.preprocessing.generate_trips` for full documentation. |
-| `get_speed(self, positionfixes=None, method='tpls_speed')` | positionfixes, method |  | Compute the average speed per positionfix for each tripleg (in m/s) See :func:`trackintel.geogr.get_speed_triplegs` for full documentation. |
-| `predict_transport_mode(self, method='simple-coarse', **kwargs)` | method, kwargs |  | Predict the transport mode of triplegs. See :func:`trackintel.analysis.predict_transport_mode` for full documentation. |
-| `spatial_filter(self, areas, method='within', re_project=False)` | areas, method, re_project |  | Filter Triplegs on a geo extent. See :func:`trackintel.geogr.spatial_filter` for full documentation. |
-| `temporal_tracking_quality(self, granularity='all')` | granularity |  | Calculate per-user temporal tracking quality (temporal coverage). See :func:`trackintel.analysis.temporal_tracking_quality` for full documentation. |
-| `to_csv(self, filename, *args, **kwargs)` | **filename** (*str*): The file to write to. args Additional arguments passed to pd.DataFrame.to_csv(). kwargs Additional keyword arguments passed to pd.DataFrame.to_csv(). Examples … |  | Write triplegs to csv file. Wraps the pandas to_csv function. Geometry get transformed to WKT before writing. |
-| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> tpls.to_postgis(c… |  | Stores triplegs to PostGIS. Usually, this is directly called on a triplegs DataFrame (see example below). |
-| `validate(obj)` | obj |  |  |
-
-## Module `trackintel.model.trips`
-
-
-### `trackintel.model.trips.Trips`
-
-Trackintel class to treat (Geo)DataFrames as collections of trips. The class constructor will create a TripsDataFrame or a TripsGeoDataFrame depending if a geometry column is present. Requires at least the following columns: ['user_id', 'started_at', 'finished_at', 'origin_staypoint_id', 'destinati…
-
-
-### `trackintel.model.trips.TripsDataFrame` (extends `TrackintelBase, TrackintelDataFrame`)
-
-Class to treat a DataFrame as collections of trips. Requires at least the following columns: ['user_id', 'started_at', 'finished_at', 'origin_staypoint_id', 'destination_staypoint_id'] The 'index' of the DataFrame will be treated as unique identifier of the `Trips` For several usecases, the followi…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `generate_tours(self, **kwargs)` | kwargs |  | Generate trackintel-tours from trips See :func:`trackintel.preprocessing.generate_tours` for full documentation. |
-| `temporal_tracking_quality(self, granularity='all')` | granularity |  | Calculate per-user temporal tracking quality (temporal coverage). See :func:`trackintel.analysis.temporal_tracking_quality` for full documentation. |
-| `to_csv(self, filename, *args, **kwargs)` | **filename** (*str*): The file to write to. args Additional arguments passed to pd.DataFrame.to_csv(). kwargs Additional keyword arguments passed to pd.DataFrame.to_csv(). Examples … |  | Write trips to csv file. Wraps the pandas to_csv function. Geometry get transformed to WKT before writing. |
-| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> trips.to_postgis(… |  | Stores trips to PostGIS. Usually, this is directly called on a trips DataFrame (see example below). |
-| `validate(obj)` | obj |  |  |
-
-### `trackintel.model.trips.TripsGeoDataFrame` (extends `TrackintelGeoDataFrame, TripsDataFrame, GeoDataFrame`)
-
-Class to treat a GeoDataFrame as collections of trips. Requires at least the following columns: ['user_id', 'started_at', 'finished_at', 'origin_staypoint_id', 'destination_staypoint_id'] The 'index' of the GeoDataFrame will be treated as unique identifier of the `Trips` TripsGeoDataFrame must have…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `validate(self)` | *(none)* |  |  |
-
-## Module `trackintel.model.util`
-
-
-### `trackintel.model.util.NonCachedAccessor`
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, name: str, accessor) -> None` | name, accessor |  | Initialize self.  See help(type(self)) for accurate signature. |
-
-### `trackintel.model.util.TrackintelBase`
-
-Class for supplying basic functionality to all Trackintel classes.
-
-
-### `trackintel.model.util.TrackintelDataFrame` (extends `DataFrame`)
-
-Helper class to subtype DataFrame and handle fallback
-
-
-### `trackintel.model.util.TrackintelGeoDataFrame` (extends `GeoDataFrame`)
-
-Helper class to subtype GeoDataFrame correctly and fallback to custom class. Three possible outcomes for the _constructor - If GeoDataFrame, keep it a TrackintelGeoDataFrame - If DataFrame without fallback class, just return the DataFrame - If DataFrame with fallback class, fall back to it.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `copy(self, deep=True)` | **data** (*ndarray (structured or homogeneous), Iterable, dict, or DataFrame*): Dict can contain Series, arrays, constants, dataclass or list-like objects. If data is a dict, column order follows insertion-order. If a dict contains Series …<br>**index** (*Index or array-like*): Index to use for resulting frame. Will default to RangeIndex if no indexing information part of input data and no index provided.<br>**columns** (*Index or array-like*): Column labels to use for resulting frame when data does not have them, defaulting to RangeIndex(0, 1, 2, ..., n). If data contains column labels, will perform …<br>**dtype** (*dtype, default None*): Data type to force. Only a single dtype is allowed. If None, infer. If ``data`` is DataFrame then is ignored.<br>**copy** (*bool or None, default None*): Copy data from inputs. For dict data, the default of None behaves like ``copy=True``.  For DataFrame or 2d ndarray input, the default of None behaves like ``co…<br>**read_csv** (*Read a comma-separated values (csv) file into DataFrame.*)<br>**read_table** (*Read general delimited file into DataFrame.*)<br>**read_clipboard** (*Read text from clipboard into DataFrame.*): Notes ----- Please reference the :ref:`User Guide <basics.dataframe>` for more information. Examples -------- Constructing DataFrame from a dictionary. >>> d =…<br>**dtype** (*object*): To enforce a single dtype: >>> df = pd.DataFrame(data=d, dtype=np.int8) >>> df.dtypes col1    int8 col2    int8<br>**dtype** (*object*): Constructing DataFrame from a dictionary including Series: >>> d = {"col1": [0, 1, 2, 3], "col2": pd.Series([2, 3], index=[2, 3])} >>> pd.DataFrame(data=d, ind… |  | Two-dimensional, size-mutable, potentially heterogeneous tabular data. Data structure also contains labeled axes (rows and columns). Arithmetic operations align on both row and column labels. Can be … |
-| `merge(self, *args, **kwargs)` | **right** (*DataFrame or named Series*): Object to merge with.<br>**how** (*{'left', 'right', 'outer', 'inner', 'cross', 'left_anti', 'right_anti'},*): default 'inner' Type of merge to be performed. * left: use only keys from left frame, similar to a SQL left outer join; preserve key order. * right: use only k…<br>**on** (*Hashable or a sequence of the previous*): Column or index level names to join on. These must be found in both DataFrames. If `on` is None and not merging on indexes then this defaults to the intersecti…<br>**left_on** (*Hashable or a sequence of the previous, or array-like*): Column or index level names to join on in the left DataFrame. Can also be an array or list of arrays of the length of the left DataFrame. These arrays are trea…<br>**right_on** (*Hashable or a sequence of the previous, or array-like*): Column or index level names to join on in the right DataFrame. Can also be an array or list of arrays of the length of the right DataFrame. These arrays are tr…<br>**left_index** (*bool, default False*): Use the index from the left DataFrame as the join key(s). If it is a MultiIndex, the number of keys in the other DataFrame (either the index or a number of col…<br>**right_index** (*bool, default False*): Use the index from the right DataFrame as the join key. Same caveats as left_index.<br>**sort** (*bool, default False*): Sort the join keys lexicographically in the result DataFrame. If False, the order of the join keys depends on the join type (how keyword).<br>**suffixes** (*list-like, default is ("_x", "_y")*): A length-2 sequence where each element is optionally a string indicating the suffix to add to overlapping column names in `left` and `right` respectively. Pass…<br>**copy** (*bool, default False*): This keyword is now ignored; changing its value will have no impact on the method. .. deprecated:: 3.0.0 This keyword is ignored and will be removed in pandas …<br>**indicator** (*bool or str, default False*): If True, adds a column to the output DataFrame called "_merge" with information on the source of each row. The column can be given a different name by providin…<br>**validate** (*str, optional*): If specified, checks if merge is of specified type. * "one_to_one" or "1:1": check if merge keys are unique in both left and right datasets. * "one_to_many" or… | *DataFrame*: A DataFrame of the two merged objects. See Also -------- merge_ordered : Merge with optional filling/interpolation. merge_asof : Merge on nearest keys. DataFra… | Merge DataFrame or named Series objects with a database-style join. A named Series object is treated as a DataFrame with a single named column. The join is done on columns or indexes. If joining colu… |
-
 ## Module `trackintel.preprocessing`
 
 ### `trackintel.preprocessing` — functions
@@ -311,5 +154,150 @@ Helper class to subtype GeoDataFrame correctly and fallback to custom class. Thr
 |---|---|---|---|
 | `get_trips_grouped(trips, tours)` | **trips** (*Trips*): Trips dataframe<br>**tours** (*Tours*): Output of generate_tours function, must contain column "trips" with list of trip ids on tour | *trips_grouped_by_tour*: DataFrameGroupBy object Trips grouped by tour id Examples -------- >>> get_trips_grouped(trips, tours) Notes ------- This function is necessary because when ru… | Helper function to get grouped trips by tour id |
 
+## Module `trackintel.model.locations`
+
+
+### `trackintel.model.locations.Locations` (extends `TrackintelBase, TrackintelGeoDataFrame`)
+
+Trackintel class to treat a GeoDataFrames as a collections of locations. Requires at least the following columns: ['user_id', 'center'] For several usecases, the following additional columns are required: ['elevation', 'extent'] Notes ----- `Locations` are spatially aggregated `Staypoints` where a …
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, *args, validate=True, **kwargs)` | args, validate, kwargs |  | Initialize self.  See help(type(self)) for accurate signature. |
+| `spatial_filter(self, areas, method='within', re_project=False)` | areas, method, re_project |  | Filter Locations on a geo extent. See :func:`trackintel.geogr.spatial_filter` for full documentation. |
+| `to_csv(self, filename, *args, **kwargs)` | **filename** (*str*): The file to write to. args Additional arguments passed to pd.DataFrame.to_csv(). kwargs Additional keyword arguments passed to pd.DataFrame.to_csv(). Examples … |  | Write locations to csv file. Wraps the pandas to_csv function. Geometry get transformed to WKT before writing. |
+| `to_postgis(self, name, con, schema=None, if_exists='fail', index=True, index_label=None, chunksize=None, dtype=None)` | **name** (*str*): The name of the table to write to.<br>**con** (*sqlalchemy.engine.Connection or sqlalchemy.engine.Engine*): active connection to PostGIS database.<br>**schema** (*str, optional*): The schema (if the database supports this) where the table resides.<br>**if_exists** (*str, {'fail', 'replace', 'append'}, default 'fail'*): How to behave if the table already exists. - fail: Raise a ValueError. - replace: Drop the table before inserting new values. - append: Insert new values to th…<br>**index** (*bool, default True*): Write DataFrame index as a column. Uses index_label as the column name in the table.<br>**index_label** (*str or sequence, default None*): Column label for index column(s). If None is given (default) and index is True, then the index names are used.<br>**chunksize** (*int, optional*): How many entries should be written at the same time.<br>**dtype** (*dict of column name to SQL type, default None*): Specifying the datatype for columns. The keys should be the column names and the values should be the SQLAlchemy types. Examples -------- >>> locs.to_postgis(c… |  | Stores locations to PostGIS. Usually, this is directly called on a locations DataFrame (see example below). |
+| `validate(obj)` | obj |  |  |
+
+## Module `trackintel.model.positionfixes`
+
+
+### `trackintel.model.positionfixes.Positionfixes` (extends `TrackintelBase, TrackintelGeoDataFrame, GeoDataFrame`)
+
+Trackintel class to treat GeoDataFrames as collections of `Positionfixes`. Requires at least the following columns: ['user_id', 'tracked_at'] Requires valid point geometries; the 'index' of the GeoDataFrame will be treated as unique identifier of the `Positionfixes`. For several usecases, the follo…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `calculate_distance_matrix(self, Y=None, dist_metric='haversine', n_jobs=0, **kwds)` | Y, dist_metric, n_jobs, kwds |  | Calculate a distance matrix based on a specific distance metric. See :func:`trackintel.geogr.calculate_distance_matrix` for full documentation. |
+| `generate_staypoints(self, method='sliding', distance_metric='haversine', dist_threshold=100, time_threshold=5.0, gap_threshold=15.0, include_last=False, print_progress=False, exclude_duplicate_pfs=True, n_jobs=1)` | method, distance_metric, dist_threshold, time_threshold, gap_threshold, include_last, print_progress, exclude_duplicate_pfs, n_jobs |  | Generate staypoints based on positionfixes. See :func:`trackintel.preprocessing.generate_staypoints` for full documentation. |
+| `generate_triplegs(self, staypoints=None, method='between_staypoints', gap_threshold=15)` | staypoints, method, gap_threshold |  | Generate triplegs from positionfixes. See :func:`trackintel.preprocessing.generate_triplegs` for full documentation. |
+| `get_speed(self)` | *(none)* |  | Compute speed per positionfix (in m/s) See :func:`trackintel.geogr.get_speed_positionfixes` for full documentation. |
+| `validate(obj)` | obj |  |  |
+
+*Also has (same name/signature as on `trackintel.model.locations.Locations`): `__init__`, `to_csv`, `to_postgis`.*
+
+
+## Module `trackintel.model.staypoints`
+
+
+### `trackintel.model.staypoints.Staypoints` (extends `TrackintelBase, TrackintelGeoDataFrame`)
+
+Trackintel class to treat a GeoDataFrame as collections of `Staypoints`. Requires at least the following columns: ['user_id', 'started_at', 'finished_at'] Requires valid point geometries; the 'index' of the GeoDataFrame will be treated as unique identifier of the `Staypoints`. For several usecases,…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `create_activity_flag(self, method='time_threshold', time_threshold=15.0, activity_column_name='is_activity')` | method, time_threshold, activity_column_name |  | Add a flag whether or not a staypoint is considered an activity based on a time threshold. See :func:`trackintel.analysis.create_activity_flag` for full documentation. |
+| `generate_locations(self, method='dbscan', epsilon=100, num_samples=1, distance_metric='haversine', agg_level='user', activities_only=False, print_progress=False, n_jobs=1)` | method, epsilon, num_samples, distance_metric, agg_level, activities_only, print_progress, n_jobs |  | Generate locations from the staypoints. See :func:`trackintel.preprocessing.generate_locations` for full documentation. |
+| `generate_trips(self, triplegs, gap_threshold=15, add_geometry=True)` | triplegs, gap_threshold, add_geometry |  | Generate trips based on staypoints and triplegs. See :func:`trackintel.preprocessing.generate_trips` for full documentation. |
+| `jump_length(self)` | *(none)* |  | Calculate jump length per user between consecutive staypoints. See :func:`trackintel.analysis.jump_length` for full documentation. |
+| `merge_staypoints(self, triplegs, max_time_gap='10min', agg={})` | triplegs, max_time_gap, agg |  | Aggregate staypoints horizontally via time threshold. See :func:`trackintel.preprocessing.merge_staypoints` for full documentation. |
+| `radius_gyration(self, method='count', print_progress=False)` | method, print_progress |  | Calculate radius for gyration for Staypoints See :func:`trackintel.analysis.radius_gyration` for full documentation. |
+| `temporal_tracking_quality(self, granularity='all')` | granularity |  | Calculate per-user temporal tracking quality (temporal coverage). See :func:`trackintel.analysis.temporal_tracking_quality` for full documentation. |
+| `validate(obj)` | obj |  |  |
+
+*Also has (same name/signature as on `trackintel.model.locations.Locations`): `__init__`, `spatial_filter`, `to_csv`, `to_postgis`.*
+
+
+## Module `trackintel.model.tours`
+
+
+### `trackintel.model.tours.Tours` (extends `TrackintelBase, TrackintelDataFrame`)
+
+Trackintel class to treat DataFrames as collections of `Tours`. Requires at least the following columns: ['user_id', 'started_at', 'finished_at'] The 'index' of the DataFrame will be treated as unique identifier of the `Tours` For several usecases, the following additional columns are required: ['l…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `validate(obj)` | obj |  |  |
+
+*Also has (same name/signature as on `trackintel.model.locations.Locations`): `__init__`, `to_csv`, `to_postgis`.*
+
+
+## Module `trackintel.model.triplegs`
+
+
+### `trackintel.model.triplegs.Triplegs` (extends `TrackintelBase, TrackintelGeoDataFrame`)
+
+Trackintel class to treat a GeoDataFrame as a collections of `Tripleg`. Requires at least the following columns: ['user_id', 'started_at', 'finished_at'] Requires valid line geometries; the 'index' of the GeoDataFrame will be treated as unique identifier of the `triplegs` For several usecases, the …
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `calculate_modal_split(self, freq=None, metric='count', per_user=False, norm=False)` | freq, metric, per_user, norm |  | Calculate the modal split of triplegs. See :func:`trackintel.analysis.calculate_modal_split` for full documentation. |
+| `generate_trips(self, staypoints, gap_threshold=15, add_geometry=True)` | staypoints, gap_threshold, add_geometry |  | Generate trips based on staypoints and triplegs. See :func:`trackintel.preprocessing.generate_trips` for full documentation. |
+| `get_speed(self, positionfixes=None, method='tpls_speed')` | positionfixes, method |  | Compute the average speed per positionfix for each tripleg (in m/s) See :func:`trackintel.geogr.get_speed_triplegs` for full documentation. |
+| `predict_transport_mode(self, method='simple-coarse', **kwargs)` | method, kwargs |  | Predict the transport mode of triplegs. See :func:`trackintel.analysis.predict_transport_mode` for full documentation. |
+| `validate(obj)` | obj |  |  |
+
+*Also has (same name/signature as on `trackintel.model.locations.Locations`, `trackintel.model.positionfixes.Positionfixes`, `trackintel.model.staypoints.Staypoints`): `__init__`, `calculate_distance_matrix`, `spatial_filter`, `temporal_tracking_quality`, `to_csv`, `to_postgis`.*
+
+
+## Module `trackintel.model.trips`
+
+
+### `trackintel.model.trips.Trips`
+
+Trackintel class to treat (Geo)DataFrames as collections of trips. The class constructor will create a TripsDataFrame or a TripsGeoDataFrame depending if a geometry column is present. Requires at least the following columns: ['user_id', 'started_at', 'finished_at', 'origin_staypoint_id', 'destinati…
+
+
+### `trackintel.model.trips.TripsDataFrame` (extends `TrackintelBase, TrackintelDataFrame`)
+
+Class to treat a DataFrame as collections of trips. Requires at least the following columns: ['user_id', 'started_at', 'finished_at', 'origin_staypoint_id', 'destination_staypoint_id'] The 'index' of the DataFrame will be treated as unique identifier of the `Trips` For several usecases, the followi…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `generate_tours(self, **kwargs)` | kwargs |  | Generate trackintel-tours from trips See :func:`trackintel.preprocessing.generate_tours` for full documentation. |
+| `validate(obj)` | obj |  |  |
+
+*Also has (same name/signature as on `trackintel.model.locations.Locations`, `trackintel.model.staypoints.Staypoints`): `__init__`, `temporal_tracking_quality`, `to_csv`, `to_postgis`.*
+
+
+### `trackintel.model.trips.TripsGeoDataFrame` (extends `TrackintelGeoDataFrame, TripsDataFrame, GeoDataFrame`)
+
+Class to treat a GeoDataFrame as collections of trips. Requires at least the following columns: ['user_id', 'started_at', 'finished_at', 'origin_staypoint_id', 'destination_staypoint_id'] The 'index' of the GeoDataFrame will be treated as unique identifier of the `Trips` TripsGeoDataFrame must have…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `validate(self)` | *(none)* |  |  |
+
+*Also has (same name/signature as on `trackintel.model.locations.Locations`): `__init__`.*
+
+
+## Module `trackintel.model.util`
+
+
+### `trackintel.model.util.NonCachedAccessor`
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, name: str, accessor) -> None` | name, accessor |  | Initialize self.  See help(type(self)) for accurate signature. |
+
+### `trackintel.model.util.TrackintelBase`
+
+Class for supplying basic functionality to all Trackintel classes.
+
+
+### `trackintel.model.util.TrackintelDataFrame` (extends `DataFrame`)
+
+Helper class to subtype DataFrame and handle fallback
+
+
+### `trackintel.model.util.TrackintelGeoDataFrame` (extends `GeoDataFrame`)
+
+Helper class to subtype GeoDataFrame correctly and fallback to custom class. Three possible outcomes for the _constructor - If GeoDataFrame, keep it a TrackintelGeoDataFrame - If DataFrame without fallback class, just return the DataFrame - If DataFrame with fallback class, fall back to it.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `copy(self, deep=True)` | **data** (*ndarray (structured or homogeneous), Iterable, dict, or DataFrame*): Dict can contain Series, arrays, constants, dataclass or list-like objects. If data is a dict, column order follows insertion-order. If a dict contains Series …<br>**index** (*Index or array-like*): Index to use for resulting frame. Will default to RangeIndex if no indexing information part of input data and no index provided.<br>**columns** (*Index or array-like*): Column labels to use for resulting frame when data does not have them, defaulting to RangeIndex(0, 1, 2, ..., n). If data contains column labels, will perform …<br>**dtype** (*dtype, default None*): Data type to force. Only a single dtype is allowed. If None, infer. If ``data`` is DataFrame then is ignored.<br>**copy** (*bool or None, default None*): Copy data from inputs. For dict data, the default of None behaves like ``copy=True``.  For DataFrame or 2d ndarray input, the default of None behaves like ``co…<br>**read_csv** (*Read a comma-separated values (csv) file into DataFrame.*)<br>**read_table** (*Read general delimited file into DataFrame.*)<br>**read_clipboard** (*Read text from clipboard into DataFrame.*): Notes ----- Please reference the :ref:`User Guide <basics.dataframe>` for more information. Examples -------- Constructing DataFrame from a dictionary. >>> d =…<br>**dtype** (*object*): To enforce a single dtype: >>> df = pd.DataFrame(data=d, dtype=np.int8) >>> df.dtypes col1    int8 col2    int8<br>**dtype** (*object*): Constructing DataFrame from a dictionary including Series: >>> d = {"col1": [0, 1, 2, 3], "col2": pd.Series([2, 3], index=[2, 3])} >>> pd.DataFrame(data=d, ind… |  | Two-dimensional, size-mutable, potentially heterogeneous tabular data. Data structure also contains labeled axes (rows and columns). Arithmetic operations align on both row and column labels. Can be … |
+| `merge(self, *args, **kwargs)` | **right** (*DataFrame or named Series*): Object to merge with.<br>**how** (*{'left', 'right', 'outer', 'inner', 'cross', 'left_anti', 'right_anti'},*): default 'inner' Type of merge to be performed. * left: use only keys from left frame, similar to a SQL left outer join; preserve key order. * right: use only k…<br>**on** (*Hashable or a sequence of the previous*): Column or index level names to join on. These must be found in both DataFrames. If `on` is None and not merging on indexes then this defaults to the intersecti…<br>**left_on** (*Hashable or a sequence of the previous, or array-like*): Column or index level names to join on in the left DataFrame. Can also be an array or list of arrays of the length of the left DataFrame. These arrays are trea…<br>**right_on** (*Hashable or a sequence of the previous, or array-like*): Column or index level names to join on in the right DataFrame. Can also be an array or list of arrays of the length of the right DataFrame. These arrays are tr…<br>**left_index** (*bool, default False*): Use the index from the left DataFrame as the join key(s). If it is a MultiIndex, the number of keys in the other DataFrame (either the index or a number of col…<br>**right_index** (*bool, default False*): Use the index from the right DataFrame as the join key. Same caveats as left_index.<br>**sort** (*bool, default False*): Sort the join keys lexicographically in the result DataFrame. If False, the order of the join keys depends on the join type (how keyword).<br>**suffixes** (*list-like, default is ("_x", "_y")*): A length-2 sequence where each element is optionally a string indicating the suffix to add to overlapping column names in `left` and `right` respectively. Pass…<br>**copy** (*bool, default False*): This keyword is now ignored; changing its value will have no impact on the method. .. deprecated:: 3.0.0 This keyword is ignored and will be removed in pandas …<br>**indicator** (*bool or str, default False*): If True, adds a column to the output DataFrame called "_merge" with information on the source of each row. The column can be given a different name by providin…<br>**validate** (*str, optional*): If specified, checks if merge is of specified type. * "one_to_one" or "1:1": check if merge keys are unique in both left and right datasets. * "one_to_many" or… | *DataFrame*: A DataFrame of the two merged objects. See Also -------- merge_ordered : Merge with optional filling/interpolation. merge_asof : Merge on nearest keys. DataFra… | Merge DataFrame or named Series objects with a database-style join. A named Series object is treated as a DataFrame with a single named column. The join is done on columns or indexes. If joining colu… |
+
 ---
-*Coverage: 67 functions, 12 classes, 51 methods documented.*
+*Coverage: 67 functions, 12 classes, 30 methods documented (0 duplicate function definitions, 0 structurally-identical duplicate classes, and 21 duplicate method definitions collapsed into the entries above).*

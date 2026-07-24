@@ -1,17 +1,6 @@
 # HuMobi: API Coverage
 
-Auto-generated from the installed package (`humobi==0.1.17`, see `requirements.txt` — requires the `pandas<2`/`numpy<2` pins noted in `README.md`) via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden).
-
-`humobi.models` and `humobi.tests` were excluded — `models` is explicitly marked `__pdoc__ = {'models': False}` by the library itself (per its own README, next-location prediction models are still WIP/not fully functioning).
-
-## Conventions
-
-Almost everything operates on `humobi.structures.trajectory.TrajectoriesFrame`, a pandas-DataFrame subclass with a `(user_id, datetime)` MultiIndex and a `geometry` column (GeoPandas-style), built via `TrajectoriesFrame(data, {...})`. Many measures (e.g. `num_of_distinct_locations`) expect a `labels` column, meaning the frame must already be run through stop-detection/clustering preprocessing first — raw lat/lon points alone aren't enough for those. `jump_lengths` and similar geometry-only measures work directly on raw points. Outputs are typically a `pandas.Series`/`DataFrame` indexed by `user_id` (one row/value per user) or a per-record column added to the frame.
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py humobi API_COVERAGE.md "HuMobi" --skip-modules "humobi.tests,humobi.models"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `humobi.measures.collective`
@@ -121,7 +110,9 @@ GRU Model (2 GRU layers + embedding + dropout layer)
 | Method | Input | Output | Description |
 |---|---|---|---|
 | `__init__(self, vocab_size, embedding_dim, rnn_units, dropout, batch_size, window_size)` | vocab_size, embedding_dim, rnn_units, dropout, batch_size, window_size |  | Layer structure. |
-| `call(self, inputs, states=None, return_state=False, training=False)` | **inputs** (*Input vectors*)<br>**states** (*Initial states. If none, no initial state is set.*)<br>**return_state** (*default = False*): Boolean. Whether to return the last state in addition to the output.<br>**training** (*default = False*): Boolean. Indicating whether the layer should behave in training mode or in inference mode | The GRU network | Constructs the network for training. |
+
+*Also has (same name/signature as on `humobi.predictors.deep.GRUModel`): `call`.*
+
 
 ## Module `humobi.predictors.markov`
 
@@ -142,19 +133,6 @@ Markov Chain class. :param sequence: Sequence which is used for chain building :
 | `build(self)` | *(none)* |  | Builds the Markov Chain. Returned model is not normalized as it is normalized during prediction. :return: Markov Model |
 | `move(self, state)` | state |  | Predict the next symbol based on the given state. :param state: The state from which the Markov Chain will make prediction :return: Predicted symbol |
 | `move_from_build(self, horizon, update=False)` | horizon, update |  | Predict the next symbols based on the last seen state during training :param horizon: How many symbols to predict :param update: Whether the model should be updated by the new predictions (not recomm… |
-
-## Module `humobi.predictors.sparse`
-
-
-### `humobi.predictors.sparse.Sparse`
-
-Sparse predictor
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, sequence)` | sequence |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `build(self)` | *(none)* |  |  |
-| `predict(self, context)` | context |  |  |
 
 ## Module `humobi.predictors.wrapper`
 
@@ -212,48 +190,6 @@ This is a naive algorithm which assumes every symbol in the test dataset being t
 | `fill_gaps(trajectories_frame, fill_method)` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**fill_method** (*how to fill the data, 'ffill' - forward fill, 'bfill" - backward fill*) | Filled TrajectoriesFrame object | Filling empty TrajectoriesFrame records |
 | `stop_detection(trajectories_frame, distance_condition=300, time_condition='10 min')` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**distance_condition** (*distance threshold for stop detection*)<br>**time_condition** (*time threshold for stop detection*) | TrajectoriesFrame with records indicated as stops in 'is_stop' column | Detects all stops in the TrajectoriesFrame. Uses multithreading. |
 
-## Module `humobi.preprocessing.spatial_aggregation`
-
-
-### `humobi.preprocessing.spatial_aggregation.ClusteringAggregator`
-
-A class for spatial aggregation of movement trajectories. This one uses clustering algorithms from sklearn library.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, algorithm, **kwargs)` | **algorithm** (*Clustering algorithm from sklearn library.*)<br>****kwargs** (*Any accepted kwargs.*) |  | Class initialisation. Accepts sklearn clustering algorithms' classes and their keyword arguments. |
-| `aggregate(self, trajectories_frame, drop_noise=False, centres_as_geometry=True)` | **trajectories_frame** (*TrajectoriesFrame object class*)<br>**drop_noise** (*Datermines if noise (-1 labels) should be drop*)<br>**centres_as_geometry** (*If true, centres of clusters are assigned as geometry*)<br>**Raturns**: A spatially aggregated TrajectoriesFrame |  | General function for spatial data aggregation. It assigns labels to clusters and has additional options of centers recalculation and data overwriting. |
-
-### `humobi.preprocessing.spatial_aggregation.GridAggregation`
-
-A class for spatial aggregation of movement trajectories. This one uses a regular grid.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, resolution=300, origin=True, x_min=None, x_max=None, y_min=None, y_max=None)` | **resolution** (*default = 300*): grid resolution<br>**origin** (*Determines if the grid should be centered to the centroid of the data*)<br>**x_min** (*minimum x value of the grid*)<br>**x_max** (*maximum x value of the grid*)<br>**y_min** (*minimum y value of the grid*)<br>**y_max** (*maximum y value of the grid*) |  | Class initialisation. Depending on what is defined, the grid fits to the given data spatial extent of in the middle of data. |
-| `aggregate(self, trajectories_frame, inplace=True, parallel=False)` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**inplace** (*determines if coordinates should be overwritten. If false, a new column is added.*)<br>**parallel** (*determines if should uses multithreading (default = False, because it is slower for small data)*) | A TrajectoriesFrame with aggregated geometry. | Aggregates TrajectoriesFrame object spatially. |
-
-### `humobi.preprocessing.spatial_aggregation.LayerAggregator`
-
-A class for movement trajectories spatial aggregation. This one uses external data (spatial layer) to aggregate data.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, layer, kwargs={})` | **layer** (*An external, spatial layer which will be used for aggregation*) |  | Class initalisation. |
-| `aggregate(self, trajectories_frame, dropoverwirte=True)` | **trajectories_frame** (*TrajectoriesFrame object class*)<br>**dropoverwirte** (*If true, points that were not assigned to any locationare removed.*) | An aggregated TrajectoriesFrame instance | Aggregates data to given spatial layer. Overwrites geometry. |
-
-## Module `humobi.preprocessing.temporal_aggregation`
-
-
-### `humobi.preprocessing.temporal_aggregation.TemporalAggregator`
-
-A class for temporal aggregation of TrajectoriesFrame. It aggregates each users' trajectory separately and returns single TrajectoriesFrame.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, resolution)` | **resolution** (*resolution to which data will be aggregated*) |  | Class initialisation |
-| `aggregate(self, trajectories_frame, fill_method=None, drop_empty=False, parallel=True)` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**fill_method** (*Empty records filling method, if 'None' then data is not filled in. Any other value causes use of forward fill.*)<br>**drop_empty** (*default = False*): Determines if empty records should be removed.<br>**parallel** (*default = True*): Determines if parallel computing should be used. | A temporally aggregated TrajectoriesFrame object | Aggregates TrajectoriesFrame temporally to given temporal resolution. For each time frame the longest visited location is selected. |
-
 ## Module `humobi.structures.trajectory`
 
 ### `humobi.structures.trajectory` — functions
@@ -307,5 +243,60 @@ This is a basic class of TrajectoriesFrame. It stores user traces with MultiInde
 | `get_min(statistical_series)` | **statistical_series** (*Multiindex series*) | A series with minimum value for each group | Get minimum value for each group |
 | `user_trajectories_duration(trajectories_frame, resolution, count_empty=True)` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**resolution** (*time unit in which duration will be expressed*)<br>**count_empty** (*if empty records should be included*) | a pandas Series with the duration of each user's trajectory | Returns the total duration of users' trajectories |
 
+## Module `humobi.predictors.sparse`
+
+
+### `humobi.predictors.sparse.Sparse`
+
+Sparse predictor
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, sequence)` | sequence |  | Initialize self.  See help(type(self)) for accurate signature. |
+| `build(self)` | *(none)* |  |  |
+| `predict(self, context)` | context |  |  |
+
+## Module `humobi.preprocessing.spatial_aggregation`
+
+
+### `humobi.preprocessing.spatial_aggregation.ClusteringAggregator`
+
+A class for spatial aggregation of movement trajectories. This one uses clustering algorithms from sklearn library.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, algorithm, **kwargs)` | **algorithm** (*Clustering algorithm from sklearn library.*)<br>****kwargs** (*Any accepted kwargs.*) |  | Class initialisation. Accepts sklearn clustering algorithms' classes and their keyword arguments. |
+| `aggregate(self, trajectories_frame, drop_noise=False, centres_as_geometry=True)` | **trajectories_frame** (*TrajectoriesFrame object class*)<br>**drop_noise** (*Datermines if noise (-1 labels) should be drop*)<br>**centres_as_geometry** (*If true, centres of clusters are assigned as geometry*)<br>**Raturns**: A spatially aggregated TrajectoriesFrame |  | General function for spatial data aggregation. It assigns labels to clusters and has additional options of centers recalculation and data overwriting. |
+
+### `humobi.preprocessing.spatial_aggregation.GridAggregation`
+
+A class for spatial aggregation of movement trajectories. This one uses a regular grid.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, resolution=300, origin=True, x_min=None, x_max=None, y_min=None, y_max=None)` | **resolution** (*default = 300*): grid resolution<br>**origin** (*Determines if the grid should be centered to the centroid of the data*)<br>**x_min** (*minimum x value of the grid*)<br>**x_max** (*maximum x value of the grid*)<br>**y_min** (*minimum y value of the grid*)<br>**y_max** (*maximum y value of the grid*) |  | Class initialisation. Depending on what is defined, the grid fits to the given data spatial extent of in the middle of data. |
+| `aggregate(self, trajectories_frame, inplace=True, parallel=False)` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**inplace** (*determines if coordinates should be overwritten. If false, a new column is added.*)<br>**parallel** (*determines if should uses multithreading (default = False, because it is slower for small data)*) | A TrajectoriesFrame with aggregated geometry. | Aggregates TrajectoriesFrame object spatially. |
+
+### `humobi.preprocessing.spatial_aggregation.LayerAggregator`
+
+A class for movement trajectories spatial aggregation. This one uses external data (spatial layer) to aggregate data.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, layer, kwargs={})` | **layer** (*An external, spatial layer which will be used for aggregation*) |  | Class initalisation. |
+| `aggregate(self, trajectories_frame, dropoverwirte=True)` | **trajectories_frame** (*TrajectoriesFrame object class*)<br>**dropoverwirte** (*If true, points that were not assigned to any locationare removed.*) | An aggregated TrajectoriesFrame instance | Aggregates data to given spatial layer. Overwrites geometry. |
+
+## Module `humobi.preprocessing.temporal_aggregation`
+
+
+### `humobi.preprocessing.temporal_aggregation.TemporalAggregator`
+
+A class for temporal aggregation of TrajectoriesFrame. It aggregates each users' trajectory separately and returns single TrajectoriesFrame.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, resolution)` | **resolution** (*resolution to which data will be aggregated*) |  | Class initialisation |
+| `aggregate(self, trajectories_frame, fill_method=None, drop_empty=False, parallel=True)` | **trajectories_frame** (*TrajectoriesFrame class object*)<br>**fill_method** (*Empty records filling method, if 'None' then data is not filled in. Any other value causes use of forward fill.*)<br>**drop_empty** (*default = False*): Determines if empty records should be removed.<br>**parallel** (*default = True*): Determines if parallel computing should be used. | A temporally aggregated TrajectoriesFrame object | Aggregates TrajectoriesFrame temporally to given temporal resolution. For each time frame the longest visited location is selected. |
+
 ---
-*Coverage: 73 functions, 14 classes, 36 methods documented.*
+*Coverage: 73 functions, 14 classes, 35 methods documented (0 duplicate function definitions, 0 structurally-identical duplicate classes, and 1 duplicate method definitions collapsed into the entries above).*

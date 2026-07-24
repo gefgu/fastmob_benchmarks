@@ -1,15 +1,6 @@
 # scikit-mobility (skmob): API Coverage
 
-Auto-generated from the installed package (`scikit-mobility==1.3.1`, see `requirements.txt` and the `numpy`/`shapely` pins in `README.md`) via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). All `*.tests` submodules and `skmob.utils.plot` were excluded.
-
-## Conventions
-
-The two core data structures are `skmob.TrajDataFrame` (individual trajectory points: `lat`/`lng`/`datetime`/`uid`, subclass of `pandas.DataFrame`) and `skmob.FlowDataFrame` (origin-destination flows between tessellation tiles). `skmob.measures.individual` and `skmob.measures.collective` are flat functions taking a `TrajDataFrame` and returning a `pandas.DataFrame`/`list` of per-user or per-population statistics (this is the module fastmob's own `jump_lengths`/measures API is modeled after — see `../../fastmob/benchmarks/skmob_public_api_catalog.json` for the exact mapping fastmob benchmarks against). `skmob.models.*` (Gravity, Radiation, EPR family, GeoSim, STS-EPR, MarkovDiaryGenerator) are classes with a `.generate(...)` method that synthesize a new `TrajDataFrame`/`FlowDataFrame`. `skmob.preprocessing.*` and `skmob.privacy.attacks.*` are flat-function/class transforms on a `TrajDataFrame`. `skmob.tessellation.tilers.*Tiler.tile(...)` produces a tessellation `GeoDataFrame` for use with `FlowDataFrame`.
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py skmob API_COVERAGE.md "scikit-mobility (skmob)" --skip-modules "skmob.core.tests,skmob.data.tests,skmob.measures.tests,skmob.models.tests,skmob.preprocessing.tests,skmob.privacy.tests,skmob.tessellation.tests,skmob.utils.tests,skmob.utils.plot"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `skmob`
@@ -20,29 +11,6 @@ Regenerate with (from this directory):
 |---|---|---|---|
 | `read(file)` | file |  | Read a TrajDataFrame from a json file. :param file: str path and name of the `json` file to read. :return: object loaded from file. |
 | `write(skmob_df, file)` | skmob_df, file |  | Write a TrajDataFrame to a json file. :param skmob_df: TrajDataFrame object that will be saved. :param file: str path and name of the `json` output file. :return: None |
-
-## Module `skmob.core.flowdataframe`
-
-
-### `skmob.core.flowdataframe.FlowDataFrame` (extends `DataFrame`)
-
-A FlowDataFrame object is a pandas.DataFrame that has three columns origin, destination, and flow. FlowDataFrame accepts the following keyword arguments:
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, data, origin='origin', destination='destination', flow='flow', datetime='datetime', tile_id='tile_ID', timestamp=False, tessellation=None, parameters={})` | data, origin, destination, flow, datetime, tile_id, timestamp, tessellation, parameters |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `from_file(cls, filename, encoding=None, origin=None, destination=None, origin_lat=None, origin_lng=None, destination_lat=None, destination_lng=None, flow='flow', datetime='datetime', timestamp=False, sep=',', tessellation=None, tile_id='tile_ID', usecols=None, header='infer', parameters=None, remove_na=False)` | filename, encoding, origin, destination, origin_lat, origin_lng, destination_lat, destination_lng, flow, datetime, timestamp, sep, tessellation, tile_id, usecols, header, parameters, remove_na |  |  |
-| `get_flow(self, origin_id, destination_id)` | **origin_id** (*str*): the identifier of the origin tile.<br>**destination_id** (*str*): the identifier of the tessellation tile. | *int*: the flow between the two locations. Examples -------- >>> import skmob >>> import geopandas as gpd >>> # load a spatial tessellation >>> url_tess = skmob.utils… | Get the flow between two locations. If there is no flow between two locations it returns 0. |
-| `get_geometry(self, tile_id)` | tile_id |  |  |
-| `plot_flows(self, map_f=None, min_flow=0, tiles='Stamen Toner', zoom=6, flow_color='red', opacity=0.5, flow_weight=5, flow_exp=0.5, style_function=<function <lambda> at 0x7ff51d2ecb80>, flow_popup=False, num_od_popup=5, tile_popup=True, radius_origin_point=5, color_origin_point='#3186cc', control_scale=True)` | **map_f** (*folium.Map, optional*): the `folium.Map` object where the flows will be plotted. If `None`, a new map will be created. The default is `None`.<br>**min_flow** (*float, optional*): only flows larger than `min_flow` will be plotted. The default is `0`.<br>**tiles** (*str, optional*): folium's `tiles` parameter. The default is `Stamen Toner`.<br>**zoom** (*int, optional*): initial zoom of the map. The default is `6`.<br>**flow_color** (*str, optional*): the color of the flow edges. The default is `red`.<br>**opacity** (*float, optional*): the opacity (alpha level) of the flow edges. The default is `0.5`.<br>**flow_weight** (*float, optional*): the weight factor used in the function to compute the thickness of the flow edges. The default is `5`.<br>**flow_exp** (*float, optional*): the weight exponent used in the function to compute the thickness of the flow edges. The default is `0.5`.<br>**style_function** (*lambda function, optional*): the GeoJson style function. The default is `plot.flow_style_function`.<br>**flow_popup** (*boolean, optional*): if `True`, when clicking on a flow edge a popup window displaying information on the flow will appear. The default is `False`.<br>**num_od_popup** (*int, optional*): number of origin-destination pairs to show in the popup window of each origin location. The default is `5`.<br>**tile_popup** (*boolean, optional*): if `True`, when clicking on a location marker a popup window displaying information on the flows departing from that location will appear. The default is `True…<br>**radius_origin_point** (*float, optional*): the size of the location markers. The default is `5`.<br>**color_origin_point** (*str, optional*): the color of the location markers. The default is '#3186cc'.<br>**control_scale** (*boolean; optional*): if `True`, add scale information in the bottom left corner of the visualization. The default is `True`. | *folium.Map*: the `folium.Map` object with the plotted flows. Examples -------- >>> import skmob >>> import geopandas as gpd >>> # load a spatial tessellation >>> url_tess =… | Plot the flows of a FlowDataFrame on a Folium map. |
-| `plot_tessellation(self, map_f=None, maxitems=-1, style_func_args={}, popup_features=['tile_ID'], tiles='Stamen Toner', zoom=6, geom_col='geometry')` | **map_f** (*folium.Map, optional*): the `folium.Map` object where the GeoDataFrame describing the spatial tessellation will be plotted. If `None`, a new map will be created. The default is `None`.<br>**maxitems** (*int, optional*): maximum number of tiles to plot. If `-1`, all tiles will be plotted. The default is `-1`.<br>**style_func_args** (*dict, optional*): a dictionary to pass the following style parameters (keys) to the GeoJson style function of the polygons: 'weight', 'color', 'opacity', 'fillColor', 'fillOpaci…<br>**popup_features** (*list, optional*): when clicking on a tile polygon, a popup window displaying the information in the columns of `gdf` listed in `popup_features` will appear. The default is `[con…<br>**tiles** (*str, optional*): folium's `tiles` parameter. The default is 'Stamen Toner'.<br>**zoom** (*int, optional*): the initial zoom of the map. The default is `6`.<br>**geom_col** (*str, optional*): the name of the geometry column of the GeoDataFrame representing the spatial tessellation. The default is 'geometry'.<br>**control_scale** (*boolean; optional*): if `True`, add scale information in the bottom left corner of the visualization. The default is `True`. | *folium.Map*: the `folium.Map` object with the plotted GeoDataFrame. Examples -------- >>> import skmob >>> import geopandas as gpd >>> # load a spatial tessellation >>> url… | Plot the spatial tessellation on a Folium map. |
-| `settings_from(self, flowdataframe)` | **flowdataframe** (*FlowDataFrame*): the FlowDataFrame from which to copy the attributes. |  | Copy the attributes from another FlowDataFrame. |
-| `to_matrix(self)` | *(none)* |  |  |
-
-### `skmob.core.flowdataframe.FlowSeries` (extends `Series`)
-
-One-dimensional ndarray with axis labels (including time series). Labels need not be unique but must be a hashable type. The object supports both integer- and label-based indexing and provides a host of methods for performing operations involving the index. Statistical methods from ndarray have bee…
-
 
 ## Module `skmob.core.trajectorydataframe`
 
@@ -63,7 +31,7 @@ TrajDataFrame. A TrajDataFrame object is a pandas.DataFrame that has three colum
 | `mapping(self, tessellation, remove_na=False)` | **tessellation** (*GeoDataFrame*): the spatial tessellation containing a geometry column with points or polygons.<br>**remove_na** (*boolean, optional*): if `True`, remove points that do not have a corresponding tile in the spatial tessellation. The default is `False`. | *TrajDataFrame*: a TrajDataFrame with an additional column `tile_ID` indicating the tile identifiers. Examples -------- >>> import skmob >>> from skmob.tessellation import tile… | Assign each point of the TrajDataFrame to the corresponding tile of a spatial tessellation. |
 | `plot_diary(self, user, start_datetime=None, end_datetime=None, ax=None, legend=False)` | **user** (*str or int*): user identifier whose diary should be plotted.<br>**start_datetime** (*datetime.datetime, optional*): only stops made after this date will be plotted. If `None` the datetime of the oldest stop will be selected. The default is `None`.<br>**end_datetime** (*datetime.datetime, optional*): only stops made before this date will be plotted. If `None` the datetime of the newest stop will be selected. The default is `None`.<br>**ax** (*matplotlib.axes, optional*): axes where the diary will be plotted. If `None` a new ax is created. The default is `None`.<br>**legend** (*bool, optional*): If `True`, legend with cluster IDs is shown. The default is `False`. | *matplotlib.axes*: the `matplotlib.axes` object of the plotted diary. Examples -------- >>> import skmob >>> from skmob.preprocessing import detection, clustering >>> import pand… | Plot a mobility diary of an individual in a TrajDataFrame. It requires a TrajDataFrame with clusters, output of `preprocessing.clustering.cluster`. The column `constants.CLUSTER` must be present. |
 | `plot_stops(self, map_f=None, max_users=None, tiles='cartodbpositron', zoom=12, hex_color=None, opacity=0.3, radius=12, number_of_sides=4, popup=True, control_scale=True)` | **opacity** (*alpha level*): of the stop makers. :param radius: float size of the markers. :param number_of_sides: int number of sides of the markers. :param popup: bool if `True`, when cl… | `folium.Map` object with the plotted stops. Examples -------- >>> import skmob >>> from skmob.preprocessing import detection >>> import pandas as pd >>> # read… | Plot the stops in the TrajDataFrame on a Folium map. This function requires a TrajDataFrame with stops or clusters, output of `preprocessing.detection.stay_locations` or `preprocessing.clustering.clu… |
-| `plot_trajectory(self, map_f=None, max_users=None, max_points=1000, style_function=<function <lambda> at 0x7ff51d4da200>, tiles='cartodbpositron', zoom=12, hex_color=None, weight=2, opacity=0.75, dashArray='0, 0', start_end_markers=True, control_scale=True)` | **opacity** (*alpha level*): of the trajectory line. :param dashArray: str style of the trajectory line: '0, 0' for a solid trajectory line, '5, 5' for a dashed line (where dashArray='size… | `folium.Map` object with the plotted trajectories. Examples -------- >>> import skmob >>> import pandas as pd >>> # read the trajectory data (GeoLife, Beijing,… | Plot the trajectories on a Folium map. |
+| `plot_trajectory(self, map_f=None, max_users=None, max_points=1000, style_function=<function <lambda> at 0x7fd5e35aa660>, tiles='cartodbpositron', zoom=12, hex_color=None, weight=2, opacity=0.75, dashArray='0, 0', start_end_markers=True, control_scale=True)` | **opacity** (*alpha level*): of the trajectory line. :param dashArray: str style of the trajectory line: '0, 0' for a solid trajectory line, '5, 5' for a dashed line (where dashArray='size… | `folium.Map` object with the plotted trajectories. Examples -------- >>> import skmob >>> import pandas as pd >>> # read the trajectory data (GeoLife, Beijing,… | Plot the trajectories on a Folium map. |
 | `set_parameter(self, key, param)` | key, param |  |  |
 | `settings_from(self, trajdataframe)` | **trajdataframe** (*TrajDataFrame*): the TrajDataFrame from which to copy the attributes. Examples -------- >>> import skmob >>> import pandas as pd >>> # read the trajectory data (GeoLife, Beijin… |  | Copy the attributes from another TrajDataFrame. |
 | `sort_by_uid_and_datetime(self)` | *(none)* |  |  |
@@ -75,17 +43,6 @@ TrajDataFrame. A TrajDataFrame object is a pandas.DataFrame that has three colum
 
 One-dimensional ndarray with axis labels (including time series). Labels need not be unique but must be a hashable type. The object supports both integer- and label-based indexing and provides a host of methods for performing operations involving the index. Statistical methods from ndarray have bee…
 
-
-## Module `skmob.data.datasets.example_dps`
-
-
-### `skmob.data.datasets.example_dps.dataset_name` (extends `DatasetBuilder`)
-
-`prepare(self, f_names)`. Assume that the paths of the files downloaded at the URL specified in the JSON file are described by the argument `f_names` (represented as a list of strings) then: 1. load the dataset 2. pre-process it if necessary (e.g., adjust the timezone or delete/add something) 3. co…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `prepare(self, f_names)` | f_names |  |  |
 
 ## Module `skmob.data.load`
 
@@ -199,14 +156,18 @@ Ditras modelling framework. The DITRAS (DIary-based TRAjectory Simulator) modell
 | Method | Input | Output | Description |
 |---|---|---|---|
 | `__init__(self, diary_generator, name='Ditras model', rho=0.3, gamma=0.21)` | diary_generator, name, rho, gamma |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `generate(self, start_date, end_date, spatial_tessellation, gravity_singly={}, n_agents=1, starting_locations=None, od_matrix=None, relevance_column='relevance', random_state=None, log_file=None, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**gravity_singly** (*{} or Gravity, optional*): the (singly constrained) gravity model to use when generating the probability to move between two locations. The default is "{}".<br>**n_agents** (*int, optional*): the number of agents to generate. The default is 1.<br>**starting_locations** (*list or None, optional*): a list of integers, each identifying the location from which to start the simulation of each agent. Note that, if `starting_locations` is not None, its length …<br>**od_matrix** (*numpy array or None, optional*): the origin destination matrix to use for deciding the movements of the agent (element [i,j] is the probability of one trip from location with tessellation inde…<br>**relevance_column** (*str, optional*): the name of the column in `spatial_tessellation` to use as relevance variable. The default is "relevance".<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions (returns or explorations) made by the model. Th…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
+
+*Also has (same name/signature as on `skmob.models.epr.DensityEPR`): `generate`.*
+
 
 ### `skmob.models.epr.EPR`
 
 | Method | Input | Output | Description |
 |---|---|---|---|
 | `__init__(self, name='EPR model', rho=0.6, gamma=0.21, beta=0.8, tau=17, min_wait_time_minutes=20)` | name, rho, gamma, beta, tau, min_wait_time_minutes |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `generate(self, start_date, end_date, spatial_tessellation, gravity_singly={}, n_agents=1, starting_locations=None, od_matrix=None, relevance_column='relevance', random_state=None, log_file=None, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**gravity_singly** (*{} or Gravity, optional*): the (singly constrained) gravity model to use when generating the probability to move between two locations. The default is "{}".<br>**n_agents** (*int, optional*): the number of agents to generate. The default is 1.<br>**starting_locations** (*list or None, optional*): a list of integers, each identifying the location from which to start the simulation of each agent. Note that, if `starting_locations` is not None, its length …<br>**od_matrix** (*numpy array or None, optional*): the origin destination matrix to use for deciding the movements of the agent (element [i,j] is the probability of one trip from location with tessellation inde…<br>**relevance_column** (*str, optional*): the name of the column in `spatial_tessellation` to use as relevance variable. The default is "relevance".<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions (returns or explorations) made by the model. Th…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
+
+*Also has (same name/signature as on `skmob.models.epr.DensityEPR`): `generate`.*
+
 
 ### `skmob.models.epr.SpatialEPR` (extends `EPR`)
 
@@ -216,36 +177,6 @@ Spatial-EPR model. The s-EPR model of individual human mobility consists of the 
 |---|---|---|---|
 | `__init__(self, name='Spatial EPR model', rho=0.6, gamma=0.21, beta=0.8, tau=17, min_wait_time_minutes=20)` | name, rho, gamma, beta, tau, min_wait_time_minutes |  | Initialize self.  See help(type(self)) for accurate signature. |
 | `generate(self, start_date, end_date, spatial_tessellation, gravity_singly={}, n_agents=1, starting_locations=None, od_matrix=None, random_state=None, log_file=None, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**gravity_singly** (*{} or Gravity, optional*): the gravity model (singly constrained) to use when generating the probability to move between two locations (note, used by DensityEPR). The default is "{}".<br>**n_agents** (*int, optional*): the number of agents to generate. The default is 1.<br>**starting_locations** (*list or None, optional*): a list of integers, each identifying the location from which to start the simulation of each agent. Note that, if `starting_locations` is not None, its length …<br>**od_matrix** (*numpy array or None, optional*): the origin destination matrix to use for deciding the movements of the agent (element [i,j] is the probability of one trip from location with tessellation inde…<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions (returns or explorations) made by the model. Th…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
-
-## Module `skmob.models.geosim`
-
-
-### `skmob.models.geosim.GeoSim`
-
-GeoSim model. The GeoSim model of individual human mobility consists of the following mechanisms [THSG2015]_: **Waiting time choice**. The waiting time :math:`\Delta t` between two movements of the agent is chosen randomly from the distribution :math:`P(\Delta t) \sim \Delta t^{−1 −\beta} \exp(−\De…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, name='GeoSim', rho=0.6, gamma=0.21, alpha=0.2, beta=0.8, tau=17, min_wait_time_hours=1)` | name, rho, gamma, alpha, beta, tau, min_wait_time_hours |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `action_correction(self, agent, choice)` | agent, choice |  | The implementation of the action-correction phase, executed by an agent if the location selection phase does not allow movements in any location |
-| `assign_starting_location(self, mode='uniform')` | mode |  |  |
-| `compute_mobility_similarity(self)` | *(none)* |  |  |
-| `confirm_action(self, agent, location_id)` | agent, location_id |  |  |
-| `cosine_similarity(self, x, y)` | x, y |  | Cosine Similarity (x,y) = <x,y>/(\|\|x\|\|*\|\|y\|\|) |
-| `generate(self, start_date, end_date, spatial_tessellation, social_graph='random', n_agents=500, dt_update_mobSim=168, indipendency_window=0.5, random_state=None, log_file=None, verbose=0, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*pandas DataFrame or geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**social_graph** (*"random" or an edge list*): the social graph describing the sociality of the agents. The default is "random".<br>**n_agents** (*int, optional*): the number of agents to generate. If `social_graph` is "random", `n_agents` are initialized and connected, otherwise the number of agents is inferred from the …<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**dt_update_mobSim** (*float, optional*): the time interval (in hours) that specifies how often to update the weights of the social graph. The default is 24*7=168 (one week).<br>**indipendency_window** (*float, optional*): the time window (in hours) that must elapse before an agent's movements can affect the movements of other agents in the simulation. The default is 0.5.<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions made by the model. The default is None.<br>**verbose** (*int, optional*): the verbosity level of the model relative to the standard output. If `verbose` is equal to 2 the initialization info and the decisions made by the model are pr…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
-| `get_waiting_time(self)` | *(none)* |  |  |
-| `gid_2_uid(self, gid)` | gid |  |  |
-| `init_agents(self)` | *(none)* |  |  |
-| `init_agents_and_graph(self, social_graph)` | social_graph |  |  |
-| `init_social_graph(self, mode='random')` | mode |  |  |
-| `init_spatial_tessellation(self, spatial_tessellation)` | spatial_tessellation |  |  |
-| `make_individual_exploration_action(self, agent)` | agent |  | The agent A selects uniformly at random an UNVISITED location (i.e., in exp(A)) |
-| `make_individual_return_action(self, agent)` | agent |  | The agent A makes a preferential choice selecting a VISITED location (i.e., in ret(A)) with probability proportional to the number of visits to that location. |
-| `make_social_action(self, agent, mode)` | agent, mode |  | The agent A makes a social choice in the following way: 1. The agent A selects a social contact C with probability proportional to the mobility similarity between them 2. The candidate location to vi… |
-| `random_weighted_choice(self, weights)` | weights |  |  |
-| `store_tmp_movement(self, t, agent, loc, dT)` | t, agent, loc, dT |  |  |
-| `uid_2_gid(self, uid)` | uid |  |  |
-| `update_agent_movement_window(self, to)` | to |  |  |
 
 ## Module `skmob.models.gravity`
 
@@ -267,65 +198,6 @@ Gravity model. The Gravity model of human migration. In its original formulation
 | `__init__(self, deterrence_func_type='power_law', deterrence_func_args=[-2.0], origin_exp=1.0, destination_exp=1.0, gravity_type='singly constrained', name='Gravity model')` | deterrence_func_type, deterrence_func_args, origin_exp, destination_exp, gravity_type, name |  | Initialize self.  See help(type(self)) for accurate signature. |
 | `fit(self, flow_df, relevance_column='relevance')` | **flow_df** (*FlowDataFrame*): the real flows on the spatial tessellation.<br>**relevance_column** (*str, optional*): the column in the spatial tessellation with the relevance of the location. The default is constants.RELEVANCE. References ---------- .. [FM1982] Flowerdew, R. … |  | Fit the parameters of the Gravity model to the flows provided in input, using a Generalized Linear Model (GLM) with a Poisson regression [FM1982]_. |
 | `generate(self, spatial_tessellation, tile_id_column='tile_ID', tot_outflows_column='tot_outflow', relevance_column='relevance', out_format='flows')` | **spatial_tessellation** (*GeoDataFrame*): the spatial tessellation on which to run the simulation.<br>**tile_id_column** (*str, optional*): the column in `spatial_tessellation` of the location identifier. The default is `constants.TILE_ID`.<br>**tot_outflows_column** (*str, optional*): the column in `spatial_tessellation` with the outflow of the location. The default is `constants.TOT_OUTFLOW`.<br>**relevance_column** (*str, optional*): the column in `spatial_tessellation` with the relevance of the location. The default is `constants.RELEVANCE`.<br>**out_format** (*str, optional*): the format of the generated flows. Possible values are "flows" (average flow between two locations), "flows_sample" (random sample of flows), and "probabilitie… | *FlowDataFrame*: the flows generated by the Gravity model. | Start the simulation of the Gravity model. |
-
-## Module `skmob.models.markov_diary_generator`
-
-
-### `skmob.models.markov_diary_generator.MarkovDiaryGenerator`
-
-Markov Diary Learner and Generator. A diary generator :math:`G` produces a mobility diary, :math:`D(t)`, containing the sequence of trips made by an agent during a time period divided in time slots of :math:`t` seconds. For example, :math:`G(3600)` and :math:`G(60)` produce mobility diaries with te…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, name='Markov diary')` | name |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `fit(self, traj, n_individuals, lid='location')` | **traj** (*TrajDataFrame*): the trajectories of the individuals.<br>**n_individuals** (*int*): the number of individuals in the TrajDataFrame to consider.<br>**lid** (*string, optional*): the name of the column containing the identifier of the location. The default is "location". |  | Train the markov mobility diary from real trajectories. |
-| `generate(self, diary_length, start_date, random_state=None)` | **diary_length** (*int*): the length of the diary in hours.<br>**start_date** (*datetime*): the starting date of the generation. | *pandas DataFrame*: the generated mobility diary. | Start the generation of the mobility diary. |
-
-## Module `skmob.models.radiation`
-
-
-### `skmob.models.radiation.Radiation`
-
-Radiation model. The radiation model for human migration. The radiation model assumes that the choice of a traveler's destination consists of two steps. First, each opportunity in every location is assigned a fitness represented by a number :math:`z`, chosen from some distribution :math:`P(z)` whos…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, name='Radiation model')` | name |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `generate(self, spatial_tessellation, tile_id_column='tile_ID', tot_outflows_column='tot_outflow', relevance_column='relevance', out_format='flows')` | **spatial_tessellation** (*GeoDataFrame*): the spatial tessellation on which to perform the simulation.<br>**tile_id_column** (*str, optional*): the column in `spatial_tessellation` of the location identifier. The default is `constants.TILE_ID`.<br>**tot_outflows_column** (*str, optional*): the column in `spatial_tessellation` with the outflow of the location. The default is `constants.TOT_OUTFLOW`.<br>**relevance_column** (*str, optional*): the column in `spatial_tessellation` with the relevance of the location. The default is `constants.RELEVANCE`.<br>**out_format** (*str, optional*): the format of the generated flows. Possible values are: "flows" (average flow between two locations), "flows_sample" (random sample of flows), and "probabiliti… | *FlowDataFrame*: the fluxes generated by the Radiation model. | Start the simulation of the Radiation model. |
-
-## Module `skmob.models.sts_epr`
-
-
-### `skmob.models.sts_epr.STS_epr`
-
-STS-EPR model. The STS-EPR (Spatial, Temporal and Social EPR model) model of individual human mobility consists of the following mechanisms [CRP2020]_: **Action selection**. With probability :math:`P_{exp}=\rho S^{-\gamma}`, where :math:`S` is the number of distinct locations previously visited by …
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, name='STS-EPR', rho=0.6, gamma=0.21, alpha=0.2)` | name, rho, gamma, alpha |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `action_correction_diary(self, agent, choice)` | agent, choice |  | The implementation of the action-correction phase, executed by an agent if the location selection phase does not allow movements in any location |
-| `assign_starting_location(self, mode='uniform')` | mode |  |  |
-| `compute_distance_matrix(self)` | *(none)* |  |  |
-| `compute_mobility_similarity(self)` | *(none)* |  |  |
-| `compute_od_row(self, row)` | row |  |  |
-| `confirm_action(self, agent, location_id)` | agent, location_id |  |  |
-| `cosine_similarity(self, x, y)` | x, y |  | Cosine Similarity (x,y) = <x,y>/(\|\|x\|\|*\|\|y\|\|) |
-| `distance_earth_km(self, src, dest)` | src, dest |  |  |
-| `generate(self, start_date, end_date, spatial_tessellation, diary_generator, social_graph='random', n_agents=500, rsl=False, distance_matrix=None, relevance_column=None, min_relevance=0.1, dt_update_mobSim=168, indipendency_window=0.5, random_state=None, log_file=None, verbose=0, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*pandas DataFrame or geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**diary_generator** (*MarkovDiaryGenerator*): the diary generator to use for generating the mobility diary [PS2018]_.<br>**social_graph** (*"random" or an edge list*): the social graph describing the sociality of the agents. The default is "random".<br>**n_agents** (*int, optional*): the number of agents to generate. If `social_graph` is "random", `n_agents` are initialized and connected, otherwise the number of agents is inferred from the …<br>**rsl** (*bool, optional*): if Truen the probability :math:`p(i)` for an agent of being assigned to a starting physical location :math:`i` is proportional to the relevance of location :ma…<br>**distance_matrix** (*numpy array or None, optional*): the origin destination matrix to use for deciding the movements of the agent. If None, it is computed “on the fly” during the simulation. The default is None.<br>**relevance_column** (*str, optional*): the name of the column in spatial_tessellation to use as relevance variable. The default is “relevance”.<br>**min_relevance** (*float, optional*): the value in which to map the null relevance. The default is 0.1.<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**dt_update_mobSim** (*float, optional*): the time interval (in hours) that specifies how often to update the weights of the social graph. The default is 24*7=168 (one week).<br>**indipendency_window** (*float, optional*): the time window (in hours) that must elapse before an agent's movements can affect the movements of other agents in the simulation. The default is 0.5.<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions made by the model. The default is None.<br>**verbose** (*int, optional*): the verbosity level of the model relative to the standard output. If `verbose` is equal to 2 the initialization info and the decisions made by the model are pr…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
-| `get_current_abstract_location_from_diary(self, agent)` | agent |  |  |
-| `gid_2_uid(self, gid)` | gid |  |  |
-| `init_agents(self)` | *(none)* |  |  |
-| `init_agents_and_graph(self, social_graph)` | social_graph |  |  |
-| `init_mobility_diaries(self, hours, start_date)` | hours, start_date |  |  |
-| `init_social_graph(self, mode='random')` | mode |  |  |
-| `init_spatial_tessellation(self, spatial_tessellation, relevance_column, min_relevance)` | spatial_tessellation, relevance_column, min_relevance |  |  |
-| `make_individual_exploration_action(self, agent)` | agent |  | The agent A, current at location i selects an UNVISITED location (i.e., in exp(A)) j with probability proportional to (r_i * r_j)/ d_ij^2 |
-| `make_individual_return_action(self, agent)` | agent |  | The agent A makes a preferential choice selecting a VISITED location (i.e., in ret(A)) with probability proportional to the number of visits to that location. |
-| `make_social_action(self, agent, mode)` | agent, mode |  | The agent A makes a social choice in the following way: 1. The agent A selects a social contact C with probability proportional to the mobility similarity between them 2. The candidate location to vi… |
-| `random_weighted_choice(self, weights)` | weights |  |  |
-| `store_tmp_movement(self, t, agent, loc, dT)` | t, agent, loc, dT |  |  |
-| `uid_2_gid(self, uid)` | uid |  |  |
-| `update_agent_movement_window(self, to)` | to |  |  |
 
 ## Module `skmob.preprocessing.clustering`
 
@@ -374,26 +246,13 @@ STS-EPR model. The STS-EPR (Spatial, Temporal and Social EPR model) model of ind
 
 | Method | Input | Output | Description |
 |---|---|---|---|
-| `__init__(self, knowledge_length)` | knowledge_length |  | Initialize self.  See help(type(self)) for accurate signature. |
 | `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | traj, targets, force_instances, show_progress |  |  |
 
-### `skmob.privacy.attacks.HomeWorkAttack` (extends `Attack`)
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`): `__init__`.*
 
-Home And Work Attack In a home and work attack the adversary knows the coordinates of the two locations most frequently visited by an individual, and matches them against frequency vectors. A frequency vector is an aggregation on trajectory data showing the unique locations visited by an individual…
 
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, knowledge_length=1)` | knowledge_length |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
+*Structurally identical to the class above (same method names/signatures) and not shown separately -- 4 more variants: `skmob.privacy.attacks.HomeWorkAttack`, `skmob.privacy.attacks.LocationAttack`, `skmob.privacy.attacks.UniqueLocationAttack`, `skmob.privacy.attacks.LocationSequenceAttack`.*
 
-### `skmob.privacy.attacks.LocationAttack` (extends `Attack`)
-
-Location Attack In a location attack the adversary knows the coordinates of the locations visited by an individual and matches them against trajectories.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, knowledge_length)` | knowledge_length |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
 
 ### `skmob.privacy.attacks.LocationFrequencyAttack` (extends `Attack`)
 
@@ -402,34 +261,12 @@ Location Frequency Attack In a location frequency attack the adversary knows the
 | Method | Input | Output | Description |
 |---|---|---|---|
 | `__init__(self, knowledge_length, tolerance=0.0)` | knowledge_length, tolerance |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
 
-### `skmob.privacy.attacks.LocationProbabilityAttack` (extends `Attack`)
+*Also has (same name/signature as on `skmob.privacy.attacks.Attack`): `assess_risk`.*
 
-Location Probability Attack In a location probability attack the adversary knows the coordinates of the unique locations visited by an individual and the probability with which he visited them, and matches them against probability vectors. A probability vector, is an aggregation on trajectory data …
 
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, knowledge_length, tolerance=0.0)` | knowledge_length, tolerance |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
+*Structurally identical to the class above (same method names/signatures) and not shown separately -- 2 more variants: `skmob.privacy.attacks.LocationProportionAttack`, `skmob.privacy.attacks.LocationProbabilityAttack`.*
 
-### `skmob.privacy.attacks.LocationProportionAttack` (extends `Attack`)
-
-Location Proportion Attack In a location proportion attack the adversary knows the coordinates of the unique locations visited by an individual and the relative proportions between their frequencies of visit, and matches them against frequency vectors. A frequency vector is an aggregation on trajec…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, knowledge_length, tolerance=0.0)` | knowledge_length, tolerance |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
-
-### `skmob.privacy.attacks.LocationSequenceAttack` (extends `Attack`)
-
-Location Sequence Attack In a location sequence attack the adversary knows the coordinates of locations visited by an individual and the order in which they were visited and matches them against trajectories.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, knowledge_length)` | knowledge_length |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
 
 ### `skmob.privacy.attacks.LocationTimeAttack` (extends `Attack`)
 
@@ -438,57 +275,9 @@ Location Time Attack In a location time attack the adversary knows the coordinat
 | Method | Input | Output | Description |
 |---|---|---|---|
 | `__init__(self, knowledge_length, time_precision='Hour')` | knowledge_length, time_precision |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
 
-### `skmob.privacy.attacks.UniqueLocationAttack` (extends `Attack`)
+*Also has (same name/signature as on `skmob.privacy.attacks.Attack`): `assess_risk`.*
 
-Unique Location Attack In a unique location attack the adversary knows the coordinates of unique locations visited by an individual, and matches them against frequency vectors. A frequency vector, is an aggregation on trajectory data showing the unique locations visited by an individual and the fre…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, knowledge_length)` | knowledge_length |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `assess_risk(self, traj, targets=None, force_instances=False, show_progress=False)` | **traj** (*TrajectoryDataFrame*): the dataframe on which to assess privacy risk.<br>**targets** (*TrajectoryDataFrame or list, optional*): the users_id target of the attack.  They must be compatible with the trajectory data. Default values is None in which case risk is computed on all users in tra…<br>**force_instances** (*boolean, optional*): if True, returns all possible instances of background knowledge with their respective probability of reidentification. The defaul is `False`.<br>**show_progress** (*boolean, optional*): if True, shows the progress of the computation. The defaul is `False`. | *DataFrame*: a DataFrame with the privacy risk for each user, in the form (user_id, risk). | Assess privacy risk for a TrajectoryDataFrame. An attack must implement an assessing strategy. This could involve some preprocessing, for example transforming the original data, and calls to the risk… |
-
-## Module `skmob.tessellation.tilers`
-
-
-### `skmob.tessellation.tilers.H3TessellationTiler` (extends `TessellationTiler`)
-
-Helper class that provides a standard way to create an ABC using inheritance.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize self.  See help(type(self)) for accurate signature. |
-
-### `skmob.tessellation.tilers.SquaredTessellationTiler` (extends `TessellationTiler`)
-
-Helper class that provides a standard way to create an ABC using inheritance.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize self.  See help(type(self)) for accurate signature. |
-
-### `skmob.tessellation.tilers.TessellationTiler` (extends `ABC`)
-
-Helper class that provides a standard way to create an ABC using inheritance.
-
-
-### `skmob.tessellation.tilers.TessellationTilers`
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `create(self, key, **kwargs)` | key, kwargs |  |  |
-| `get(self, service_id, **kwargs)` | service_id, kwargs |  |  |
-| `register_tiler(self, key, tiler)` | key, tiler |  |  |
-
-### `skmob.tessellation.tilers.VoronoiTessellationTiler` (extends `TessellationTiler`)
-
-Helper class that provides a standard way to create an ABC using inheritance.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize self.  See help(type(self)) for accurate signature. |
 
 ## Module `skmob.utils.gislib`
 
@@ -533,5 +322,170 @@ Datum: World Geodetic System 1984 ensemble
 )` | df, keep, latitude, longitude, crs |  |  |
 | `to_matrix(data, columns=None)` | data, columns |  |  |
 
+## Module `skmob.core.flowdataframe`
+
+
+### `skmob.core.flowdataframe.FlowDataFrame` (extends `DataFrame`)
+
+A FlowDataFrame object is a pandas.DataFrame that has three columns origin, destination, and flow. FlowDataFrame accepts the following keyword arguments:
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, data, origin='origin', destination='destination', flow='flow', datetime='datetime', tile_id='tile_ID', timestamp=False, tessellation=None, parameters={})` | data, origin, destination, flow, datetime, tile_id, timestamp, tessellation, parameters |  | Initialize self.  See help(type(self)) for accurate signature. |
+| `from_file(cls, filename, encoding=None, origin=None, destination=None, origin_lat=None, origin_lng=None, destination_lat=None, destination_lng=None, flow='flow', datetime='datetime', timestamp=False, sep=',', tessellation=None, tile_id='tile_ID', usecols=None, header='infer', parameters=None, remove_na=False)` | filename, encoding, origin, destination, origin_lat, origin_lng, destination_lat, destination_lng, flow, datetime, timestamp, sep, tessellation, tile_id, usecols, header, parameters, remove_na |  |  |
+| `get_flow(self, origin_id, destination_id)` | **origin_id** (*str*): the identifier of the origin tile.<br>**destination_id** (*str*): the identifier of the tessellation tile. | *int*: the flow between the two locations. Examples -------- >>> import skmob >>> import geopandas as gpd >>> # load a spatial tessellation >>> url_tess = skmob.utils… | Get the flow between two locations. If there is no flow between two locations it returns 0. |
+| `get_geometry(self, tile_id)` | tile_id |  |  |
+| `plot_flows(self, map_f=None, min_flow=0, tiles='Stamen Toner', zoom=6, flow_color='red', opacity=0.5, flow_weight=5, flow_exp=0.5, style_function=<function <lambda> at 0x7fd5e33c0fe0>, flow_popup=False, num_od_popup=5, tile_popup=True, radius_origin_point=5, color_origin_point='#3186cc', control_scale=True)` | **map_f** (*folium.Map, optional*): the `folium.Map` object where the flows will be plotted. If `None`, a new map will be created. The default is `None`.<br>**min_flow** (*float, optional*): only flows larger than `min_flow` will be plotted. The default is `0`.<br>**tiles** (*str, optional*): folium's `tiles` parameter. The default is `Stamen Toner`.<br>**zoom** (*int, optional*): initial zoom of the map. The default is `6`.<br>**flow_color** (*str, optional*): the color of the flow edges. The default is `red`.<br>**opacity** (*float, optional*): the opacity (alpha level) of the flow edges. The default is `0.5`.<br>**flow_weight** (*float, optional*): the weight factor used in the function to compute the thickness of the flow edges. The default is `5`.<br>**flow_exp** (*float, optional*): the weight exponent used in the function to compute the thickness of the flow edges. The default is `0.5`.<br>**style_function** (*lambda function, optional*): the GeoJson style function. The default is `plot.flow_style_function`.<br>**flow_popup** (*boolean, optional*): if `True`, when clicking on a flow edge a popup window displaying information on the flow will appear. The default is `False`.<br>**num_od_popup** (*int, optional*): number of origin-destination pairs to show in the popup window of each origin location. The default is `5`.<br>**tile_popup** (*boolean, optional*): if `True`, when clicking on a location marker a popup window displaying information on the flows departing from that location will appear. The default is `True…<br>**radius_origin_point** (*float, optional*): the size of the location markers. The default is `5`.<br>**color_origin_point** (*str, optional*): the color of the location markers. The default is '#3186cc'.<br>**control_scale** (*boolean; optional*): if `True`, add scale information in the bottom left corner of the visualization. The default is `True`. | *folium.Map*: the `folium.Map` object with the plotted flows. Examples -------- >>> import skmob >>> import geopandas as gpd >>> # load a spatial tessellation >>> url_tess =… | Plot the flows of a FlowDataFrame on a Folium map. |
+| `plot_tessellation(self, map_f=None, maxitems=-1, style_func_args={}, popup_features=['tile_ID'], tiles='Stamen Toner', zoom=6, geom_col='geometry')` | **map_f** (*folium.Map, optional*): the `folium.Map` object where the GeoDataFrame describing the spatial tessellation will be plotted. If `None`, a new map will be created. The default is `None`.<br>**maxitems** (*int, optional*): maximum number of tiles to plot. If `-1`, all tiles will be plotted. The default is `-1`.<br>**style_func_args** (*dict, optional*): a dictionary to pass the following style parameters (keys) to the GeoJson style function of the polygons: 'weight', 'color', 'opacity', 'fillColor', 'fillOpaci…<br>**popup_features** (*list, optional*): when clicking on a tile polygon, a popup window displaying the information in the columns of `gdf` listed in `popup_features` will appear. The default is `[con…<br>**tiles** (*str, optional*): folium's `tiles` parameter. The default is 'Stamen Toner'.<br>**zoom** (*int, optional*): the initial zoom of the map. The default is `6`.<br>**geom_col** (*str, optional*): the name of the geometry column of the GeoDataFrame representing the spatial tessellation. The default is 'geometry'.<br>**control_scale** (*boolean; optional*): if `True`, add scale information in the bottom left corner of the visualization. The default is `True`. | *folium.Map*: the `folium.Map` object with the plotted GeoDataFrame. Examples -------- >>> import skmob >>> import geopandas as gpd >>> # load a spatial tessellation >>> url… | Plot the spatial tessellation on a Folium map. |
+| `settings_from(self, flowdataframe)` | **flowdataframe** (*FlowDataFrame*): the FlowDataFrame from which to copy the attributes. |  | Copy the attributes from another FlowDataFrame. |
+| `to_matrix(self)` | *(none)* |  |  |
+
+### `skmob.core.flowdataframe.FlowSeries` (extends `Series`)
+
+One-dimensional ndarray with axis labels (including time series). Labels need not be unique but must be a hashable type. The object supports both integer- and label-based indexing and provides a host of methods for performing operations involving the index. Statistical methods from ndarray have bee…
+
+
+## Module `skmob.data.datasets.example_dps`
+
+
+### `skmob.data.datasets.example_dps.dataset_name` (extends `DatasetBuilder`)
+
+`prepare(self, f_names)`. Assume that the paths of the files downloaded at the URL specified in the JSON file are described by the argument `f_names` (represented as a list of strings) then: 1. load the dataset 2. pre-process it if necessary (e.g., adjust the timezone or delete/add something) 3. co…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `prepare(self, f_names)` | f_names |  |  |
+
+## Module `skmob.models.geosim`
+
+
+### `skmob.models.geosim.GeoSim`
+
+GeoSim model. The GeoSim model of individual human mobility consists of the following mechanisms [THSG2015]_: **Waiting time choice**. The waiting time :math:`\Delta t` between two movements of the agent is chosen randomly from the distribution :math:`P(\Delta t) \sim \Delta t^{−1 −\beta} \exp(−\De…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, name='GeoSim', rho=0.6, gamma=0.21, alpha=0.2, beta=0.8, tau=17, min_wait_time_hours=1)` | name, rho, gamma, alpha, beta, tau, min_wait_time_hours |  | Initialize self.  See help(type(self)) for accurate signature. |
+| `action_correction(self, agent, choice)` | agent, choice |  | The implementation of the action-correction phase, executed by an agent if the location selection phase does not allow movements in any location |
+| `assign_starting_location(self, mode='uniform')` | mode |  |  |
+| `compute_mobility_similarity(self)` | *(none)* |  |  |
+| `confirm_action(self, agent, location_id)` | agent, location_id |  |  |
+| `cosine_similarity(self, x, y)` | x, y |  | Cosine Similarity (x,y) = <x,y>/(\|\|x\|\|*\|\|y\|\|) |
+| `generate(self, start_date, end_date, spatial_tessellation, social_graph='random', n_agents=500, dt_update_mobSim=168, indipendency_window=0.5, random_state=None, log_file=None, verbose=0, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*pandas DataFrame or geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**social_graph** (*"random" or an edge list*): the social graph describing the sociality of the agents. The default is "random".<br>**n_agents** (*int, optional*): the number of agents to generate. If `social_graph` is "random", `n_agents` are initialized and connected, otherwise the number of agents is inferred from the …<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**dt_update_mobSim** (*float, optional*): the time interval (in hours) that specifies how often to update the weights of the social graph. The default is 24*7=168 (one week).<br>**indipendency_window** (*float, optional*): the time window (in hours) that must elapse before an agent's movements can affect the movements of other agents in the simulation. The default is 0.5.<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions made by the model. The default is None.<br>**verbose** (*int, optional*): the verbosity level of the model relative to the standard output. If `verbose` is equal to 2 the initialization info and the decisions made by the model are pr…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
+| `get_waiting_time(self)` | *(none)* |  |  |
+| `gid_2_uid(self, gid)` | gid |  |  |
+| `init_agents(self)` | *(none)* |  |  |
+| `init_agents_and_graph(self, social_graph)` | social_graph |  |  |
+| `init_social_graph(self, mode='random')` | mode |  |  |
+| `init_spatial_tessellation(self, spatial_tessellation)` | spatial_tessellation |  |  |
+| `make_individual_exploration_action(self, agent)` | agent |  | The agent A selects uniformly at random an UNVISITED location (i.e., in exp(A)) |
+| `make_individual_return_action(self, agent)` | agent |  | The agent A makes a preferential choice selecting a VISITED location (i.e., in ret(A)) with probability proportional to the number of visits to that location. |
+| `make_social_action(self, agent, mode)` | agent, mode |  | The agent A makes a social choice in the following way: 1. The agent A selects a social contact C with probability proportional to the mobility similarity between them 2. The candidate location to vi… |
+| `random_weighted_choice(self, weights)` | weights |  |  |
+| `store_tmp_movement(self, t, agent, loc, dT)` | t, agent, loc, dT |  |  |
+| `uid_2_gid(self, uid)` | uid |  |  |
+| `update_agent_movement_window(self, to)` | to |  |  |
+
+## Module `skmob.models.markov_diary_generator`
+
+
+### `skmob.models.markov_diary_generator.MarkovDiaryGenerator`
+
+Markov Diary Learner and Generator. A diary generator :math:`G` produces a mobility diary, :math:`D(t)`, containing the sequence of trips made by an agent during a time period divided in time slots of :math:`t` seconds. For example, :math:`G(3600)` and :math:`G(60)` produce mobility diaries with te…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `fit(self, traj, n_individuals, lid='location')` | **traj** (*TrajDataFrame*): the trajectories of the individuals.<br>**n_individuals** (*int*): the number of individuals in the TrajDataFrame to consider.<br>**lid** (*string, optional*): the name of the column containing the identifier of the location. The default is "location". |  | Train the markov mobility diary from real trajectories. |
+| `generate(self, diary_length, start_date, random_state=None)` | **diary_length** (*int*): the length of the diary in hours.<br>**start_date** (*datetime*): the starting date of the generation. | *pandas DataFrame*: the generated mobility diary. | Start the generation of the mobility diary. |
+
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`): `__init__`.*
+
+
+## Module `skmob.models.radiation`
+
+
+### `skmob.models.radiation.Radiation`
+
+Radiation model. The radiation model for human migration. The radiation model assumes that the choice of a traveler's destination consists of two steps. First, each opportunity in every location is assigned a fitness represented by a number :math:`z`, chosen from some distribution :math:`P(z)` whos…
+
+
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`, `skmob.models.gravity.Gravity`): `__init__`, `generate`.*
+
+
+## Module `skmob.models.sts_epr`
+
+
+### `skmob.models.sts_epr.STS_epr`
+
+STS-EPR model. The STS-EPR (Spatial, Temporal and Social EPR model) model of individual human mobility consists of the following mechanisms [CRP2020]_: **Action selection**. With probability :math:`P_{exp}=\rho S^{-\gamma}`, where :math:`S` is the number of distinct locations previously visited by …
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, name='STS-EPR', rho=0.6, gamma=0.21, alpha=0.2)` | name, rho, gamma, alpha |  | Initialize self.  See help(type(self)) for accurate signature. |
+| `action_correction_diary(self, agent, choice)` | agent, choice |  | The implementation of the action-correction phase, executed by an agent if the location selection phase does not allow movements in any location |
+| `assign_starting_location(self, mode='uniform')` | mode |  |  |
+| `compute_distance_matrix(self)` | *(none)* |  |  |
+| `compute_mobility_similarity(self)` | *(none)* |  |  |
+| `compute_od_row(self, row)` | row |  |  |
+| `distance_earth_km(self, src, dest)` | src, dest |  |  |
+| `generate(self, start_date, end_date, spatial_tessellation, diary_generator, social_graph='random', n_agents=500, rsl=False, distance_matrix=None, relevance_column=None, min_relevance=0.1, dt_update_mobSim=168, indipendency_window=0.5, random_state=None, log_file=None, verbose=0, show_progress=False)` | **start_date** (*datetime*): the starting date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**end_date** (*datetime*): the ending date of the simulation, in "YYY/mm/dd HH:MM:SS" format.<br>**spatial_tessellation** (*pandas DataFrame or geopandas GeoDataFrame*): the spatial tessellation, i.e., a division of the territory in locations.<br>**diary_generator** (*MarkovDiaryGenerator*): the diary generator to use for generating the mobility diary [PS2018]_.<br>**social_graph** (*"random" or an edge list*): the social graph describing the sociality of the agents. The default is "random".<br>**n_agents** (*int, optional*): the number of agents to generate. If `social_graph` is "random", `n_agents` are initialized and connected, otherwise the number of agents is inferred from the …<br>**rsl** (*bool, optional*): if Truen the probability :math:`p(i)` for an agent of being assigned to a starting physical location :math:`i` is proportional to the relevance of location :ma…<br>**distance_matrix** (*numpy array or None, optional*): the origin destination matrix to use for deciding the movements of the agent. If None, it is computed “on the fly” during the simulation. The default is None.<br>**relevance_column** (*str, optional*): the name of the column in spatial_tessellation to use as relevance variable. The default is “relevance”.<br>**min_relevance** (*float, optional*): the value in which to map the null relevance. The default is 0.1.<br>**random_state** (*int or None, optional*): if int, it is the seed used by the random number generator; if None, the random number generator is the RandomState instance used by np.random and random.rando…<br>**dt_update_mobSim** (*float, optional*): the time interval (in hours) that specifies how often to update the weights of the social graph. The default is 24*7=168 (one week).<br>**indipendency_window** (*float, optional*): the time window (in hours) that must elapse before an agent's movements can affect the movements of other agents in the simulation. The default is 0.5.<br>**log_file** (*str or None, optional*): the name of the file where to write a log of the execution of the model. The logfile will contain all decisions made by the model. The default is None.<br>**verbose** (*int, optional*): the verbosity level of the model relative to the standard output. If `verbose` is equal to 2 the initialization info and the decisions made by the model are pr…<br>**show_progress** (*boolean, optional*): if True, show a progress bar. The default is False. | *TrajDataFrame*: the synthetic trajectories generated by the model | Start the simulation of a set of agents at time `start_date` till time `end_date`. |
+| `get_current_abstract_location_from_diary(self, agent)` | agent |  |  |
+| `gid_2_uid(self, gid)` | gid |  |  |
+| `init_agents(self)` | *(none)* |  |  |
+| `init_agents_and_graph(self, social_graph)` | social_graph |  |  |
+| `init_mobility_diaries(self, hours, start_date)` | hours, start_date |  |  |
+| `init_social_graph(self, mode='random')` | mode |  |  |
+| `init_spatial_tessellation(self, spatial_tessellation, relevance_column, min_relevance)` | spatial_tessellation, relevance_column, min_relevance |  |  |
+| `make_individual_exploration_action(self, agent)` | agent |  | The agent A, current at location i selects an UNVISITED location (i.e., in exp(A)) j with probability proportional to (r_i * r_j)/ d_ij^2 |
+| `random_weighted_choice(self, weights)` | weights |  |  |
+| `uid_2_gid(self, uid)` | uid |  |  |
+| `update_agent_movement_window(self, to)` | to |  |  |
+
+*Also has (same name/signature as on `skmob.models.geosim.GeoSim`): `confirm_action`, `cosine_similarity`, `make_individual_return_action`, `make_social_action`, `store_tmp_movement`.*
+
+
+## Module `skmob.tessellation.tilers`
+
+
+### `skmob.tessellation.tilers.H3TessellationTiler` (extends `TessellationTiler`)
+
+Helper class that provides a standard way to create an ABC using inheritance.
+
+
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`): `__init__`.*
+
+
+### `skmob.tessellation.tilers.SquaredTessellationTiler` (extends `TessellationTiler`)
+
+Helper class that provides a standard way to create an ABC using inheritance.
+
+
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`): `__init__`.*
+
+
+### `skmob.tessellation.tilers.TessellationTiler` (extends `ABC`)
+
+Helper class that provides a standard way to create an ABC using inheritance.
+
+
+### `skmob.tessellation.tilers.TessellationTilers`
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `create(self, key, **kwargs)` | key, kwargs |  |  |
+| `get(self, service_id, **kwargs)` | service_id, kwargs |  |  |
+| `register_tiler(self, key, tiler)` | key, tiler |  |  |
+
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`): `__init__`.*
+
+
+### `skmob.tessellation.tilers.VoronoiTessellationTiler` (extends `TessellationTiler`)
+
+Helper class that provides a standard way to create an ABC using inheritance.
+
+
+*Also has (same name/signature as on `skmob.data.load.DatasetBuilder`): `__init__`.*
+
+
 ---
-*Coverage: 78 functions, 29 classes, 108 methods documented.*
+*Coverage: 78 functions, 23 classes, 79 methods documented (0 duplicate function definitions, 6 structurally-identical duplicate classes, and 17 duplicate method definitions collapsed into the entries above).*

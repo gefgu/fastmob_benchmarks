@@ -1,15 +1,6 @@
 # Tracktable: API Coverage
 
-Auto-generated from the installed package (`tracktable==1.7.3`, see `requirements.txt`) via introspection (function signatures + parsed docstrings, including Boost.Python-wrapped compiled classes, not just plain Python functions). Only public, library-defined functions/classes are listed. Excluded: `tracktable.examples` (demo scripts), `tracktable.render`/`tracktable.script_helpers` (plotting/CLI, not analysis API), `tracktable.analysis` (deprecated — its contents moved to `algorithms`/`applications`/`domain`, see the deprecation note this generates), and a handful of low-level `tracktable.lib._*` internal binding modules that just duplicate what's re-exported through the domain modules.
-
-## Conventions
-
-Tracktable is organized by **domain**: `tracktable.domain.terrestrial` (lon/lat + altitude), `cartesian2d`, `cartesian3d`, `feature_vectors` — each exposes its own `TrajectoryPoint`/`Trajectory`/`BoundingBox`/reader/writer classes (compiled Boost.Python bindings over a C++ Boost.Geometry core, e.g. `tracktable.lib._terrestrial.TrajectoryPointTerrestrial`, re-exported as `tracktable.domain.terrestrial.TrajectoryPoint`). Point coordinates are set/read via indexing (`p[0] = lon`), not named attributes. Trajectory-level algorithms (length, distance, interpolation, simplification, ...) live in `tracktable.core.geomath` as flat functions taking a `Trajectory`/`TrajectoryPoint` and returning a scalar or new point/trajectory — see `tracktable.algorithms.*` for clustering/distance-geometry/boxiness, and `tracktable.applications.*` for higher-level pipelines (trajectory assembly from points, anomaly detection, prediction).
-
-Regenerate with (from this directory):
-```bash
-.venv/bin/python ../scripts/gen_api_doc.py tracktable API_COVERAGE.md "Tracktable" --skip-modules "tracktable.examples,tracktable.render,tracktable.script_helpers,tracktable.analysis,tracktable.lib._boost_libs,tracktable.lib._core_types,tracktable.lib._domain_algorithm_overloads,tracktable.lib._c_python,tracktable.lib.libTracktableCore,tracktable.lib.libTracktableDomain,tracktable.lib._logging,tracktable.lib._tracktable_hello"
-```
+Auto-generated from the installed package via introspection (function signatures + parsed docstrings). Only public, library-defined functions/classes are listed (inherited pandas/GeoDataFrame/etc. methods are excluded unless overridden). Structurally identical duplicates -- the same method name+signature repeated across sibling classes (boilerplate overrides, or a compiled template instantiated once per dimensionality/domain), or the same helper function copy-pasted into multiple modules -- are shown once, with the other locations named in a note, rather than repeated in full.
 
 
 ## Module `tracktable.algorithms.boxiness`
@@ -68,18 +59,6 @@ Regenerate with (from this directory):
 | `traj_reader_to_rtree(reader)` | **reader** (*Tracktable trajectory reader*): Trajectory reader to create an rtree from. | R-Tree of points and trajectory index | Create an rtree given the trajectory reader, avoiding the need to store any tracks. |
 | `trajectories_to_rtree(trajectories, create_lookup=True)` | **trajectories** (*list*): List of trajectories to put into R-Tree. Keyword Arguments:<br>**create_lookup** (*bool*): Create a dictionary for reverse-lookup of trajectory index. (Default: True) | R-Tree of points and lookup | Put trajectories in R-Tree. |
 | `trajectories_to_rtree_ram_limited(trajectories)` | **trajectories** (*list*): trajectories to create an rtree from. | R-Tree of points and trajectory index | Create an rtree from points WITHOUT creating a points list by adding points to the tree one at a time. |
-
-## Module `tracktable.applications.assemble_trajectories`
-
-
-### `tracktable.applications.assemble_trajectories.AssembleTrajectoryFromPoints`
-
-Turn a sequence of points into a set of trajectories We begin with an input sequence of TrajectoryPoints sorted by increasing timestamp. As we iterate over that sequence, we separate points by their object IDs and build up a new trajectory for each object ID. When we see a gap of duration 'separati…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize an assembler Separation time will be set to 30 minutes and separation distance will be set to infinity by default. Trajectory minimum length will be set to 2. |
-| `trajectories(self)` | *(none)* | Trajectories built from input points | Return trajectories assembled from input points. Once you have supplied a point source in the 'input' attribute (which can be any iterable but is commonly the output of a PointSource) you can call tr… |
 
 ## Module `tracktable.applications.cluster`
 
@@ -218,32 +197,6 @@ File-like object.
 | `set_log_level(level)` | **level** (*int*): desired minimum log level. This will usually be one of the constants defined in the `logging` module: `NOTSET`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `FATAL`… | No return value. | Set the global log level for both C++ and Python code In Release 1.3, Tracktable uses separate loggers for its C++ and Python code. This function will set the log level on both of them at once. Note:… |
 | `warn_deprecated(message)` | **message** (*str*): What to print on the console | No return value. | Warn the caller that a function is deprecated This function prints a message and possibly raises an exception when a deprecated function is called. It must be used in the body of the function itself. |
 
-## Module `tracktable.core.misc`
-
-
-### `tracktable.core.misc.IterableWrapper`
-
-Wrap up an iterable for later use When assembling a data flow pipeline we would like to separate the actions of hooking up the pipeline and reading data from it.
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, inner_iter)` | **inner_iter** (*iterable*): Thing to wrap |  | Wrap another iterable |
-| `next(self)` | *(none)* | Whatever the inner iterator returns Raises: StopIteration | Internal method This is how Python objects iterate. You get things from them by calling __next__() over and over until they raise StopIteration to tell you that there's nothing left. Note: This has c… |
-
-## Module `tracktable.core.simple_timezone`
-
-
-### `tracktable.core.simple_timezone.SimpleTimeZone` (extends `tzinfo`)
-
-Trivial time zone struct for use with datetime. We use this when we don't need the full power of the pytz package. Attributes: offset (datetime.timedelta): Offset from UTC name (str): Human-readable name for timezone
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, hours=0, minutes=0, name='UTC')` | hours, minutes, name |  | Initialize a timezone to UTC. Keyword Args: hours (integer): Hours away from UTC (Default: 0) minutes (integer): Minutes to add to the hours (Default: 0) name (str): Human-readable name for time zone… |
-| `dst(self, dt)` | **dt** (*datetime.datetime*): Timestamp to check for DST | Zero time offset | Return daylight savings time offset Since we don't support daylight savings time in SimpleTimeZone this is always zero. |
-| `localize(self, timestamp)` | **timestamp** (*datetime.datetime*): Timestamp object to make aware | New datetime.datetime object with this timezone attached | Convert a datetime into an 'aware' datetime object by replacing its time zone |
-| `utcoffset(self, dt)` | **dt** (*datetime.timedelta*): Not used |  | Return offset from UTC This method is required by the Python datetime library in order to create 'aware' datetime objects. |
-
 ## Module `tracktable.core.test_utilities`
 
 ### `tracktable.core.test_utilities` — functions
@@ -359,46 +312,13 @@ Simple class to encapsulate the Trajectory Writer capabilities of the Cartesian2
 
 | Method | Input | Output | Description |
 |---|---|---|---|
-| `__init__(self, output)` | output |  | Initialize self.  See help(type(self)) for accurate signature. |
 | `write(self, trajectories)` | **trajectories** (*list*): List of trajectories to be written out | No return value | Write the Cartesian2D trajectories |
 
-## Module `tracktable.domain.cartesian3d`
+*Also has (same name/signature as on `tracktable.applications.prediction.InputFile`): `__init__`.*
 
 
-### `tracktable.domain.cartesian3d.TrajectoryWriter`
+*Structurally identical to the class above (same method names/signatures) and not shown separately -- 1 more variant: `tracktable.domain.cartesian3d.TrajectoryWriter`.*
 
-Simple class to encapsulate the Trajectory Writer capabilities of the Cartesian3D domain Attributes: writer (TrajectoryWriterCartesian3D): Output writer for a Cartesian3D trajectory output (StringIO.StringIO or io.BytesIO buffer): String or Byte buffer to output to
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, output)` | output |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `write(self, trajectories)` | **trajectories** (*list*): List of trajectories to be written out | No return value | Write the Cartesian3D trajectories |
-
-## Module `tracktable.domain.rtree`
-
-
-### `tracktable.domain.rtree.RTree`
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, points=None)` | points |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `find_nearest_neighbors(self, seed_point, num_neighbors)` | **seed_point** (*Tracktable point*): Point whose neighbors you want to find<br>**num_neighbors** (*int*): How many neighbors to find<br>**Returns** (*Sequence of points originally supplied*) |  | Find points near a search point Finds the K nearest neighbors to a search point. Note: That if the search point is already present in the R-tree then it will be one of the results returned. |
-| `find_points_in_box(self, min_corner, max_corner)` | **min_corner** (*Tracktable point*): Minimum corner to bound the box<br>**max_corner** (*Tracktable point*): Maximum corner to bound the box<br>**Returns** (*Sequence of points originally supplied*) |  | Find points inside a box Finds all of the points in a box between minimum and maximum corner points. |
-| `insert_point(self, point)` | **point** (*array-like or FeatureVector*): Point to add.  If this is not the first point added, it must have the same dimension as all previous points. | *No return value.*: Raises: ValueError: The point you have supplied has a different number of components than the points already in the tree. | Add a single point to the R-tree. |
-| `insert_points(self, points)` | **points** (*sequence of points*): Points to insert into the R-tree. |  | Add many points to the R-tree |
-| `intersects(self, min_corner, max_corner)` | **min_corner** (*Tracktable point*): Minimum corner to bound the box<br>**max_corner** (*Tracktable point*): Maximum corner to bound the box<br>**Returns** (*Sequence of points originally supplied*) |  | Find points/objects that intersect a box Finds all of the points/objects that intersect a box between minimum and maximum corner points. |
-
-## Module `tracktable.domain.terrestrial`
-
-
-### `tracktable.domain.terrestrial.TrajectoryWriter`
-
-Simple class to encapsulate the Trajectory Writer capabilities of the Terrestrial domain Attributes: writer (TrajectoryWriterTerrestrial): Output writer for Terrestrial trajectories output (StringIO.StringIO or io.BytesIO buffer): String or Byte buffer to output to
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, output)` | output |  | Initialize self.  See help(type(self)) for accurate signature. |
-| `write(self, trajectories)` | **trajectories** (*list*): List of trajectories to be written out | No return value | Write the Terrestrial trajectories |
 
 ## Module `tracktable.feature.annotations`
 
@@ -426,57 +346,6 @@ Simple class to encapsulate the Trajectory Writer capabilities of the Terrestria
 | Function | Input | Output | Description |
 |---|---|---|---|
 | `interleave_points_by_timestamp(*point_sources)` | ***point_sources** (*iterables*): One or more iterables of points | TrajectoryPoint instances sorted by increasing timestamp | From a series of point sources, generate a new sequence sorted by timestamp. Given one or more point sources that are themselves sorted by timestamp, generate a new sequence containing all of the poi… |
-
-## Module `tracktable.feature.interpolated_points`
-
-
-### `tracktable.feature.interpolated_points.TrajectoryPointSource`
-
-Generate points interpolated between start and finish. Attributes: start_point (TrajectoryPoint): Location for first point end_point (TrajectoryPoint): Location for last point num_points (integer): Number of points in the path (at least 2)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize an empty point source. |
-| `points(self)` | *(none)* | An iterable of TrajectoryPoint instances Raises: ValueError: impossible / illegal values specified for one or more parameters | Return an iterable containing the generated points in the trajectory. Longitude, latitude, altitude (if present) and time will be interpolated evenly from start_point to end_point and start_time to e… |
-
-## Module `tracktable.filter.trajectory`
-
-
-### `tracktable.filter.trajectory.ClipToTimeWindow`
-
-Truncate trajectories to fit within a time window Given an iterable of Trajectory objects, return those portions of each trajectory that fit within the specified time window. Interpolate endpoints as necessary. Attributes: input (iterable): Source of Trajectory objects start_time (datetime): Beginn…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize ClipToTimeWindow with no input and no begin/end time. |
-| `trajectories(self)` | *(none)* | Trajectories derived from input trajectories. Each trajectory is guaranteed to fall entirely within the window specified by self.start_time and self.end_time. … | Return sub-trajectories within window. Note: Since this is a generator, you can only traverse the sequence once unless you collect it in a list yourself. |
-
-### `tracktable.filter.trajectory.FilterByAltitude`
-
-Filter out trajectories that don't intersect an interval of altitude Given a source that produces Trajectories, return only those trajectories that have at least one point between min_altitude and max_altitude. Like FilterByBoundingBox, no clipping will take place. If a trajectory crosses the speci…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize the filter with a bounding box that covers the whole world. |
-| `trajectories(self)` | *(none)* | Trajectory objects that fall within the altitude region | Return just the trajectories that intersect the bounding box |
-
-### `tracktable.filter.trajectory.FilterByBoundingBox`
-
-FilterByBoundingBox: Eliminate trajectories that don't intersect a given box Given a source that produces Trajectories, return only those trajectories that intersect the specified bounding box. No clipping or subsetting is performed: if at least one point is within the desired region you will get t…
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize the filter with a bounding box that covers the whole world. |
-| `trajectories(self)` | *(none)* | Trajectory objects with at least one point inside the bounding box | Return just those trajectories that intersect the bounding box |
-
-### `tracktable.filter.trajectory.FilterByPolygon`
-
-Filter out trajectories that lie within a shoreline, river or border polygon Given a source that produces Trajectories, return only those trajectories that are outside of a given shoreline, river or border polygon. Trajectories will only be filtered out if the entire trajectory is contained within …
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self)` | *(none)* |  | Initialize the filter with no trajectory input or polygon |
-| `trajectories(self)` | *(none)* | Trajectory objects that are entirely outside of the given polygon | Return just the trajectories that are entirely outside of the given polygon |
 
 ## Module `tracktable.info.airports`
 
@@ -509,7 +378,7 @@ Information about a single airport Attributes: iata_code (str): 3-letter IATA ai
 | `all_borders(resolution='low', level='L1')` | resolution, level | List of river objects. Raises: ValueError: Unknown resolution or level | Return all the river records at the given level and resolution. Keyword Arguments: resolution (string): Resolution of the shapes to pull from the shapefile. (Default: "low") level (string): See the d… |
 | `all_borders_within_bounding_box(bounding_box, resolution='low', level='L1')` | **bounding_box** (*Bounding Box*): Bounding box to return all river from. Keyword Arguments:<br>**resolution** (*string*): Resolution of the shapes to pull from the shapefile. (Default: "low")<br>**level** (*string*): See the docstring for build_river_dict() for more information about levels. (Default: "L1") | Dictionary of rivers from the given bounding box. Raises: ValueError: Unknown resolution or level | Return all the river records that exist in the given given bounding box. |
 | `border_information(index, resolution='low', level='L1')` | **index** (*int*): Index of the desired river to retrieve information for. Keyword Arguments:<br>**resolution** (*string*): Resolution of the shapes to pull from the shapefile. (Default: "low")<br>**level** (*string*): See the docstring for build_river_dict() for more information about levels. (Default: "L1") | River object at the specified index, resolution and level. Raises: KeyError: No such river ValueError: Unknown resolution or level | Retrieve a specific river shape's information. Shapes are sorted from largest to smallest. |
-| `buffer(points, buffer=10)` | **points** (*Shapely Points*): Bounding box to return all river from. Keyword Arguments:<br>**buffer** (*int*): Distance to buffer in km. (Default: 10) | Buffered polygon. | Return a buffered polygon for the given set of points. |
+| `buffer(points, buffer=10)` | **points** (*Shapely Points*): Bounding box to return all river from. Keyword Arguments:<br>**buffer** (*int*): Distance to buffer in km. (Default: 10) | Buffered polygon. | Return a buffered polygon for the given set of points.<br>*(identical helper also defined in: tracktable.info.rivers)* |
 | `build_border_dict(resolution='low', level='L1')` | resolution, level | *None*: Side Effects: Shapefile data will be loaded if not already in memory | Assemble the border dictionary on first access This function is called whenever the user tries to look up an border. It checks to make sure the table has been populated and, if not, loads it from dis… |
 
 ### `tracktable.info.borders.Border`
@@ -568,7 +437,6 @@ Information about a single port Attributes: world_port_index_number (str): Arbit
 |---|---|---|---|
 | `all_rivers(resolution='low', level='L01')` | resolution, level | List of river objects. Raises: ValueError: Unknown resolution or level | Return all the river records at the given level and resolution. Keyword Arguments: resolution (string): Resolution of the shapes to pull from the shapefile. (Default: "low") level (string): See the d… |
 | `all_rivers_within_bounding_box(bounding_box, resolution='low', level='L01')` | **bounding_box** (*Bounding Box*): Bounding box to return all river from. Keyword Arguments:<br>**resolution** (*string*): Resolution of the shapes to pull from the shapefile. (Default: "low")<br>**level** (*string*): See the docstring for build_river_dict() for more information about levels. (Default: "L01") | Dictionary of rivers from the given bounding box. Raises: ValueError: Unknown resolution or level | Return all the river records that exist in the given given bounding box. |
-| `buffer(points, buffer=10)` | **points** (*Shapely Points*): Bounding box to return all river from. Keyword Arguments:<br>**buffer** (*int*): Distance to buffer in km. (Default: 10) | Buffered polygon. | Return a buffered polygon for the given set of points. |
 | `build_river_dict(resolution='low', level='L01')` | resolution, level | *None*: Side Effects: Shapefile data will be loaded if not already in memory | Assemble the river dictionary on first access This function is called whenever the user tries to look up an river. It checks to make sure the table has been populated and, if not, loads it from disk.… |
 | `river_information(index, resolution='low', level='L01')` | **index** (*int*): Index of the desired river to retrieve information for. Keyword Arguments:<br>**resolution** (*string*): Resolution of the shapes to pull from the shapefile. (Default: "low")<br>**level** (*string*): See the docstring for build_river_dict() for more information about levels. (Default: "L01") | River object at the specified index, resolution and level. Raises: KeyError: No such river ValueError: Unknown resolution or level | Retrieve a specific river shape's information. Shapes are sorted from largest to smallest. |
 
@@ -596,9 +464,9 @@ Information about a single river Attributes: resolution (str): Fidelity of the g
 
 Information about a single shoreline Attributes: resolution (str): Fidelity of the given shape level (str): Hierarchical level that contains specific information, see the build_shoreline_dict() docstring for more information polygon (Shapely Polygon): Shapely polygon generated from the points of th…
 
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(self, resolution='low', level='L1')` | resolution, level |  | Initialize an empty shoreline |
+
+*Also has (same name/signature as on `tracktable.info.borders.Border`): `__init__`.*
+
 
 ## Module `tracktable.info.timezones`
 
@@ -611,6 +479,163 @@ Information about a single shoreline Attributes: resolution (str): Fidelity of t
 | `local_time_for_position(position)` | **position** (*Point*): Point containing longitude and latitude values | Positions timezone or timestamp if no timezone is found. | For a given . |
 | `print_file()` | *(none)* | No return value. | Print the filename name. |
 | `retrieve_file()` | *(none)* | ``__file__``. | Return the given input file. |
+
+## Module `tracktable.rw.load`
+
+### `tracktable.rw.load` — functions
+
+| Function | Input | Output | Description |
+|---|---|---|---|
+| `load_trajectories(infile, comment_character='#', domain='terrestrial', field_delimiter=',', object_id_column=0, timestamp_column=1, longitude_column=2, latitude_column=3, x_column=2, y_column=3, z_column=4, real_fields={}, string_fields={}, time_fields={}, separation_distance=None, separation_time=30, minimum_length=2, return_trajectory_points=False, return_list=True)` | **infile** (*file-like object*): File path for trajectory data Keyword arguments:<br>**comment_character** (*character*): Any row where this is the first non-whitespace character will be ignored. (default: '#')<br>**delimiter** (*character*): What character separates columns? (default: ',')<br>**domain** (*str*): Which point domain will the points belong to? (default: 'terrestrial')<br>**object_id_column** (*int*): Which column contains the object ID (default: 0)<br>**timestamp_column** (*int*): Which column contains the timestamp (default: 1)<br>**longitude_column** (*int*): Which column contains the longitude for each point? (default: 2, assumes terrestrial domain)<br>**latitude_column** (*int*): Which column contains the latitude for each point? (default: 3, assumes terrestrial domain)<br>**x_column** (*int*): Which column contains the X coordinate for each point? (default: 2, assumes cartesian2d or cartesian3d)<br>**y_column** (*int*): Which column contains the Y coordinate for each point? (default: 3, assumes cartesian2d or cartesian3d)<br>**z_column** (*int*): Which column contains the X coordinate for each point? (default: 4, assumes cartesian3d)<br>**string_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a string. The keys in this dictionary are column numbers. Their corresponding values are the name…<br>**real_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a real number. The keys in this dictionary are column numbers. Their corresponding values are the…<br>**time_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a timestamp. The keys in this dictionary are column numbers. Their corresponding values are the n…<br>**separation_distance** (*int*): Distance in KM between points signifying the need to generate a new trajectory. (default: 10)<br>**separation_time** (*int*): Time in minutes between seperated points signifying the need to generate a new trajectory. (20)<br>**return_trajectory_points** (*boolean*): When loading a .csv or .tsv file return the points in the file and don't generate trajectories. When loading a .traj return a list of lists of the points that …<br>**return_list** (*boolean*): When returning the reader or assembler object have the loader automatically pull all of the yielded trajectories into a list for further processing. (default: … | List of trajectory points or trajectories depending on input file and params. Raises: IOError: Unsupported filetype ValueError: Unsupported domain or comment c… | Load trajectories or trajectory points from .csv, .tsv and .traj files |
+
+## Module `tracktable.rw.point`
+
+### `tracktable.rw.point` — functions
+
+| Function | Input | Output | Description |
+|---|---|---|---|
+| `base_point_reader(infile, comment_character='#', domain='terrestrial', delimiter=',', object_id_column=0, timestamp_column=1, longitude_column=2, latitude_column=3, x_column=2, y_column=3, z_column=4, string_fields={}, real_fields={}, time_fields={})` | **infile** (*file-like object*): Source for trajectory point data Keyword arguments:<br>**comment_character** (*character*): Any row where this is the first non-whitespace character will be ignored. (default '#')<br>**delimiter** (*character*): What character separates columns? (default ',')<br>**domain** (*str*): Which point domain will the points belong to? (default 'terrestrial')<br>**longitude_column** (*int*): Which column contains the longitude for each point? (default 2, assumes terrestrial domain)<br>**latitude_column** (*int*): Which column contains the latitude for each point? (default 3, assumes terrestrial domain)<br>**x_column** (*int*): Which column contains the X coordinate for each point? (default 2, assumes cartesian2d or cartesian3d)<br>**y_column** (*int*): Which column contains the Y coordinate for each point? (default 3, assumes cartesian2d or cartesian3d)<br>**z_column** (*int*): Which column contains the X coordinate for each point? (default 4, assumes cartesian3d) | Base point reader from the appropriate domain with all fields configured according to arguments. Iterate over the reader object to retrieve the points. | Instantiate and configure an undecoated point reader. Tracktable point readers live in the domain modules: `tracktable.domain.<domain_name>.PointReader` where `domain_name` is one of `terrestrial`, `… |
+| `trajectory_point_reader(infile, comment_character='#', domain='terrestrial', delimiter=',', object_id_column=0, timestamp_column=1, longitude_column=2, latitude_column=3, x_column=2, y_column=3, z_column=4, string_fields={}, real_fields={}, time_fields={})` | **infile** (*file-like object*): Source for trajectory point data Keyword arguments:<br>**comment_character** (*character*): Any row where this is the first non-whitespace character will be ignored. (default '#')<br>**delimiter** (*character*): What character separates columns? (default ',')<br>**domain** (*str*): Which point domain will the points belong to? (default 'terrestrial')<br>**object_id_column** (*int*): Which column contains the object ID (default 0)<br>**timestamp_column** (*int*): Which column contains the timestamp (default 1)<br>**longitude_column** (*int*): Which column contains the longitude for each point? (default 2, assumes terrestrial domain)<br>**latitude_column** (*int*): Which column contains the latitude for each point? (default 3, assumes terrestrial domain)<br>**x_column** (*int*): Which column contains the X coordinate for each point? (default 2, assumes cartesian2d or cartesian3d)<br>**y_column** (*int*): Which column contains the Y coordinate for each point? (default 3, assumes cartesian2d or cartesian3d)<br>**z_column** (*int*): Which column contains the X coordinate for each point? (default 4, assumes cartesian3d)<br>**string_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a string. The keys in this dictionary are column numbers. Their corresponding values are the name…<br>**real_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a real number. The keys in this dictionary are column numbers. Their corresponding values are the…<br>**time_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a timestamp. The keys in this dictionary are column numbers. Their corresponding values are the n… | Trajectory point reader from the appropriate domain with all fields configured according to arguments. Iterate over the reader object to retrieve the points. | Instantiate and configure a trajectory point reader. Tracktable point readers live in the domain modules: `tracktable.domain.<domain_name>.TrajectoryPointReader` where `domain_name` is one of `terres… |
+
+## Module `tracktable.rw.read_write_dictionary`
+
+### `tracktable.rw.read_write_dictionary` — functions
+
+| Function | Input | Output | Description |
+|---|---|---|---|
+| `dictionary_from_trajectory(trajectory)` | **trajectory** (*Trajectory*): the trajectory to convert into a dictonary representation | Dictionary constructed from the trajectory | Constructes dictionary from the given trajectory |
+| `trajectory_from_dictionary(dictionary)` | **dictionary** (*dict*): the dictionary to convert into a trajectory | Trajectory constructed from the dictionary | Constructes a trajectory from the given dictionary. |
+
+## Module `tracktable.rw.read_write_json`
+
+### `tracktable.rw.read_write_json` — functions
+
+| Function | Input | Output | Description |
+|---|---|---|---|
+| `json_file_from_trajectory(trajectory, json_filename)` | **json_filename** (*File*): the json file to convert into a trajectory representation<br>**trajectory** (*Trajectory*): the trajectory to convert into a json representation | Returns a trajectory constructed from the given json file | Constructes a json file from the given trajectory |
+| `json_from_trajectory(trajectory)` | **trajectory** (*Trajectory*): the trajectory to convert into a json representation | Returns a json string constructed from the given trajectory | Constructes a json string from the given trajectory |
+| `json_loads_byteified(json_text)` | **json_text** (*json*): the json to convert into a json string | Returns a byteified json string constructed from the given json text | Constructes a byteified json string from the given json text. Leveraged from: https://stackoverflow.com/questions/956867/how-to-get-string-objects-instead-of-unicode-from-json |
+| `trajectory_from_json(json_string)` | **json_string** (*json*): the json to convert into a trajectory | Returns a trajectory constructed from the given json string | Constructes a trajectory from the given json string. |
+| `trajectory_from_json_file(json_filename)` | **json_filename** (*File*): the json file to convert into a trajectory representation | Returns a trajectory constructed from the given json file | Constructes a trajectory from the given json file |
+
+## Module `tracktable.applications.assemble_trajectories`
+
+
+### `tracktable.applications.assemble_trajectories.AssembleTrajectoryFromPoints`
+
+Turn a sequence of points into a set of trajectories We begin with an input sequence of TrajectoryPoints sorted by increasing timestamp. As we iterate over that sequence, we separate points by their object IDs and build up a new trajectory for each object ID. When we see a gap of duration 'separati…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self)` | *(none)* |  | Initialize an assembler Separation time will be set to 30 minutes and separation distance will be set to infinity by default. Trajectory minimum length will be set to 2. |
+| `trajectories(self)` | *(none)* | Trajectories built from input points | Return trajectories assembled from input points. Once you have supplied a point source in the 'input' attribute (which can be any iterable but is commonly the output of a PointSource) you can call tr… |
+
+## Module `tracktable.core.misc`
+
+
+### `tracktable.core.misc.IterableWrapper`
+
+Wrap up an iterable for later use When assembling a data flow pipeline we would like to separate the actions of hooking up the pipeline and reading data from it.
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, inner_iter)` | **inner_iter** (*iterable*): Thing to wrap |  | Wrap another iterable |
+| `next(self)` | *(none)* | Whatever the inner iterator returns Raises: StopIteration | Internal method This is how Python objects iterate. You get things from them by calling __next__() over and over until they raise StopIteration to tell you that there's nothing left. Note: This has c… |
+
+## Module `tracktable.core.simple_timezone`
+
+
+### `tracktable.core.simple_timezone.SimpleTimeZone` (extends `tzinfo`)
+
+Trivial time zone struct for use with datetime. We use this when we don't need the full power of the pytz package. Attributes: offset (datetime.timedelta): Offset from UTC name (str): Human-readable name for timezone
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self, hours=0, minutes=0, name='UTC')` | hours, minutes, name |  | Initialize a timezone to UTC. Keyword Args: hours (integer): Hours away from UTC (Default: 0) minutes (integer): Minutes to add to the hours (Default: 0) name (str): Human-readable name for time zone… |
+| `dst(self, dt)` | **dt** (*datetime.datetime*): Timestamp to check for DST | Zero time offset | Return daylight savings time offset Since we don't support daylight savings time in SimpleTimeZone this is always zero. |
+| `localize(self, timestamp)` | **timestamp** (*datetime.datetime*): Timestamp object to make aware | New datetime.datetime object with this timezone attached | Convert a datetime into an 'aware' datetime object by replacing its time zone |
+| `utcoffset(self, dt)` | **dt** (*datetime.timedelta*): Not used |  | Return offset from UTC This method is required by the Python datetime library in order to create 'aware' datetime objects. |
+
+## Module `tracktable.domain.rtree`
+
+
+### `tracktable.domain.rtree.RTree`
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `find_nearest_neighbors(self, seed_point, num_neighbors)` | **seed_point** (*Tracktable point*): Point whose neighbors you want to find<br>**num_neighbors** (*int*): How many neighbors to find<br>**Returns** (*Sequence of points originally supplied*) |  | Find points near a search point Finds the K nearest neighbors to a search point. Note: That if the search point is already present in the R-tree then it will be one of the results returned. |
+| `find_points_in_box(self, min_corner, max_corner)` | **min_corner** (*Tracktable point*): Minimum corner to bound the box<br>**max_corner** (*Tracktable point*): Maximum corner to bound the box<br>**Returns** (*Sequence of points originally supplied*) |  | Find points inside a box Finds all of the points in a box between minimum and maximum corner points. |
+| `insert_point(self, point)` | **point** (*array-like or FeatureVector*): Point to add.  If this is not the first point added, it must have the same dimension as all previous points. | *No return value.*: Raises: ValueError: The point you have supplied has a different number of components than the points already in the tree. | Add a single point to the R-tree. |
+| `insert_points(self, points)` | **points** (*sequence of points*): Points to insert into the R-tree. |  | Add many points to the R-tree |
+| `intersects(self, min_corner, max_corner)` | **min_corner** (*Tracktable point*): Minimum corner to bound the box<br>**max_corner** (*Tracktable point*): Maximum corner to bound the box<br>**Returns** (*Sequence of points originally supplied*) |  | Find points/objects that intersect a box Finds all of the points/objects that intersect a box between minimum and maximum corner points. |
+
+*Also has (same name/signature as on `tracktable.applications.prediction.InputFile`): `__init__`.*
+
+
+## Module `tracktable.domain.terrestrial`
+
+
+### `tracktable.domain.terrestrial.TrajectoryWriter`
+
+Simple class to encapsulate the Trajectory Writer capabilities of the Terrestrial domain Attributes: writer (TrajectoryWriterTerrestrial): Output writer for Terrestrial trajectories output (StringIO.StringIO or io.BytesIO buffer): String or Byte buffer to output to
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `write(self, trajectories)` | **trajectories** (*list*): List of trajectories to be written out | No return value | Write the Terrestrial trajectories |
+
+*Also has (same name/signature as on `tracktable.applications.prediction.InputFile`): `__init__`.*
+
+
+## Module `tracktable.feature.interpolated_points`
+
+
+### `tracktable.feature.interpolated_points.TrajectoryPointSource`
+
+Generate points interpolated between start and finish. Attributes: start_point (TrajectoryPoint): Location for first point end_point (TrajectoryPoint): Location for last point num_points (integer): Number of points in the path (at least 2)
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self)` | *(none)* |  | Initialize an empty point source. |
+| `points(self)` | *(none)* | An iterable of TrajectoryPoint instances Raises: ValueError: impossible / illegal values specified for one or more parameters | Return an iterable containing the generated points in the trajectory. Longitude, latitude, altitude (if present) and time will be interpolated evenly from start_point to end_point and start_time to e… |
+
+## Module `tracktable.filter.trajectory`
+
+
+### `tracktable.filter.trajectory.ClipToTimeWindow`
+
+Truncate trajectories to fit within a time window Given an iterable of Trajectory objects, return those portions of each trajectory that fit within the specified time window. Interpolate endpoints as necessary. Attributes: input (iterable): Source of Trajectory objects start_time (datetime): Beginn…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self)` | *(none)* |  | Initialize ClipToTimeWindow with no input and no begin/end time. |
+| `trajectories(self)` | *(none)* | Trajectories derived from input trajectories. Each trajectory is guaranteed to fall entirely within the window specified by self.start_time and self.end_time. … | Return sub-trajectories within window. Note: Since this is a generator, you can only traverse the sequence once unless you collect it in a list yourself. |
+
+### `tracktable.filter.trajectory.FilterByAltitude`
+
+Filter out trajectories that don't intersect an interval of altitude Given a source that produces Trajectories, return only those trajectories that have at least one point between min_altitude and max_altitude. Like FilterByBoundingBox, no clipping will take place. If a trajectory crosses the speci…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self)` | *(none)* |  | Initialize the filter with a bounding box that covers the whole world. |
+| `trajectories(self)` | *(none)* | Trajectory objects that fall within the altitude region | Return just the trajectories that intersect the bounding box |
+
+### `tracktable.filter.trajectory.FilterByBoundingBox`
+
+FilterByBoundingBox: Eliminate trajectories that don't intersect a given box Given a source that produces Trajectories, return only those trajectories that intersect the specified bounding box. No clipping or subsetting is performed: if at least one point is within the desired region you will get t…
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self)` | *(none)* |  | Initialize the filter with a bounding box that covers the whole world. |
+| `trajectories(self)` | *(none)* | Trajectory objects with at least one point inside the bounding box | Return just those trajectories that intersect the bounding box |
+
+### `tracktable.filter.trajectory.FilterByPolygon`
+
+Filter out trajectories that lie within a shoreline, river or border polygon Given a source that produces Trajectories, return only those trajectories that are outside of a given shoreline, river or border polygon. Trajectories will only be filtered out if the entire trajectory is contained within …
+
+| Method | Input | Output | Description |
+|---|---|---|---|
+| `__init__(self)` | *(none)* |  | Initialize the filter with no trajectory input or polygon |
+| `trajectories(self)` | *(none)* | Trajectory objects that are entirely outside of the given polygon | Return just the trajectories that are entirely outside of the given polygon |
 
 ## Module `tracktable.lib._cartesian2d`
 
@@ -840,208 +865,8 @@ Write trajectories of any type as delimited text This class writes subclasses of
 | `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
 | `zero(...)` | *(none)* |  | zero() -> FeatureVector1 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<1ul> zero() |
 
-### `tracktable.lib._feature_vector_points.FeatureVector10` (extends `instance`)
+*Structurally identical to the class above (same method names/signatures) and not shown separately -- 29 more variants: `tracktable.lib._feature_vector_points.FeatureVector2`, `tracktable.lib._feature_vector_points.FeatureVector3`, `tracktable.lib._feature_vector_points.FeatureVector4`, `tracktable.lib._feature_vector_points.FeatureVector5`, `tracktable.lib._feature_vector_points.FeatureVector6`, `tracktable.lib._feature_vector_points.FeatureVector7`, `tracktable.lib._feature_vector_points.FeatureVector8`, `tracktable.lib._feature_vector_points.FeatureVector9`, and 21 more.*
 
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector10 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<10ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector11` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector11 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<11ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector12` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector12 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<12ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector13` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector13 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<13ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector14` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector14 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<14ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector15` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector15 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<15ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector16` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector16 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<16ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector17` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector17 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<17ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector18` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector18 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<18ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector19` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector19 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<19ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector2` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector2 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<2ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector20` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector20 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<20ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector21` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector21 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<21ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector22` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector22 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<22ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector23` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector23 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<23ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector24` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector24 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<24ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector25` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector25 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<25ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector26` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector26 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<26ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector27` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector27 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<27ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector28` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector28 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<28ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector29` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector29 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<29ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector3` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector3 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<3ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector30` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector30 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<30ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector4` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector4 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<4ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector5` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector5 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<5ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector6` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector6 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<6ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector7` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector7 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<7ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector8` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector8 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<8ul> zero() |
-
-### `tracktable.lib._feature_vector_points.FeatureVector9` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1, (object)arg2) -> object : C… |
-| `zero(...)` | *(none)* |  | zero() -> FeatureVector9 : C++ signature : tracktable::domain::feature_vectors::FeatureVector<9ul> zero() |
 
 ## Module `tracktable.lib._rtree`
 
@@ -1056,295 +881,8 @@ Write trajectories of any type as delimited text This class writes subclasses of
 | `insert_point(...)` | *(none)* |  | insert_point( (rtree_1)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<1ul> > {lvalue},boost::python::api::object) |
 | `insert_points(...)` | *(none)* |  | insert_points( (rtree_1)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<1ul> > {lvalue},boost::python::api::obje… |
 
-### `tracktable.lib._rtree.rtree_10` (extends `instance`)
+*Structurally identical to the class above (same method names/signatures) and not shown separately -- 29 more variants: `tracktable.lib._rtree.rtree_2`, `tracktable.lib._rtree.rtree_3`, `tracktable.lib._rtree.rtree_4`, `tracktable.lib._rtree.rtree_5`, `tracktable.lib._rtree.rtree_6`, `tracktable.lib._rtree.rtree_7`, `tracktable.lib._rtree.rtree_8`, `tracktable.lib._rtree.rtree_9`, and 21 more.*
 
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_10)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_10)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_10)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<10ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_10)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<10ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_11` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_11)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_11)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_11)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<11ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_11)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<11ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_12` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_12)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_12)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_12)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<12ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_12)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<12ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_13` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_13)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_13)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_13)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<13ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_13)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<13ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_14` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_14)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_14)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_14)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<14ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_14)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<14ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_15` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_15)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_15)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_15)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<15ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_15)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<15ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_16` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_16)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_16)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_16)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<16ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_16)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<16ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_17` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_17)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_17)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_17)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<17ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_17)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<17ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_18` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_18)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_18)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_18)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<18ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_18)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<18ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_19` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_19)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_19)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_19)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<19ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_19)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<19ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_2` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_2)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_2)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_2)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<2ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_2)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<2ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_20` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_20)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_20)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_20)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<20ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_20)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<20ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_21` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_21)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_21)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_21)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<21ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_21)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<21ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_22` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_22)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_22)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_22)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<22ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_22)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<22ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_23` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_23)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_23)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_23)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<23ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_23)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<23ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_24` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_24)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_24)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_24)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<24ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_24)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<24ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_25` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_25)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_25)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_25)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<25ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_25)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<25ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_26` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_26)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_26)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_26)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<26ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_26)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<26ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_27` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_27)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_27)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_27)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<27ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_27)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<27ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_28` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_28)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_28)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_28)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<28ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_28)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<28ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_29` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_29)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_29)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_29)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<29ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_29)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<29ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_3` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_3)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_3)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_3)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<3ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_3)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<3ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_30` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_30)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_30)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featu… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_30)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<30ul> > {lvalue},boost::python::api::obje… |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_30)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<30ul> > {lvalue},boost::python::api::ob… |
-
-### `tracktable.lib._rtree.rtree_4` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_4)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_4)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_4)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<4ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_4)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<4ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_5` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_5)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_5)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_5)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<5ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_5)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<5ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_6` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_6)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_6)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_6)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<6ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_6)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<6ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_7` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_7)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_7)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_7)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<7ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_7)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<7ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_8` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_8)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_8)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_8)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<8ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_8)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<8ul> > {lvalue},boost::python::api::obje… |
-
-### `tracktable.lib._rtree.rtree_9` (extends `instance`)
-
-| Method | Input | Output | Description |
-|---|---|---|---|
-| `__init__(...)` | *(none)* |  | __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) __init__( (object)arg1) -> None : C++ signature : void __init__(_object*) |
-| `find_nearest_neighbors(...)` | *(none)* |  | find_nearest_neighbors( (rtree_9)arg1, (object)arg2, (int)arg3) -> object : C++ signature : boost::python::api::object find_nearest_neighbors(RTreePythonWrapper<tracktable::domain::feature_vectors::F… |
-| `find_points_in_box(...)` | *(none)* |  | find_points_in_box( (rtree_9)arg1, (object)arg2, (object)arg3) -> object : C++ signature : boost::python::api::object find_points_in_box(RTreePythonWrapper<tracktable::domain::feature_vectors::Featur… |
-| `insert_point(...)` | *(none)* |  | insert_point( (rtree_9)arg1, (object)arg2) -> None : C++ signature : void insert_point(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<9ul> > {lvalue},boost::python::api::object) |
-| `insert_points(...)` | *(none)* |  | insert_points( (rtree_9)arg1, (object)arg2) -> None : C++ signature : void insert_points(RTreePythonWrapper<tracktable::domain::feature_vectors::FeatureVector<9ul> > {lvalue},boost::python::api::obje… |
 
 ## Module `tracktable.lib._terrestrial`
 
@@ -1458,43 +996,5 @@ Write trajectories of any type as delimited text This class writes subclasses of
 | `__init__(...)` | *(none)* |  |  |
 | `write(...)` | *(none)* |  |  |
 
-## Module `tracktable.rw.load`
-
-### `tracktable.rw.load` — functions
-
-| Function | Input | Output | Description |
-|---|---|---|---|
-| `load_trajectories(infile, comment_character='#', domain='terrestrial', field_delimiter=',', object_id_column=0, timestamp_column=1, longitude_column=2, latitude_column=3, x_column=2, y_column=3, z_column=4, real_fields={}, string_fields={}, time_fields={}, separation_distance=None, separation_time=30, minimum_length=2, return_trajectory_points=False, return_list=True)` | **infile** (*file-like object*): File path for trajectory data Keyword arguments:<br>**comment_character** (*character*): Any row where this is the first non-whitespace character will be ignored. (default: '#')<br>**delimiter** (*character*): What character separates columns? (default: ',')<br>**domain** (*str*): Which point domain will the points belong to? (default: 'terrestrial')<br>**object_id_column** (*int*): Which column contains the object ID (default: 0)<br>**timestamp_column** (*int*): Which column contains the timestamp (default: 1)<br>**longitude_column** (*int*): Which column contains the longitude for each point? (default: 2, assumes terrestrial domain)<br>**latitude_column** (*int*): Which column contains the latitude for each point? (default: 3, assumes terrestrial domain)<br>**x_column** (*int*): Which column contains the X coordinate for each point? (default: 2, assumes cartesian2d or cartesian3d)<br>**y_column** (*int*): Which column contains the Y coordinate for each point? (default: 3, assumes cartesian2d or cartesian3d)<br>**z_column** (*int*): Which column contains the X coordinate for each point? (default: 4, assumes cartesian3d)<br>**string_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a string. The keys in this dictionary are column numbers. Their corresponding values are the name…<br>**real_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a real number. The keys in this dictionary are column numbers. Their corresponding values are the…<br>**time_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a timestamp. The keys in this dictionary are column numbers. Their corresponding values are the n…<br>**separation_distance** (*int*): Distance in KM between points signifying the need to generate a new trajectory. (default: 10)<br>**separation_time** (*int*): Time in minutes between seperated points signifying the need to generate a new trajectory. (20)<br>**return_trajectory_points** (*boolean*): When loading a .csv or .tsv file return the points in the file and don't generate trajectories. When loading a .traj return a list of lists of the points that …<br>**return_list** (*boolean*): When returning the reader or assembler object have the loader automatically pull all of the yielded trajectories into a list for further processing. (default: … | List of trajectory points or trajectories depending on input file and params. Raises: IOError: Unsupported filetype ValueError: Unsupported domain or comment c… | Load trajectories or trajectory points from .csv, .tsv and .traj files |
-
-## Module `tracktable.rw.point`
-
-### `tracktable.rw.point` — functions
-
-| Function | Input | Output | Description |
-|---|---|---|---|
-| `base_point_reader(infile, comment_character='#', domain='terrestrial', delimiter=',', object_id_column=0, timestamp_column=1, longitude_column=2, latitude_column=3, x_column=2, y_column=3, z_column=4, string_fields={}, real_fields={}, time_fields={})` | **infile** (*file-like object*): Source for trajectory point data Keyword arguments:<br>**comment_character** (*character*): Any row where this is the first non-whitespace character will be ignored. (default '#')<br>**delimiter** (*character*): What character separates columns? (default ',')<br>**domain** (*str*): Which point domain will the points belong to? (default 'terrestrial')<br>**longitude_column** (*int*): Which column contains the longitude for each point? (default 2, assumes terrestrial domain)<br>**latitude_column** (*int*): Which column contains the latitude for each point? (default 3, assumes terrestrial domain)<br>**x_column** (*int*): Which column contains the X coordinate for each point? (default 2, assumes cartesian2d or cartesian3d)<br>**y_column** (*int*): Which column contains the Y coordinate for each point? (default 3, assumes cartesian2d or cartesian3d)<br>**z_column** (*int*): Which column contains the X coordinate for each point? (default 4, assumes cartesian3d) | Base point reader from the appropriate domain with all fields configured according to arguments. Iterate over the reader object to retrieve the points. | Instantiate and configure an undecoated point reader. Tracktable point readers live in the domain modules: `tracktable.domain.<domain_name>.PointReader` where `domain_name` is one of `terrestrial`, `… |
-| `trajectory_point_reader(infile, comment_character='#', domain='terrestrial', delimiter=',', object_id_column=0, timestamp_column=1, longitude_column=2, latitude_column=3, x_column=2, y_column=3, z_column=4, string_fields={}, real_fields={}, time_fields={})` | **infile** (*file-like object*): Source for trajectory point data Keyword arguments:<br>**comment_character** (*character*): Any row where this is the first non-whitespace character will be ignored. (default '#')<br>**delimiter** (*character*): What character separates columns? (default ',')<br>**domain** (*str*): Which point domain will the points belong to? (default 'terrestrial')<br>**object_id_column** (*int*): Which column contains the object ID (default 0)<br>**timestamp_column** (*int*): Which column contains the timestamp (default 1)<br>**longitude_column** (*int*): Which column contains the longitude for each point? (default 2, assumes terrestrial domain)<br>**latitude_column** (*int*): Which column contains the latitude for each point? (default 3, assumes terrestrial domain)<br>**x_column** (*int*): Which column contains the X coordinate for each point? (default 2, assumes cartesian2d or cartesian3d)<br>**y_column** (*int*): Which column contains the Y coordinate for each point? (default 3, assumes cartesian2d or cartesian3d)<br>**z_column** (*int*): Which column contains the X coordinate for each point? (default 4, assumes cartesian3d)<br>**string_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a string. The keys in this dictionary are column numbers. Their corresponding values are the name…<br>**real_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a real number. The keys in this dictionary are column numbers. Their corresponding values are the…<br>**time_fields** (*dict, int -> string*): Columns in the input that should be attached to each point as a timestamp. The keys in this dictionary are column numbers. Their corresponding values are the n… | Trajectory point reader from the appropriate domain with all fields configured according to arguments. Iterate over the reader object to retrieve the points. | Instantiate and configure a trajectory point reader. Tracktable point readers live in the domain modules: `tracktable.domain.<domain_name>.TrajectoryPointReader` where `domain_name` is one of `terres… |
-
-## Module `tracktable.rw.read_write_dictionary`
-
-### `tracktable.rw.read_write_dictionary` — functions
-
-| Function | Input | Output | Description |
-|---|---|---|---|
-| `dictionary_from_trajectory(trajectory)` | **trajectory** (*Trajectory*): the trajectory to convert into a dictonary representation | Dictionary constructed from the trajectory | Constructes dictionary from the given trajectory |
-| `trajectory_from_dictionary(dictionary)` | **dictionary** (*dict*): the dictionary to convert into a trajectory | Trajectory constructed from the dictionary | Constructes a trajectory from the given dictionary. |
-
-## Module `tracktable.rw.read_write_json`
-
-### `tracktable.rw.read_write_json` — functions
-
-| Function | Input | Output | Description |
-|---|---|---|---|
-| `json_file_from_trajectory(trajectory, json_filename)` | **json_filename** (*File*): the json file to convert into a trajectory representation<br>**trajectory** (*Trajectory*): the trajectory to convert into a json representation | Returns a trajectory constructed from the given json file | Constructes a json file from the given trajectory |
-| `json_from_trajectory(trajectory)` | **trajectory** (*Trajectory*): the trajectory to convert into a json representation | Returns a json string constructed from the given trajectory | Constructes a json string from the given trajectory |
-| `json_loads_byteified(json_text)` | **json_text** (*json*): the json to convert into a json string | Returns a byteified json string constructed from the given json text | Constructes a byteified json string from the given json text. Leveraged from: https://stackoverflow.com/questions/956867/how-to-get-string-objects-instead-of-unicode-from-json |
-| `trajectory_from_json(json_string)` | **json_string** (*json*): the json to convert into a trajectory | Returns a trajectory constructed from the given json string | Constructes a trajectory from the given json string. |
-| `trajectory_from_json_file(json_filename)` | **json_filename** (*File*): the json file to convert into a trajectory representation | Returns a trajectory constructed from the given json file | Constructes a trajectory from the given json file |
-
 ---
-*Coverage: 199 functions, 110 classes, 374 methods documented.*
+*Coverage: 198 functions, 51 classes, 165 methods documented (1 duplicate function definitions, 59 structurally-identical duplicate classes, and 4 duplicate method definitions collapsed into the entries above).*

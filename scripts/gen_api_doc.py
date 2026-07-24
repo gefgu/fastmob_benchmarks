@@ -248,6 +248,86 @@ def collect_own_methods(cls):
     return out
 
 
+_DIGIT_RUN_RE = re.compile(r"\d+")
+_MIN_FALLBACK_DOC_LEN = 20
+
+
+def dedup_key(obj):
+    """A key identifying this callable's "shape" for duplicate detection.
+
+    Two callables (methods on different sibling classes, or top-level
+    functions in different modules) that produce the same key are treated as
+    structurally identical -- same operation, parameterized differently
+    (e.g. by dimensionality/domain in a compiled template family) rather
+    than independently-designed API.
+
+    Signature-only matching (ignoring the docstring) is only trusted when
+    the signature is "rich" -- >=2 real parameters beyond self/cls. A rich,
+    specific parameter list is unlikely to coincidentally match across two
+    unrelated operations. A trivial signature (0-1 generic params, e.g.
+    `trajectories(self)` or `__init__(self, source)`) carries almost no
+    discriminating power by itself -- two *different* filter/reader/writer
+    classes sharing that shape is common and would otherwise be wrongly
+    flagged as duplicates -- so those fall back to comparing the
+    (digit-normalized) docstring instead, requiring it be non-trivial and
+    to actually match. This also covers compiled Boost.Python/pybind11
+    methods, which have no introspectable signature at all: e.g.
+    `FeatureVector<1ul>` and `FeatureVector<17ul>` normalize to the same
+    doc text and correctly collapse. If neither signal is available or
+    informative, return a never-matching unique key rather than risk
+    merging two genuinely different, simply undocumented operations.
+    """
+    try:
+        params = inspect.signature(obj).parameters
+        non_self = [(n, p) for n, p in params.items() if n not in ("self", "cls")]
+        if len(non_self) >= 2:
+            parts = tuple(
+                f"{n}:{p.kind.name}={'' if p.default is inspect._empty else repr(p.default)}"
+                for n, p in non_self
+            )
+            return ("sig", parts)
+    except (ValueError, TypeError):
+        pass
+    raw = inspect.getdoc(obj) or ""
+    normalized = _DIGIT_RUN_RE.sub("#", raw).strip()
+    if len(normalized) >= _MIN_FALLBACK_DOC_LEN:
+        return ("doc", normalized)
+    return ("unique", id(obj))
+
+
+def _func_record(mod_name, name, obj):
+    desc, params, ret = parse_doc(obj)
+    try:
+        sig_params = list(inspect.signature(obj).parameters)
+    except (ValueError, TypeError):
+        sig_params = []
+    return {
+        "module": mod_name,
+        "name": name,
+        "sig": fmt_signature(obj),
+        "key": dedup_key(obj),
+        "desc": desc,
+        "input_col": format_params(params, sig_params),
+        "output_col": format_return(ret),
+    }
+
+
+def _method_record(mobj_name, mobj):
+    mdesc, mparams, mret = parse_doc(mobj)
+    try:
+        sig_params = list(inspect.signature(mobj).parameters)
+    except (ValueError, TypeError):
+        sig_params = []
+    return {
+        "name": mobj_name,
+        "sig": fmt_signature(mobj),
+        "key": dedup_key(mobj),
+        "desc": mdesc,
+        "input_col": format_params(mparams, sig_params),
+        "output_col": format_return(mret),
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("package")
@@ -259,87 +339,193 @@ def main():
     skip_modules = [s for s in args.skip_modules.split(",") if s]
     title = args.title or args.package
 
+    # ---- Pass 1: collect everything (no rendering yet) ----
+    func_records = []
+    class_records = []
+    seen_functions = set()
+    seen_classes = set()
+
+    for mod_name, mod in iter_submodules(args.package, skip_modules):
+        for name, obj in collect_functions(mod, args.package):
+            key = (obj.__module__, obj.__qualname__)
+            if key in seen_functions:
+                continue
+            seen_functions.add(key)
+            func_records.append(_func_record(mod_name, name, obj))
+
+        for cname, cls in collect_classes(mod, args.package):
+            ckey = (cls.__module__, cls.__qualname__)
+            if ckey in seen_classes:
+                continue
+            seen_classes.add(ckey)
+            cdesc, _, _ = parse_doc(cls)
+            bases = ", ".join(b.__name__ for b in cls.__bases__ if b is not object)
+            methods = collect_own_methods(cls)
+            if not methods and not cdesc:
+                continue
+            class_records.append({
+                "module": mod_name,
+                "name": cname,
+                "qualname": f"{mod_name}.{cname}",
+                "desc": cdesc,
+                "bases": bases,
+                "methods": [_method_record(mn, mo) for mn, mo in methods],
+            })
+
+    # ---- Pass 2: dedup ----
+
+    # Top-level functions: exact (name, key, desc) duplicates across modules
+    # -- e.g. the same helper copy-pasted into two modules. Requires an
+    # exact description match too (stricter than the method/class rule
+    # below) since a same-named, same-shaped function in two unrelated
+    # modules is more likely a coincidence than intentional duplication.
+    func_groups = {}
+    for i, f in enumerate(func_records):
+        gkey = (f["name"], f["key"], f["desc"])
+        func_groups.setdefault(gkey, []).append(i)
+    func_dup_of = {}
+    for idxs in func_groups.values():
+        if len(idxs) > 1:
+            for i in idxs[1:]:
+                func_dup_of[i] = idxs[0]
+
+    # Classes: full-shape dedup -- classes whose complete method (name, key)
+    # set is identical (>=2 methods) are the same operation parameterized
+    # differently (e.g. a compiled template instantiated per dimensionality:
+    # FeatureVector1..30, rtree_1..30). Collapse the whole group to one
+    # rendered class + a note naming the siblings, not one heading each.
+    def shape_key(cr):
+        pairs = frozenset((m["name"], m["key"]) for m in cr["methods"])
+        if len(pairs) < 2 or len(pairs) != len(cr["methods"]):
+            return None
+        return pairs
+
+    shape_groups = {}
+    for i, cr in enumerate(class_records):
+        sk = shape_key(cr)
+        if sk is not None:
+            shape_groups.setdefault(sk, []).append(i)
+
+    class_shape_dup_of = {}
+    class_shape_siblings = {}
+    for idxs in shape_groups.values():
+        if len(idxs) < 2:
+            continue
+        idxs_sorted = sorted(idxs, key=lambda i: (len(class_records[i]["name"]), class_records[i]["name"]))
+        canonical, siblings = idxs_sorted[0], idxs_sorted[1:]
+        class_shape_siblings[canonical] = [class_records[i]["qualname"] for i in siblings]
+        for i in siblings:
+            class_shape_dup_of[i] = canonical
+
+    # Remaining classes: method-level dedup -- an individual method (name,
+    # key) repeated across two different (non-shape-collapsed) classes is
+    # boilerplate (constructors, to_csv/to_postgis/validate overrides,
+    # shared mixin methods) shown once, on the class it first appears on.
+    active = [i for i in range(len(class_records)) if i not in class_shape_dup_of]
+    method_first_seen = {}
+    method_dup_ref = {}
+    for i in active:
+        for mi, m in enumerate(class_records[i]["methods"]):
+            mkey = (m["name"], m["key"])
+            if mkey in method_first_seen:
+                first_i = method_first_seen[mkey]
+                if first_i != i:
+                    method_dup_ref[(i, mi)] = class_records[first_i]["qualname"]
+            else:
+                method_first_seen[mkey] = i
+
+    # ---- Pass 3: render ----
     lines = []
     lines.append(f"# {title}: API Coverage\n")
     lines.append(
         "Auto-generated from the installed package via introspection "
         "(function signatures + parsed docstrings). Only public, "
         "library-defined functions/classes are listed (inherited "
-        "pandas/GeoDataFrame/etc. methods are excluded unless overridden).\n"
+        "pandas/GeoDataFrame/etc. methods are excluded unless overridden). "
+        "Structurally identical duplicates -- the same method name+signature "
+        "repeated across sibling classes (boilerplate overrides, or a "
+        "compiled template instantiated once per dimensionality/domain), "
+        "or the same helper function copy-pasted into multiple modules -- "
+        "are shown once, with the other locations named in a note, rather "
+        "than repeated in full.\n"
     )
 
-    n_functions = 0
-    n_classes = 0
-    n_methods = 0
+    n_functions = n_classes = n_methods = 0
+    n_functions_deduped = n_classes_deduped = n_methods_deduped = 0
 
-    seen_functions = set()
-    seen_classes = set()
+    module_order = []
+    seen_mod = set()
+    for r in func_records + class_records:
+        if r["module"] not in seen_mod:
+            seen_mod.add(r["module"])
+            module_order.append(r["module"])
 
-    for mod_name, mod in iter_submodules(args.package, skip_modules):
+    for mod_name in module_order:
         section_lines = []
 
-        funcs = collect_functions(mod, args.package)
-        funcs = [(n, o) for n, o in funcs if o not in seen_functions or seen_functions.add(o) is None]
-        real_funcs = []
-        for n, o in funcs:
-            key = (o.__module__, o.__qualname__)
-            if key in seen_functions:
-                continue
-            seen_functions.add(key)
-            real_funcs.append((n, o))
-
-        if real_funcs:
+        mod_funcs = [(i, f) for i, f in enumerate(func_records) if f["module"] == mod_name]
+        rendered_funcs = [(i, f) for i, f in mod_funcs if i not in func_dup_of]
+        if rendered_funcs:
             section_lines.append(f"### `{mod_name}` — functions\n")
             section_lines.append("| Function | Input | Output | Description |")
             section_lines.append("|---|---|---|---|")
-            for name, obj in real_funcs:
-                sig = fmt_signature(obj)
-                desc, params, ret = parse_doc(obj)
-                sig_params = list(inspect.signature(obj).parameters) if True else []
-                try:
-                    sig_params = list(inspect.signature(obj).parameters)
-                except (ValueError, TypeError):
-                    sig_params = []
-                input_col = format_params(params, sig_params)
-                output_col = format_return(ret)
+            for i, f in rendered_funcs:
+                gkey = (f["name"], f["key"], f["desc"])
+                dup_mods = sorted({func_records[j]["module"] for j in func_groups[gkey] if j != i})
+                note = f"<br>*(identical helper also defined in: {', '.join(dup_mods)})*" if dup_mods else ""
                 section_lines.append(
-                    f"| `{name}{sig}` | {input_col} | {output_col} | {md_escape(truncate(desc, 200))} |"
+                    f"| `{f['name']}{f['sig']}` | {f['input_col']} | {f['output_col']} | "
+                    f"{md_escape(truncate(f['desc'], 200))}{note} |"
                 )
                 n_functions += 1
+                n_functions_deduped += len(dup_mods)
 
-        classes = collect_classes(mod, args.package)
-        for cname, cls in classes:
-            ckey = (cls.__module__, cls.__qualname__)
-            if ckey in seen_classes:
+        for i, cr in [(i, cr) for i, cr in enumerate(class_records) if cr["module"] == mod_name]:
+            if i in class_shape_dup_of:
+                n_classes_deduped += 1
                 continue
-            seen_classes.add(ckey)
-            cdesc, _, _ = parse_doc(cls)
-            bases = ", ".join(
-                b.__name__ for b in cls.__bases__ if b is not object
+            section_lines.append(
+                f"\n### `{cr['qualname']}`" + (f" (extends `{cr['bases']}`)" if cr["bases"] else "") + "\n"
             )
-            methods = collect_own_methods(cls)
-            if not methods and not cdesc:
-                continue
-            section_lines.append(f"\n### `{mod_name}.{cname}`" + (f" (extends `{bases}`)" if bases else "") + "\n")
-            if cdesc:
-                section_lines.append(f"{md_escape(truncate(cdesc, 300))}\n")
+            if cr["desc"]:
+                section_lines.append(f"{md_escape(truncate(cr['desc'], 300))}\n")
             n_classes += 1
-            if methods:
+
+            rendered_methods, omitted = [], []
+            for mi, m in enumerate(cr["methods"]):
+                ref = method_dup_ref.get((i, mi))
+                if ref:
+                    omitted.append((m["name"], ref))
+                    n_methods_deduped += 1
+                else:
+                    rendered_methods.append(m)
+
+            if rendered_methods:
                 section_lines.append("| Method | Input | Output | Description |")
                 section_lines.append("|---|---|---|---|")
-                for mname, mobj in methods:
-                    sig = fmt_signature(mobj)
-                    mdesc, mparams, mret = parse_doc(mobj)
-                    try:
-                        sig_params = list(inspect.signature(mobj).parameters)
-                    except (ValueError, TypeError):
-                        sig_params = []
-                    input_col = format_params(mparams, sig_params)
-                    output_col = format_return(mret)
+                for m in rendered_methods:
                     section_lines.append(
-                        f"| `{mname}{sig}` | {input_col} | {output_col} | {md_escape(truncate(mdesc, 200))} |"
+                        f"| `{m['name']}{m['sig']}` | {m['input_col']} | {m['output_col']} | "
+                        f"{md_escape(truncate(m['desc'], 200))} |"
                     )
                     n_methods += 1
+            if omitted:
+                refs = sorted({ref for _, ref in omitted})
+                names = ", ".join(f"`{n}`" for n, _ in omitted)
+                section_lines.append(
+                    f"\n*Also has (same name/signature as on `{'`, `'.join(refs)}`): {names}.*\n"
+                )
+
+            siblings = class_shape_siblings.get(i)
+            if siblings:
+                shown = siblings[:8]
+                more = f", and {len(siblings) - 8} more" if len(siblings) > 8 else ""
+                plural = "s" if len(siblings) != 1 else ""
+                section_lines.append(
+                    f"\n*Structurally identical to the class above (same method names/signatures) "
+                    f"and not shown separately -- {len(siblings)} more variant{plural}: "
+                    f"{', '.join('`' + s + '`' for s in shown)}{more}.*\n"
+                )
 
         if section_lines:
             lines.append(f"\n## Module `{mod_name}`\n")
@@ -347,13 +533,20 @@ def main():
 
     lines.append(
         f"\n---\n*Coverage: {n_functions} functions, {n_classes} classes, "
-        f"{n_methods} methods documented.*\n"
+        f"{n_methods} methods documented ({n_functions_deduped} duplicate "
+        f"function definitions, {n_classes_deduped} structurally-identical "
+        f"duplicate classes, and {n_methods_deduped} duplicate method "
+        f"definitions collapsed into the entries above).*\n"
     )
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
 
-    print(f"Wrote {args.output}: {n_functions} functions, {n_classes} classes, {n_methods} methods")
+    print(
+        f"Wrote {args.output}: {n_functions} functions, {n_classes} classes, {n_methods} methods "
+        f"(+{n_functions_deduped} dup functions, +{n_classes_deduped} dup classes, "
+        f"+{n_methods_deduped} dup methods collapsed)"
+    )
 
 
 if __name__ == "__main__":
