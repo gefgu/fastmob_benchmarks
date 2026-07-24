@@ -1,7 +1,7 @@
 # fastmob API Comparison — Stats
 
 Companion to [`FASTMOB_API_COMPARISION.csv`](FASTMOB_API_COMPARISION.csv):
-every public fastmob function/capability (140 rows, derived from
+every public fastmob function/capability (160 rows, derived from
 [`../fastmob/API_COVERAGE.md`](../fastmob/API_COVERAGE.md)) against its
 closest-match function in each of the 10 benchmark libraries in this repo.
 
@@ -24,7 +24,12 @@ produce false positives. Sources used:
   the project's own curated skmob↔MovingPandas relationship catalog
   (`close_analogue` / `similar_operation` / `custom_adapter` entries were
   treated as matches; `no_close_analogue` / `not_equivalent` were not).
-- Manual cross-referencing for the remaining 8 libraries, using keyword
+- `fastmob`'s own docstrings: several of the new trajectory-hierarchy and
+  transport-mode functions cite their trackintel reference directly in a
+  `References` section (e.g. `create_activity_flag`'s docstring cites
+  "Martin, F. et al. (2023) trackintel: `create_activity_flag`") — used as
+  a direct confirmation of those matches, not just a name-similarity guess.
+- Manual cross-referencing for the remaining libraries, using keyword
   search across all `API_COVERAGE.md` files plus the descriptions captured
   there.
 
@@ -45,99 +50,118 @@ python3 scripts/build_api_comparison.py
 
 ## Headline numbers
 
-- **140** fastmob functions/capabilities compared against **10** libraries
-  = **1,400** possible matches (up from 117/1,170 — the citybehavex
-  migration added 23 rows: a road/rail network-graph + contraction-hierarchy
-  routing subsystem (`fastmob.network`), a co-presence/social-tie graph
-  suite (`NetworkGraph`, `co_presence_graph_from_visits`,
-  `infer_social_ties`, ...), `latlng_to_h3`/`trajectory_to_od`
-  preprocessing, `compute_profiles` (Routiner/Regular/Scouter
-  classification), `daily_location_lognormal_fit`, and the
-  network-distance measure variants `jump_lengths_km`/
-  `radius_of_gyration_km`; see "Capability areas fastmob doesn't cover at
-  all" below for what closed).
-- **156** cells filled (**11.1%** overall fill rate, down from 12.6% — the
-  new rows are mostly novel capabilities with few or no matches elsewhere,
-  so the denominator grew faster than the numerator).
-- **51 / 140 (36%)** fastmob functions have **no match in any of the 10
+- **160** fastmob functions/capabilities compared against **10** libraries
+  = **1,600** possible matches. **17** new rows this round: the typed
+  `Positionfixes` → `Staypoints` → `Triplegs`/`Locations` → `Trips` → `Tours`
+  trajectory hierarchy (6 classes), `predict_transport_mode`,
+  `calculate_modal_split`, `create_activity_flag`, `identify_locations`,
+  `NextLocationPredictor`, `fastmob.trajectory.smooth`,
+  `cluster_trajectory_shapes`/`cluster_trajectory_shapes_from_segments`,
+  `fastmob.network.od_desire_lines`, and two individual measures that were
+  simply missing from a previous round (`exploration_profiling`,
+  `intermittance_and_degree_of_return`).
+- **177** cells filled (**11.1%** overall fill rate). 15 of the 17 new rows
+  landed a real match — well above the 1.11 matches/row overall average —
+  and every one of those matches is **trackintel**, except
+  `NextLocationPredictor` (HuMobi), `fastmob.trajectory.smooth`
+  (TransBigData), `cluster_trajectory_shapes`/`_from_segments` (Tracktable),
+  and `od_desire_lines` (stplanr).
+- **53 / 160 (33%)** fastmob functions have **no match in any of the 10
   libraries** — these are where fastmob's API is most distinctive.
-- **scikit-mobility (skmob)** matches **75 / 140 (53.6%)** — by far the
-  highest, unsurprising since fastmob's naming and module layout
+- **trackintel is the headline mover of this round**: it jumps from 6th
+  place (9/143, 6.3%) to **2nd place, 19/160 (11.9%)** — overtaking both
+  HuMobi and TransBigData — entirely because fastmob's new trajectory
+  hierarchy is a direct, function-for-function port of trackintel's own
+  `Positionfixes`/`Staypoints`/`Triplegs`/`Trips`/`Tours`/`Locations` model,
+  down to matching `generate_staypoints`/`generate_triplegs`/
+  `generate_locations`/`generate_trips`/`generate_tours` method names and
+  `predict_transport_mode`/`calculate_modal_split`/`create_activity_flag`
+  method names on the fastmob side.
+- **scikit-mobility (skmob)** still matches **75 / 160 (46.9%)** — by far
+  the highest, unsurprising since fastmob's naming and module layout
   deliberately mirror skmob's (see `../fastmob/README.md`: fastmob is
-  positioned as a Rust-accelerated, backend-agnostic skmob-alike).
-- Excluding skmob, the next-best coverage is **HuMobi at 16 / 140 (11.4%)**,
-  then **TransBigData at 14 / 140 (10.0%)** — TransBigData picked up 4 new
-  matches this round (`latlng_to_h3`, `fetch_rail_network`,
-  `build_rail_graph`, `snap_locations_to_graph`) since its geohashing,
-  metro-network, and map-matching tools turned out to be the closest
-  available analogues for fastmob's new network/H3 functions.
+  positioned as a Rust-accelerated, backend-agnostic skmob-alike). skmob has
+  no typed trajectory-hierarchy, transport-mode, or next-location-prediction
+  API at all, so none of the 17 new rows picked up a skmob match — this
+  round's growth is entirely in directions skmob itself doesn't cover.
 
 ## Coverage per library
 
 | Library | Matches | Coverage |
 |---|---:|---:|
-| scikit-mobility | 75 / 140 | 53.6% |
-| HuMobi | 16 / 140 | 11.4% |
-| TransBigData | 14 / 140 | 10.0% |
-| MovingPandas | 9 / 140 | 6.4% |
-| trackintel | 8 / 140 | 5.7% |
-| MoveTK | 8 / 140 | 5.7% |
-| PyMove | 7 / 140 | 5.0% |
-| stplanr | 7 / 140 | 5.0% |
-| Tracktable | 7 / 140 | 5.0% |
-| PTRAIL | 5 / 140 | 3.6% |
+| scikit-mobility | 75 / 160 | 46.9% |
+| trackintel | 19 / 160 | 11.9% |
+| HuMobi | 17 / 160 | 10.6% |
+| TransBigData | 15 / 160 | 9.4% |
+| MovingPandas | 11 / 160 | 6.9% |
+| MoveTK | 10 / 160 | 6.2% |
+| Tracktable | 9 / 160 | 5.6% |
+| stplanr | 8 / 160 | 5.0% |
+| PyMove | 7 / 160 | 4.4% |
+| PTRAIL | 6 / 160 | 3.8% |
 
 **Read this carefully**: a low score is not a quality judgment. PTRAIL
 scores low because it's **narrowly scoped by design** (kinematic/temporal
-feature generation only) — it was never trying to cover EPR models,
-privacy attacks, or Jensen-Shannon divergence suites. HuMobi and
-TransBigData score comparatively high because they, like fastmob/skmob,
-target general individual-mobility analysis (entropy, predictability,
-radius of gyration, gridding) rather than a narrower niche. stplanr moved
-from the lowest-scoring library (4/117) to mid-pack (7/140) this round:
-its transport-network/OD desire-line/routing focus, previously an adjacent
-but different domain from individual mobility analytics, turned out to be
-the closest match available for fastmob's new road/rail network-graph and
-routing subsystem (`fetch_road_network`/`build_road_graph`/`RoadNetwork`).
+feature generation only) — it was never trying to cover EPR models, privacy
+attacks, or Jensen-Shannon divergence suites. HuMobi and TransBigData score
+comparatively high because they, like fastmob/skmob, target general
+individual-mobility analysis (entropy, predictability, radius of gyration,
+gridding) rather than a narrower niche.
+
+**trackintel's jump from 6th to 2nd place is the story of this round.**
+Every previous round, trackintel sat mid-table on the strength of a handful
+of measure-level matches (`radius_gyration`, `jump_length`,
+`generate_staypoints` vs. `stay_locations`, its DTW/Fréchet distance-matrix
+options). This round adds 10 more trackintel matches in one pass — the 6
+trajectory-hierarchy classes plus `predict_transport_mode`,
+`calculate_modal_split`, `create_activity_flag`, and `identify_locations` —
+because fastmob's new hierarchy isn't just conceptually similar to
+trackintel's, it's a deliberate, close port of it (see fastmob's own
+`fastmob/core/triplegs_dataframe.py` module docstring and the trackintel
+citations in several of these functions' own docstrings).
 
 ## Coverage per fastmob function category
 
 | Category | Rows | Avg. coverage across 10 libs |
 |---|---:|---:|
 | io (`read`, `write`, `load_geolife_trajectories`) | 3 | 30.0% |
-| preprocessing (`filter`, `compress`, `stay_locations`, `cluster`, ...) | 10 | 27.0% |
 | tessellation | 5 | 24.0% |
-| individual measure | 26 | 16.9% |
+| preprocessing (`filter`, `compress`, `stay_locations`, `predict_transport_mode`, ...) | 14 | 22.1% |
+| individual measure | 28 | 15.7% |
+| trajectory (`interpolate`, `smooth`, `cluster_trajectory_shapes`, ...) | 6 | 15.0% |
 | dataset loading | 3 | 13.3% |
 | utility | 3 | 13.3% |
-| model (Gravity/Radiation/EPR family/GeoSim/...) | 14 | 12.9% |
+| model (Gravity/Radiation/EPR family/GeoSim/NextLocationPredictor/...) | 15 | 12.7% |
+| trajectory hierarchy (`Positionfixes`, `Staypoints`, `Triplegs`, `Trips`, `Tours`, `Locations`) | 6 | 10.0% |
 | privacy (attack classes) | 8 | 10.0% |
-| network (road/rail graph + routing) | 7 | 8.6% |
+| network (road/rail graph + routing, `od_desire_lines`) | 8 | 8.8% |
 | collective measure | 22 | 6.4% |
 | evaluation / statistics | 23 | 3.9% |
 | motif / activity | 8 | 1.2% |
 | visitation-law fitting | 8 | 0.0% |
 
-**Preprocessing is the most universally-recognized category among
-higher-level operations** — nearly every trajectory library has *some*
-notion of filtering, compressing, and detecting stay points, because these
-are prerequisite steps before any higher-level analysis (io ranks slightly
-higher, but "read a file"/"write a file" is a much lower bar than a named
-mobility algorithm). **Visitation-law fitting has zero coverage anywhere**
+**Preprocessing remains the most universally-recognized category among
+higher-level operations** (io ranks slightly higher, but "read a file"/
+"write a file" is a much lower bar than a named mobility algorithm) — and
+it climbed again this round (10 → 14 rows, 22.1% avg. coverage) purely from
+the trackintel-matched transport-mode/activity rows. **The new "trajectory
+hierarchy" category lands at 10.0%** — all six rows matched, all six to
+trackintel, and nothing else, which is exactly what you'd expect from a
+category that exists specifically because trackintel pioneered this typed
+model and virtually no other library in this set has an equivalent class
+hierarchy. **Visitation-law fitting still has zero coverage anywhere**
 outside fastmob/skmob — no other library in this set fits truncated
 power-law or lognormal curves to visitation/location-count data as a
-first-class operation. The new **network** category (road/rail graph
-construction + contraction-hierarchy routing) lands mid-table at 8.6%,
-carried entirely by stplanr's routing/route-network tools and
-TransBigData's metro-network/map-matching tools — no other library has
-anything comparable. **Collective measure dropped from 10.0% to 6.4%**
-this round: the new co-presence/social-tie graph suite
-(`NetworkGraph`, `co_presence_graph_from_visits`, `infer_social_ties`, ...)
-is entirely novel and added 8 zero-match rows to that category.
+first-class operation. **Motif / activity is still the second-lowest
+category (1.2%)** despite gaining trackintel-adjacent rows this round —
+`create_activity_flag`/`identify_locations` landed in the **preprocessing**
+category (they operate on `Staypoints`/`Locations`, not on visit/motif
+tables), so the motif-discovery suite itself (daily motifs, activity
+transition matrices, purpose distributions) remains fastmob/skmob-only.
 
 ## Where fastmob is most distinctive (zero matches in any of the 10 libraries)
 
-51 functions, clustering into six clear groups:
+53 functions, clustering into six clear groups:
 
 1. **The Jensen-Shannon-divergence / Wasserstein-distance evaluation suite**
    (17 functions: `jensen_shannon_divergence`, `wasserstein_distance`, and
@@ -160,7 +184,10 @@ is entirely novel and added 8 zero-match rows to that category.
    `activity_transition_matrix(_jensen_shannon_divergence)`,
    `activity_distribution_jensen_shannon_divergence`,
    `visit_purpose_distribution`) — no other library extracts recurring
-   daily-activity motifs or purpose-labeled visit distributions.
+   daily-activity motifs or purpose-labeled visit distributions. (Not to be
+   confused with `predict_transport_mode`/`create_activity_flag`, which
+   *are* matched — those operate per-staypoint/per-tripleg, this group
+   operates on whole-day activity sequences.)
 4. **CDR (Call Detail Record) ingestion** (`cdr_to_trips_df`,
    `cdr_to_visitation_df`) — telecom-specific data-loading helpers with no
    equivalent elsewhere.
@@ -168,34 +195,37 @@ is entirely novel and added 8 zero-match rows to that category.
    `NetworkGraph`, `graph_from_edges`, `co_presence_graph_from_visits`,
    `clustering_coefficients`, `topological_overlap`,
    `degree_preserving_random_graph`, `random_persistence`,
-   `infer_social_ties`) — new this round. Builds a co-presence graph
-   directly from raw visit data (two users are "co-present" if seen at the
-   same location on the same day) and promotes edges to inferred social
-   ties via a Fournet & Barrat-style random-graph-baseline significance
-   test. `scikit-mobility`'s GeoSim/STS-EPR models *take* a `social_graph`
-   as a generation input but neither skmob nor any other library in this
-   set *infers* one from observed co-presence data.
+   `infer_social_ties`). Builds a co-presence graph directly from raw visit
+   data (two users are "co-present" if seen at the same location on the
+   same day) and promotes edges to inferred social ties via a Fournet &
+   Barrat-style random-graph-baseline significance test.
+   `scikit-mobility`'s GeoSim/STS-EPR models *take* a `social_graph` as a
+   generation input but neither skmob nor any other library in this set
+   *infers* one from observed co-presence data.
 6. **Network-distance measure variants** (`jump_lengths_km`,
-   `radius_of_gyration_km`) — new this round. Compute the same two measures
-   fastmob already has, but over real road/rail network distance (via
-   `fastmob.network.RoadNetwork`) instead of Haversine straight-line
-   distance. No library in this set offers a network-distance-aware
-   variant of any individual measure.
+   `radius_of_gyration_km`) — the same two measures fastmob already has,
+   but over real road/rail network distance (via `fastmob.network.RoadNetwork`)
+   instead of Haversine straight-line distance. No library in this set
+   offers a network-distance-aware variant of any individual measure.
 
 Plus a handful of one-offs: `mean_area_volume`, `diversity`,
 `fast_diversity`, `od_metrics_per_area`, `compute_profiles`
-(Routiner/Regular/Scouter mobility-profile classification, new this
-round), `daily_location_lognormal_fit` (new this round), and the
+(Routiner/Regular/Scouter mobility-profile classification),
+`exploration_profiling`, `intermittance_and_degree_of_return` (the
+Papandrea-style exploration/return partitioning behind
+`compute_profiles`), `daily_location_lognormal_fit`, and the
 multi-trajectory `*_common_part_of_commuters*` variants have no equivalent
 either. `is_arrow_backed` and `haversine_m_batch` are fastmob's own
 internal helpers (backend detection and a vectorized-metres Haversine
-primitive used by the network module) — expected to be unmatched, not
-gaps.
+primitive used by the network module) — expected to be unmatched, not gaps.
 
 ## Where fastmob overlaps most with the field (widely-recognized primitives)
 
 Functions matched by **4 or more** of the 10 libraries — i.e., operations
-essentially every mobility/trajectory library reinvents in some form:
+essentially every mobility/trajectory library reinvents in some form.
+Unchanged this round — none of the 17 new rows reached this breadth, since
+every one of them is either trackintel-only or matched by exactly one other
+single library:
 
 | fastmob function | # libraries matching | Libraries |
 |---|---:|---|
@@ -215,25 +245,27 @@ Point-to-point distance (`jump_lengths`) and stop/stay detection
 this whole domain — every library that does anything with raw GPS points
 implements some version of both.
 
-Distribution of match breadth across all 140 rows:
+Distribution of match breadth across all 160 rows:
 
 | Matched by N libraries | # of fastmob functions |
 |---:|---:|
-| 0 | 51 |
-| 1 | 58 |
-| 2 | 15 |
-| 3 | 6 |
+| 0 | 53 |
+| 1 | 74 |
+| 2 | 16 |
+| 3 | 7 |
 | 4 | 6 |
 | 5 | 1 |
 | 6 | 1 |
 | 7 | 1 |
 | 8 | 1 |
 
-Most fastmob functions (58) are matched by exactly **one** other library —
-almost always scikit-mobility, since fastmob's naming mirrors it directly.
+Most fastmob functions (74) are matched by exactly **one** other library.
 46 of the 75 skmob matches have **no corroborating match anywhere else**,
 underscoring that fastmob's API surface is fundamentally "skmob's API,
-accelerated" rather than a lowest-common-denominator across the field.
+accelerated" rather than a lowest-common-denominator across the field. The
+17 new rows all landed in the 0-1 buckets (15 with exactly one match, 2
+with none) — none reached 2+ libraries, since the trajectory-hierarchy
+concept these rows represent is trackintel's alone among this set of 10.
 
 ## What fastmob is missing (capabilities the other libraries have, that fastmob doesn't)
 
@@ -243,162 +275,205 @@ section is the reverse: real, distinct analytical capabilities that appear
 in one or more of the 10 libraries with **no fastmob equivalent at all** —
 not just a differently-named version of something fastmob already does.
 Found by reviewing each library's full `API_COVERAGE.md` (not just the rows
-already captured in the CSV) for whole feature areas outside fastmob's 140
+already captured in the CSV) for whole feature areas outside fastmob's 160
 functions.
 
 ### Scale: how much of each library goes beyond fastmob's scope
 
-| Library | Functions/methods documented | Matched to a fastmob function | Outside fastmob's scope |
+Counting each library's own `functions + classes + methods documented`
+total from its `API_COVERAGE.md` footer, against how many of those were
+matched to a fastmob row:
+
+| Library | Functions/classes/methods documented | Matched to a fastmob function | Outside fastmob's scope |
 |---|---:|---:|---:|
-| Tracktable | 240 | 7 | 233 |
-| PyMove | 233 | 7 | 226 |
-| MoveTK | 131 (classes) | 8 | 123 |
-| scikit-mobility | 121 | 75 | 46 |
-| MovingPandas | 112 | 9 | 103 |
-| TransBigData | 89 | 14 | 75 |
-| HuMobi | 88 | 16 | 72 |
-| PTRAIL | 85 | 5 | 80 |
-| trackintel | 74 | 8 | 66 |
-| stplanr | 63 | 7 | 56 |
+| Tracktable | 683 | 9 | 674 |
+| PyMove | 343 | 7 | 336 |
+| scikit-mobility | 215 | 75 | 140 |
+| MovingPandas | 185 | 11 | 174 |
+| MoveTK | 141 (classes/structs) | 10 | 131 |
+| trackintel | 130 | 19 | 111 |
+| HuMobi | 123 | 17 | 106 |
+| PTRAIL | 104 | 6 | 98 |
+| TransBigData | 98 | 15 | 83 |
+| stplanr | 76 (R, exported functions only) | 8 | 68 |
 
 Take the raw counts as a rough scale indicator, not a precise gap count —
 each library's total includes generic pandas-passthrough overrides,
 visualization helpers, and near-duplicate variants (e.g. TransBigData's
 `GPS_to_grids_rect`/`_hexa`/`_tri` are one gridding capability in three
 shapes) that don't each represent a distinct missing fastmob feature. The
-categories below are the actual substance behind these numbers.
+categories below are the actual substance behind these numbers. By
+*matched fraction* (matches / total documented), scikit-mobility leads
+overwhelmingly (75/215 ≈ 34.9%, expected given fastmob's naming mirrors
+it directly); **trackintel now ranks 3rd (19/130 ≈ 14.6%), just behind
+TransBigData (15/98 ≈ 15.3%) and ahead of every other comparison
+library** — a direct result of this round's 10 new trackintel matches.
 
 ### Capability areas fastmob doesn't cover at all
 
-**Named trajectory simplification/generalization algorithms — mostly closed.**
-fastmob still has its original generic `compress`, but now also exposes a
-dedicated `simplify(traj, method=...)` with 7 named, selectable algorithms:
-MovingPandas' `DouglasPeuckerGeneralizer`, `TopDownTimeRatioGeneralizer`,
-`MinDistanceGeneralizer`, `MinTimeDeltaGeneralizer`, and
-`MaxDistanceGeneralizer` are ported directly (methods `"douglas_peucker"`,
-`"top_down_time_ratio"`, `"min_distance"`, `"min_time_delta"`,
-`"max_distance"`), and MoveTK's Chan-Chin and Imai-Iri polyline
-simplification are ported directly (methods `"chan_chin"`, `"imai_iri"`).
-The one remaining gap is MoveTK's Agarwal simplification, which is not yet
-implemented (no small hand-rollable core and no existing Rust crate
-primitive to lean on, judged low value-add over Chan-Chin's already-shipped
-approximation).
+**Individual next-location prediction models — closed.** fastmob's
+`models.*` (Gravity, Radiation, EPR family, GeoSim, STS-EPR,
+MarkovDiaryGenerator) are *population-generation* models — they synthesize
+a whole synthetic trajectory dataset from scratch. The new
+`fastmob.models.NextLocationPredictor` is a different job: an order-*k*
+Markov chain (with backoff) fit over a per-user location-id sequence to
+predict a *specific individual's next location* from their history,
+backed by a stateful PyO3 handle for prepare-once/query-many use. It
+matches HuMobi's `predictors.markov.MarkovChain` (`.move`/
+`.move_from_build`) — a real, working next-location predictor, distinct
+from HuMobi's own `humobi.models` package (excluded from
+`humobi/API_COVERAGE.md` as WIP/non-functioning per HuMobi's own README).
+Deliberately kept separate from fastmob's own `MarkovDiaryGenerator` (a
+fixed-48-state hour/home-away diary *generator*, a different concept) —
+see `fastmob/models/next_location.py`'s module docstring.
 
-**Trajectory interpolation.** MoveTK has `LinearInterpolator`,
-`KinematicInterpolator`, and `RandomInterpolator` strategies; PTRAIL has
-`interpolate_position` (four interpolation techniques per its own docs).
-fastmob has no function that fills in missing/resampled points along a
-trajectory.
+**Transport-mode / activity-purpose inference — closed.** trackintel has
+`predict_transport_mode`, `calculate_modal_split`, and `create_activity_flag`
+as methods on `Triplegs`/`Staypoints` (plus free functions in
+`trackintel.analysis`). fastmob now has all three as both standalone
+functions and identically-named methods on its own `Triplegs`/`Staypoints`
+classes — `predict_transport_mode` classifies each tripleg's mode from
+average speed, `calculate_modal_split` aggregates a mode-labeled table,
+and `create_activity_flag` flags a staypoint as a genuine activity by
+dwell time. A companion `identify_locations` (labeling each user's
+recurring `Locations` as `"home"`/`"work"`/`"other"`) matches trackintel's
+`location_identifier(method="FREQ")`/`freq_method`. fastmob's own
+docstrings cite the matching trackintel function directly for all three of
+`predict_transport_mode`, `create_activity_flag`, and `identify_locations`.
+trackintel's `temporal_tracking_quality` (data-completeness assessment)
+remains unmatched — fastmob has no equivalent tracking-quality metric.
 
-**Trajectory-pair similarity/distance metrics.** MoveTK implements
-Discrete and Strong/Weak Fréchet distance, Discrete Hausdorff distance,
-Dynamic Time Warping, and Longest Common Subsequence — the standard
-toolkit for comparing two trajectories' shapes. fastmob's closest concept
-(`common_part_of_commuters`/`common_part_of_links`) operates on aggregate
-OD flows, not pairwise trajectory geometry, so this is a genuine gap, not
-a naming difference.
+**A typed, hierarchical trajectory data model — closed.** trackintel models
+mobility as a formal type hierarchy — `Positionfixes` → `Staypoints` →
+`Triplegs`/`Locations` → `Trips` → `Tours`, each a distinct validated
+class. fastmob's `fastmob.core` now has the same hierarchy —
+`Positionfixes`, `Staypoints`, `Triplegs`, `Trips`, `Tours`, `Locations` —
+built by composing fastmob's already-Rust-backed operations rather than new
+kernels for most levels, with matching method names at every level
+(`Positionfixes.generate_staypoints()`/`.generate_triplegs()`,
+`Staypoints.generate_locations()`/`.generate_trips()`,
+`Triplegs.generate_trips()`, `Trips.generate_tours()`). fastmob's flatter
+`TrajDataFrame`/`FlowDataFrame` still exist alongside this for the
+non-hierarchical measures API — the hierarchy is additive, not a
+replacement. See `fastmob/core/triplegs_dataframe.py`'s module docstring
+for a documented subtlety in how `Triplegs` recovers `started_at`/
+`finished_at`/`length_km` from the bracketing stop segments rather than
+the moving segment's own rows.
+
+**Kalman-filter trajectory smoothing — closed.** TransBigData's
+`traj_smooth` uses a Kalman filter for GPS-noise smoothing as a distinct
+operation from stop-detection/compression. fastmob's new
+`fastmob.trajectory.smooth(traj, method="kalman_cv")` is a constant-velocity
+Kalman filter/RTS smoother — same underlying approach, distinct from
+`filter()`/`compress()` in the same way: it replaces existing points'
+positions with a denoised estimate at the same cardinality, rather than
+inserting/removing points.
+
+**Trajectory-shape clustering — closed.** Tracktable's
+`applications.cluster.cluster_trajectories_shape` clusters *whole
+trajectories* by overall shape (via a per-trajectory feature vector and
+box-DBSCAN) — a different notion of "clustering" than grouping nearby
+*points* into stop locations. fastmob's new
+`fastmob.trajectory.cluster_trajectory_shapes`/
+`cluster_trajectory_shapes_from_segments` close this: a rotation/
+translation-invariant distance-geometry signature per trajectory, DBSCAN'd
+in Rust. fastmob's own `cluster_trajectory_shapes` docstring makes the
+same "different notion of clustering than `preprocessing.cluster`'s
+stop-point clustering" distinction. Tracktable's bundled geographic
+reference data (gazetteer: `all_airports`, `find_containing_timezone`,
+etc.) and general-purpose R-tree spatial indexing (`create_rtree`,
+`points_to_rtree`, `trajectories_to_rtree`) remain unmatched — those are
+separate capabilities from shape clustering.
+
+**Route planning and OD desire-line / route-network analysis — closer to
+closed.** stplanr's `od_coords2line`/`od2line` (raw OD coordinates →
+desire-line geometry) and `overline`/`overline2`/`rnet_*`
+(route-network graph construction) were previously both open gaps for
+fastmob's `fastmob.network` subsystem. Route-network construction was
+already covered (`fetch_road_network`/`build_road_graph`); the new
+`od_desire_lines` now covers the desire-line half too — it aggregates
+OD-pair flows onto a prepared `RoadNetwork`'s graph edges (walking each
+`(from_node, to_node, flow)` triple's shortest path and accumulating flow
+per edge), the Overture-native analogue of `overline`/`overline2`. What
+remains open: fastmob still returns edge-aggregated flow/distance data, not
+routed linestring *geometry* per OD pair, no route-attribute processing
+(gradient, elevation, slope), and no external routing-API backends (OSRM,
+Google, dodgr).
+
+**Named trajectory simplification/generalization algorithms — mostly
+closed.** fastmob still has its original generic `compress`, but also
+exposes a dedicated `simplify(traj, method=...)` with 7 named, selectable
+algorithms: MovingPandas' `DouglasPeuckerGeneralizer`,
+`TopDownTimeRatioGeneralizer`, `MinDistanceGeneralizer`,
+`MinTimeDeltaGeneralizer`, and `MaxDistanceGeneralizer` are ported directly
+(methods `"douglas_peucker"`, `"top_down_time_ratio"`, `"min_distance"`,
+`"min_time_delta"`, `"max_distance"`), and MoveTK's Chan-Chin and Imai-Iri
+polyline simplification are ported directly (methods `"chan_chin"`,
+`"imai_iri"`). The one remaining gap is MoveTK's Agarwal simplification,
+not yet implemented.
+
+**Trajectory interpolation — closed.** `fastmob.trajectory.interpolate(traj,
+method=...)` ports MoveTK's `LinearInterpolator`/`KinematicInterpolator`
+strategies directly (`method="linear"`/`"kinematic"`) and PTRAIL's
+`interpolate_position` directly for 3 of its 4 `ip_type` values
+(`method="linear"`/`"cubic_spline"`/`"kinematic"`); `method="random_walk"`
+is fastmob's own design (a seeded, per-user RNG for reproducibility). A
+companion `interpolate_at(traj, at, method=...)` separately covers
+MovingPandas' point-in-time-query capability
+(`Trajectory.get_position_at`/`interpolate_position_at`).
+
+**Trajectory-pair similarity/distance metrics — closed.**
+`trajectory_distance(traj_a, traj_b, method=...)` ports MoveTK's
+`Discrete_Frechet`, `Discrete_Hausdorff`, and `LongestCommonSubSequence`
+directly (`method="frechet"`/`"hausdorff"`/`"lcss"`); `method="dtw"` matches
+trackintel's `calculate_distance_matrix(dist_metric="dtw")` (both delegate
+to the third-party `similaritymeasures` package). `method="hausdorff"`
+additionally matches MovingPandas' `Trajectory.hausdorff_distance`
+(Euclidean on planar/CRS units, vs. fastmob's haversine great-circle
+distance — a real behavioral difference).
 
 **Named outlier/noise-detection algorithms — mostly closed.** fastmob's
-`filter(traj, method=...)` now exposes 5 selectable algorithms alongside
-its original speed-threshold heuristic (`method="speed"`, the default,
-unchanged for backward compatibility): PTRAIL's Hampel-filter outlier
-detector is ported directly (`method="hampel"`), and MoveTK's Greedy,
-Smart Greedy, and Zheng et al. detectors are ported directly
-(`method="greedy"`/`"smart_greedy"`/`"zheng"`). The one remaining gap is
-MoveTK's Output-Sensitive detector, not yet implemented (its
-incremental/interval-based structure was judged disproportionately
-complex relative to its expected value once Greedy/SmartGreedy/Zheng
-already cover the "fast heuristic" and "physics-based" niches).
+`filter(traj, method=...)` exposes 5 selectable algorithms alongside its
+original speed-threshold heuristic (`method="speed"`, the default): PTRAIL's
+Hampel-filter outlier detector is ported directly (`method="hampel"`), and
+MoveTK's Greedy, Smart Greedy, and Zheng et al. detectors are ported
+directly (`method="greedy"`/`"smart_greedy"`/`"zheng"`). MoveTK's
+Output-Sensitive detector remains unimplemented.
 
 **Named trajectory segmentation strategies — partially closed.** fastmob's
-`stay_locations` still only detects stops, but a new `segment(traj,
-method=...)` now ports all six of MovingPandas' splitter classes directly
-(`method="angle_change"`/`"observation_gap"`/`"speed"`/`"stop"`/`"temporal"`/`"value_change"`,
-matching `AngleChangeSplitter`, `ObservationGapSplitter`, `SpeedSplitter`,
-`StopSplitter`, `TemporalSplitter`, `ValueChangeSplitter`). Unlike those
-splitters, `segment` never drops rows — it adds a `segment_id` column
-aligned 1:1 with the input. MoveTK's three segmentation strategies
-(Monotone segmentation, Model-based segmentation, Brownian-bridge
-segmentation) remain unimplemented: each is judged a separate,
-research-grade feature (a generic criterion-family, a change-point/model-
-selection framework, and a full probabilistic movement model,
-respectively) rather than a single portable algorithm.
+`segment(traj, method=...)` ports all six of MovingPandas' splitter classes
+directly (`method="angle_change"`/`"observation_gap"`/`"speed"`/`"stop"`/
+`"temporal"`/`"value_change"`). MoveTK's three segmentation strategies
+(Monotone, Model-based, Brownian-bridge) remain unimplemented — each judged
+a separate, research-grade feature rather than a single portable algorithm.
 
 **Map matching and road-network integration — partially closed.**
-fastmob's new `fastmob.network` subsystem (`fetch_road_network`,
-`fetch_rail_network`, `RoadNetwork`, `snap_locations_to_graph`) now builds
-routable road/rail graphs directly from Overture Maps segments, prepares a
-contraction hierarchy for point-to-point network distance, and snaps
-lat/lng locations onto the nearest graph node — closing the gap with
-TransBigData's `traj_mapmatch` (nearest-node map matching) and providing
-the same building blocks trackintel/PTRAIL get from `osmnx`. What remains
-open: PyMove's `integration` module joins trajectories with POI/event data
-(`join_with_pois`, `join_with_pois_by_category`, `join_with_events`) —
-fastmob's network module snaps *locations* to a graph, it doesn't join
-trajectories against a separate POI dataset.
-
-**Route planning and OD desire-line / route-network analysis — partially
-closed.** This was stplanr's entire reason for existing and fastmob had
-none of it; the new `fastmob.network` subsystem now covers the core of
-it: route-network graph construction from raw road/rail segments
-(`fetch_road_network`/`build_road_graph`/`fetch_rail_network`/
-`build_rail_graph`, the Overture-native analogue of stplanr's
-`overline`/`overline2`/`rnet_*`) and batched point-to-point network
-distance via a prepared contraction hierarchy (`RoadNetwork`, the analogue
-of stplanr's `route`/`route_dodgr`/`route_osrm`/`route_google`). What
-remains open: fastmob returns distances/times, not actual route
-*geometry* — no desire-line/linestring output, no route-attribute
-processing (gradient, elevation, slope), and no external routing-API
-backends (OSRM, Google, dodgr). `jump_lengths_km`/`radius_of_gyration_km`
-now let the two flagship individual measures run over network distance
-instead of Haversine, closing the "no road-network-aware operations at
-all" gap called out in an earlier version of this document.
-
-**Individual next-location prediction models.** fastmob's `models.*`
-(Gravity, Radiation, EPR family, GeoSim, STS-EPR, MarkovDiaryGenerator)
-are *population-generation* models — they synthesize a whole synthetic
-trajectory dataset from scratch. HuMobi's `predictors` submodule does the
-different job of predicting a *specific individual's next location* from
-their history (Markov-chain and deep-learning predictors, plus sequence
-generators and Biopython-based sequence-alignment matching
-(`global_alignment`)). fastmob has no next-location predictor at all.
-
-**Transport-mode / activity-purpose inference.** trackintel has
-`predict_transport_mode`, `calculate_modal_split`, and
-`temporal_tracking_quality` (data-completeness assessment). fastmob has no
-mode-of-transport or data-quality inference.
-
-**Bundled geographic reference data + spatial indexing.** Tracktable
-ships a queryable gazetteer (airports, borders, cities, ports, rivers,
-shorelines, timezones — `all_airports`, `airport_information`,
-`find_containing_timezone`, etc.) plus R-tree spatial indexing
-(`create_rtree`, `points_to_rtree`, `trajectories_to_rtree`) and
-shape/rendezvous-based trajectory clustering
-(`cluster_trajectories_shape`, `cluster_trajectories_rendezvous`,
-`distance_geometry_by_distance/time`) — clustering by trajectory *shape*,
-i.e. which whole trajectories move similarly, not just which points are
-spatially close. fastmob's `cluster` only does DBSCAN clustering of stop
-*point locations* (Haversine-metric, for grouping stay points into places)
-— it has no equivalent for clustering trajectories by shape, no gazetteer,
-and no spatial index.
+`fastmob.network` (`fetch_road_network`, `fetch_rail_network`,
+`RoadNetwork`, `snap_locations_to_graph`) builds routable road/rail graphs
+from Overture Maps segments and snaps lat/lng locations onto the nearest
+graph node, closing the gap with TransBigData's `traj_mapmatch`. What
+remains open: PyMove's `integration` module joins trajectories with
+POI/event data (`join_with_pois`, `join_with_pois_by_category`,
+`join_with_events`) — fastmob's network module snaps *locations* to a
+graph, it doesn't join trajectories against a separate POI dataset.
 
 **Database-backed I/O.** trackintel can read/write every one of its data
 types directly to/from PostGIS (`read_positionfixes_postgis`,
-`write_staypoints_postgis`, ... one pair per data type). fastmob's `read`
-and `write` are file-based only (see `fastmob.io`) — no database backend.
+`write_staypoints_postgis`, ... one pair per data type, including the new
+`Positionfixes`/`Staypoints`/`Triplegs`/`Trips`/`Tours`/`Locations`
+classes' own `to_postgis` methods). fastmob's `read`/`write` (and the new
+hierarchy classes) are file-based/in-memory only (see `fastmob.io`) — no
+database backend.
 
 **Geohashing and China-specific coordinate system conversions — partially
-closed.** fastmob's new `latlng_to_h3` converts raw lat/lng rows to an H3
-cell index directly (Rust-accelerated, null-safe), covering the same
-row-level "point -> spatial cell code" niche as TransBigData's
-`geohash_encode`/`geohash_togrid` (different grid system — H3 hexagons vs.
-geohash — but the same operation). Still open: fastmob has no
-`geohash_decode` (cell -> polygon is already covered separately by
-`tessellate_h3`, but not a decode-a-single-code helper) and no
-WGS84/GCJ02/BD09/BD09MC conversions (needed for any data sourced from
-Chinese map providers — Amap/Baidu/Tencent).
+closed.** fastmob's `latlng_to_h3` converts raw lat/lng rows to an H3 cell
+index directly, covering the same row-level "point → spatial cell code"
+niche as TransBigData's `geohash_encode` (different grid system — H3
+hexagons vs. geohash — but the same operation). Still open: no
+`geohash_decode` and no WGS84/GCJ02/BD09/BD09MC conversions (needed for any
+data sourced from Chinese map providers — Amap/Baidu/Tencent).
 
-**Isochrone computation.** TransBigData's `get_isochrone_amap` /
+**Isochrone computation.** TransBigData's `get_isochrone_amap`/
 `get_isochrone_mapbox` compute reachable-area polygons from a travel-time
 budget via external routing APIs. fastmob has no isochrone support.
 
@@ -406,17 +481,6 @@ budget via external routing APIs. fastmob has no isochrone support.
 primitives with no mobility-analysis equivalent: `busgps_arriveinfo`,
 `busgps_onewaytime`, `metro_network`, `split_subwayline`. fastmob is
 agent/individual-trajectory-oriented, not transit-schedule-oriented.
-
-**Kalman-filter trajectory smoothing.** TransBigData's `traj_smooth` uses
-`pykalman` for GPS-noise smoothing as a distinct operation from
-`filter`/`compress`. fastmob has no Kalman (or other statistical) smoother.
-
-**A typed, hierarchical trajectory data model.** trackintel models mobility
-as a formal type hierarchy — `Positionfixes` -> `Staypoints` -> `Triplegs`
--> `Trips` -> `Tours` -> `Locations`, each a distinct validated class.
-fastmob's `TrajDataFrame`/`FlowDataFrame` are flatter: `stay_locations`
-returns a result but there's no equivalent typed `Staypoints`/`Triplegs`/
-`Trips` class hierarchy with its own methods at each level.
 
 **Altitude-aware / 3D and non-geographic domains.** Tracktable and MoveTK
 both support 3D (`cartesian3d`) and abstract N-dimensional
@@ -452,18 +516,25 @@ on elsewhere for benchmark test generation.
 
 ## Status
 
-Built 2026-07-21, updated 2026-07-22 (added `simplify`/`segment` rows and
-refreshed the `filter` row's PTRAIL/MoveTK matches after fastmob shipped
-named simplification/outlier-detection/segmentation algorithms), updated
-2026-07-23 (added 23 rows after merging the citybehavex-migration branch:
-the `fastmob.network` road/rail graph + contraction-hierarchy routing
-subsystem, the co-presence/social-tie graph suite in
-`fastmob.measures.collective.contact_network`, `latlng_to_h3` /
-`trajectory_to_od` preprocessing, `compute_profiles` mobility-profile
-classification, `daily_location_lognormal_fit`, and the network-distance
-measure variants `jump_lengths_km`/`radius_of_gyration_km` — picked up 3
-new stplanr matches and 4 new TransBigData matches along the way) from the
-`API_COVERAGE.md` files as they existed at that time. Re-run
+Built 2026-07-21, updated through several rounds as fastmob shipped named
+simplification/outlier-detection/segmentation algorithms, the
+`fastmob.network` road/rail graph + routing subsystem, the co-presence/
+social-tie graph suite, `latlng_to_h3`/`trajectory_to_od`,
+`compute_profiles`, `daily_location_lognormal_fit`, and the
+`fastmob.trajectory` interpolation/distance namespace. Updated 2026-07-24
+(added 17 rows: the `Positionfixes`/`Staypoints`/`Triplegs`/`Trips`/`Tours`/
+`Locations` trajectory hierarchy, `predict_transport_mode`,
+`calculate_modal_split`, `create_activity_flag`, `identify_locations`,
+`NextLocationPredictor`, `fastmob.trajectory.smooth`,
+`cluster_trajectory_shapes`/`cluster_trajectory_shapes_from_segments`,
+`od_desire_lines`, and `exploration_profiling`/
+`intermittance_and_degree_of_return` — closing four previously-flagged
+capability gaps: next-location prediction, transport-mode/activity
+inference, Kalman-filter smoothing, and the typed hierarchical trajectory
+model; picked up 10 new trackintel matches, 1 new HuMobi match, 1 new
+TransBigData match, 2 new Tracktable matches, and 1 new stplanr match, and
+made trackintel the 2nd-highest-coverage library in this comparison) from
+the `API_COVERAGE.md` files as they existed at that time. Re-run
 `scripts/build_api_comparison.py` after any library upgrade or
 `API_COVERAGE.md` regeneration to keep this current — the mapping itself
 lives in that script (`ROWS`), not in the CSV, so the CSV/MD are always

@@ -122,6 +122,8 @@ ROWS = [
 ("individual measure", "diversity", {}),
 ("individual measure", "fast_diversity", {}),
 ("individual measure", "compute_profiles", {}),
+("individual measure", "exploration_profiling", {}),
+("individual measure", "intermittance_and_degree_of_return", {}),
 ("individual measure", "jump_lengths_km", {}),
 ("individual measure", "radius_of_gyration_km", {}),
 
@@ -276,6 +278,18 @@ ROWS = [
     "Tracktable": "cluster_trajectories / compute_cluster_labels (DBSCAN over trajectories)",
     "MoveTK": "movetk::clustering::SubTrajectoryClustering",
 }),
+("preprocessing", "predict_transport_mode", {
+    "trackintel": "trackintel.analysis.predict_transport_mode / Triplegs.predict_transport_mode (exact name match; fastmob's own docstring cites trackintel's predict_transport_mode as its reference)",
+}),
+("preprocessing", "calculate_modal_split", {
+    "trackintel": "trackintel.analysis.calculate_modal_split / Triplegs.calculate_modal_split (exact name match)",
+}),
+("preprocessing", "create_activity_flag", {
+    "trackintel": "trackintel.analysis.create_activity_flag / Staypoints.create_activity_flag (exact name match; fastmob's own docstring cites trackintel's create_activity_flag as its reference)",
+}),
+("preprocessing", "identify_locations", {
+    "trackintel": "trackintel.analysis.location_identifier(method=\"FREQ\") / freq_method (per-user home/work labeling by visit frequency; fastmob's own docstring cites trackintel's location_identifier(method=\"FREQ\") as its reference)",
+}),
 ("preprocessing", "cdr_to_trips_df", {}),
 ("preprocessing", "cdr_to_visitation_df", {}),
 ("preprocessing", "trajectory_to_od", {
@@ -283,6 +297,51 @@ ROWS = [
 }),
 ("preprocessing", "latlng_to_h3", {
     "TransBigData": "geohash_encode (geohash grid code, not H3, but same row-level lat/lng -> spatial-cell-id purpose)",
+}),
+
+# ---- trajectory hierarchy (fastmob.core: Positionfixes -> Staypoints -> Triplegs/Locations
+# -> Trips -> Tours, mirroring trackintel's own identically-named model classes and
+# generate_* method names function-for-function) ----
+("trajectory hierarchy", "Positionfixes", {
+    "trackintel": "trackintel.model.positionfixes.Positionfixes (generate_staypoints, generate_triplegs -- same method names as fastmob's own)",
+}),
+("trajectory hierarchy", "Staypoints", {
+    "trackintel": "trackintel.model.staypoints.Staypoints (generate_locations, generate_trips, create_activity_flag -- same method names as fastmob's own)",
+}),
+("trajectory hierarchy", "Triplegs", {
+    "trackintel": "trackintel.model.triplegs.Triplegs (predict_transport_mode, calculate_modal_split, generate_trips -- same method names as fastmob's own)",
+}),
+("trajectory hierarchy", "Trips", {
+    "trackintel": "trackintel.model.trips.Trips / TripsDataFrame (generate_tours)",
+}),
+("trajectory hierarchy", "Tours", {
+    "trackintel": "trackintel.model.tours.Tours",
+}),
+("trajectory hierarchy", "Locations", {
+    "trackintel": "trackintel.model.locations.Locations",
+}),
+
+# ---- trajectory (fastmob.trajectory: interpolation + pairwise distance/similarity) ----
+("trajectory", "interpolate", {
+    "MoveTK": "movetk::interpolation::Interpolator<linear_interpolator_tag> / <kinematic_interpolator_tag> / RandomInterpolator (fastmob's method=\"linear\"/\"kinematic\"/\"random_walk\" port these three strategies directly; method=\"cubic_spline\" is fastmob's own addition, not from MoveTK)",
+    "PTRAIL": "Interpolation.interpolate_position (fastmob's method=\"linear\"/\"cubic_spline\"/\"kinematic\"/\"random_walk\" port all four of PTRAIL's own ip_type values directly)",
+}),
+("trajectory", "interpolate_at", {
+    "MovingPandas": "Trajectory.get_position_at / interpolate_position_at (fastmob's method=\"linear\"/\"nearest\" port get_position_at's method=\"interpolated\"/\"nearest\" directly)",
+}),
+("trajectory", "trajectory_distance", {
+    "MoveTK": "movetk::metric::Discrete_Frechet / Discrete_Hausdorff, movetk::similarity::LongestCommonSubSequence (fastmob's method=\"frechet\"/\"hausdorff\"/\"lcss\" port these three directly; MoveTK's own similarity/DynamicTimeWarping.h is a 0-byte stub in this checkout, so fastmob's method=\"dtw\" has no working MoveTK implementation to port from)",
+    "MovingPandas": "Trajectory.hausdorff_distance (Euclidean on planar/CRS units vs. fastmob's haversine great-circle distance)",
+    "trackintel": "geogr.calculate_distance_matrix(dist_metric=\"dtw\"/\"frechet\") (both delegate to the third-party similaritymeasures package, the same reference fastmob's own correctness tests validate method=\"dtw\"/\"frechet\" against)",
+}),
+("trajectory", "smooth", {
+    "TransBigData": "traj_smooth (\"Smooth Trajectory Using Kalman Filter\" -- same Kalman constant-velocity approach as fastmob's method=\"kalman_cv\")",
+}),
+("trajectory", "cluster_trajectory_shapes", {
+    "Tracktable": "applications.cluster.cluster_trajectories_shape (box-DBSCAN over a per-trajectory distance-geometry/cotravel feature vector, same shape-clustering concept as fastmob's own)",
+}),
+("trajectory", "cluster_trajectory_shapes_from_segments", {
+    "Tracktable": "applications.cluster.cluster_trajectories_shape (same underlying shape-clustering kernel, applied per pre-segmented group instead of per independent trajectory)",
 }),
 
 # ---- network (road/rail graph construction + routing) ----
@@ -303,6 +362,9 @@ ROWS = [
 }),
 ("network", "snap_locations_to_graph", {
     "TransBigData": "traj_mapmatch",
+}),
+("network", "od_desire_lines", {
+    "stplanr": "od_coords2line / od2line (\"Convert origin-destination coordinates into desire lines\" -- exact conceptual match)",
 }),
 ("network", "haversine_m_batch", {}),
 
@@ -334,6 +396,9 @@ ROWS = [
 ("model", "MarkovDiaryGenerator", {
     "scikit-mobility": "skmob.models.markov_diary_generator.MarkovDiaryGenerator",
     "HuMobi": "markovian_sequences_generator (sequence-level, not full diary model)",
+}),
+("model", "NextLocationPredictor", {
+    "HuMobi": "predictors.markov.MarkovChain (.move / .move_from_build; a working order-k Markov next-symbol predictor, distinct from humobi's own excluded/WIP humobi.models package)",
 }),
 ("model", "compute_distance_matrix", {
     "scikit-mobility": "skmob.models.gravity.compute_distance_matrix / skmob.models.sts_epr.compute_distance_matrix",
