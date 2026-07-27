@@ -508,6 +508,38 @@ ROWS = [
     "scikit-mobility": "skmob.core.trajectorydataframe.timezone_conversion",
     "trackintel": "preprocessing.util (timezone handling helpers)",
 }),
+
+# ---- visualization (fastmob.vis / fastmob_vis, optional: pip install fastmob[vis]) ----
+# fastmob.vis's ECDF/heatmap/mobility-law/motif/profile charts are
+# diagnostic-statistics plots with no direct equivalent elsewhere; only
+# plot_stvd_comparison (a spatial choropleth over a Leaflet basemap) has
+# genuine analogues, matched below against each library's general-purpose
+# map-plotting capability.
+("visualization", "plot_jump_lengths_ecdf", {}),
+("visualization", "plot_visits_frequency_ecdf", {}),
+("visualization", "plot_radius_of_gyration_ecdf", {}),
+("visualization", "plot_trip_duration_ecdf", {}),
+("visualization", "plot_dwell_time_ecdf", {}),
+("visualization", "plot_visit_purpose_distribution", {}),
+("visualization", "plot_visit_purpose_comparison", {}),
+("visualization", "plot_activity_transition_matrix", {}),
+("visualization", "plot_activity_transition_difference", {}),
+("visualization", "plot_daily_activity_distribution", {}),
+("visualization", "plot_daily_activity_difference", {}),
+("visualization", "plot_distance_frequency_law", {}),
+("visualization", "plot_lognormal_fits", {}),
+("visualization", "plot_truncated_powerlaw_fits", {}),
+("visualization", "plot_motif_literature_comparison", {}),
+("visualization", "plot_mobility_profiles", {}),
+("visualization", "plot_profile_metrics", {}),
+("visualization", "plot_stvd_comparison", {
+    "MovingPandas": "Trajectory.explore (GeoPandas/folium-leaflet map plot)",
+    "PyMove": "MoveDataFrameAbstractModel.plot_trajs (trajectory-on-map plotting)",
+    "scikit-mobility": "FlowDataFrame.plot_flows / TrajDataFrame.plot_trajectory (folium choropleth/point map)",
+    "trackintel": "trackintel.plot (positionfixes/staypoints/locations on a map)",
+    "Tracktable": "data_generators.heatmap_point.generate_heatmap_points (spatial density heatmap)",
+    "TransBigData": "visualization_data / visualization_od / plot_map (map-based data/OD visualization)",
+}),
 ]
 
 

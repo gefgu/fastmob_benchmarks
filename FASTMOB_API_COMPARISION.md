@@ -1,7 +1,7 @@
 # fastmob API Comparison — Stats
 
 Companion to [`FASTMOB_API_COMPARISION.csv`](FASTMOB_API_COMPARISION.csv):
-every public fastmob function/capability (160 rows, derived from
+every public fastmob function/capability (178 rows, derived from
 [`../fastmob/API_COVERAGE.md`](../fastmob/API_COVERAGE.md)) against its
 closest-match function in each of the 10 benchmark libraries in this repo.
 
@@ -50,8 +50,23 @@ python3 scripts/build_api_comparison.py
 
 ## Headline numbers
 
-- **160** fastmob functions/capabilities compared against **10** libraries
-  = **1,600** possible matches. **17** new rows this round: the typed
+- **178** fastmob functions/capabilities compared against **10** libraries
+  = **1,780** possible matches. **18** new rows this round: the
+  `fastmob.vis` visualization category (`plot_jump_lengths_ecdf` and 17
+  siblings — ECDF comparisons, activity/transition heatmaps, motif and
+  mobility-profile charts, visitation-law fit plots, and the H3-hex STVD
+  choropleth `plot_stvd_comparison`), added when the standalone `skmob-vis`
+  project was merged into the `fastmob` workspace as the optional
+  `fastmob-vis` crate/wheel (`pip install fastmob[vis]`). 17 of these 18
+  rows have **no match anywhere in the 10 libraries** — they're
+  diagnostic/statistical charts (ECDFs, JS-divergence-style transition
+  heatmaps, mobility-law fits) with no equivalent in a general-purpose
+  trajectory/GIS library. The one exception, `plot_stvd_comparison` (a
+  spatial choropleth over a Leaflet basemap), matched **6 of the 10**
+  libraries' general-purpose map-plotting capability — MovingPandas,
+  PyMove, scikit-mobility, trackintel, Tracktable, and TransBigData — tying
+  it for the widest match breadth of any row added since the initial CSV.
+- The previous round's **17** new rows (still reflected below): the typed
   `Positionfixes` → `Staypoints` → `Triplegs`/`Locations` → `Trips` → `Tours`
   trajectory hierarchy (6 classes), `predict_transport_mode`,
   `calculate_modal_split`, `create_activity_flag`, `identify_locations`,
@@ -60,45 +75,52 @@ python3 scripts/build_api_comparison.py
   `fastmob.network.od_desire_lines`, and two individual measures that were
   simply missing from a previous round (`exploration_profiling`,
   `intermittance_and_degree_of_return`).
-- **177** cells filled (**11.1%** overall fill rate). 15 of the 17 new rows
-  landed a real match — well above the 1.11 matches/row overall average —
-  and every one of those matches is **trackintel**, except
-  `NextLocationPredictor` (HuMobi), `fastmob.trajectory.smooth`
-  (TransBigData), `cluster_trajectory_shapes`/`_from_segments` (Tracktable),
-  and `od_desire_lines` (stplanr).
-- **53 / 160 (33%)** fastmob functions have **no match in any of the 10
+- **183** cells filled (**10.3%** overall fill rate, down slightly from
+  11.1% since 17 of the 18 new visualization rows landed no match at all).
+  Of the *previous* round's 17 new rows, 15 landed a real match — well
+  above the 1.11 matches/row average at the time — and every one of those
+  matches is **trackintel**, except `NextLocationPredictor` (HuMobi),
+  `fastmob.trajectory.smooth` (TransBigData),
+  `cluster_trajectory_shapes`/`_from_segments` (Tracktable), and
+  `od_desire_lines` (stplanr).
+- **70 / 178 (39.3%)** fastmob functions have **no match in any of the 10
   libraries** — these are where fastmob's API is most distinctive.
-- **trackintel is the headline mover of this round**: it jumps from 6th
-  place (9/143, 6.3%) to **2nd place, 19/160 (11.9%)** — overtaking both
-  HuMobi and TransBigData — entirely because fastmob's new trajectory
-  hierarchy is a direct, function-for-function port of trackintel's own
+- **trackintel is still the headline mover overall**: it jumped from 6th
+  place (9/143, 6.3%) to **2nd place** in the previous round and now sits at
+  **20/178 (11.2%)** (+1 from this round's `plot_stvd_comparison` match) —
+  overtaking both HuMobi and TransBigData — entirely because fastmob's new
+  trajectory hierarchy is a direct, function-for-function port of
+  trackintel's own
   `Positionfixes`/`Staypoints`/`Triplegs`/`Trips`/`Tours`/`Locations` model,
   down to matching `generate_staypoints`/`generate_triplegs`/
   `generate_locations`/`generate_trips`/`generate_tours` method names and
   `predict_transport_mode`/`calculate_modal_split`/`create_activity_flag`
   method names on the fastmob side.
-- **scikit-mobility (skmob)** still matches **75 / 160 (46.9%)** — by far
+- **scikit-mobility (skmob)** still matches **76 / 178 (42.7%)** — by far
   the highest, unsurprising since fastmob's naming and module layout
   deliberately mirror skmob's (see `../fastmob/README.md`: fastmob is
   positioned as a Rust-accelerated, backend-agnostic skmob-alike). skmob has
   no typed trajectory-hierarchy, transport-mode, or next-location-prediction
-  API at all, so none of the 17 new rows picked up a skmob match — this
-  round's growth is entirely in directions skmob itself doesn't cover.
+  API at all, so none of the previous round's 17 new rows picked up a skmob
+  match. This round's `plot_stvd_comparison` is the one exception —
+  scikit-mobility's own folium-based `plot_flows`/`plot_trajectory` are a
+  genuine (loose) analogue for a spatial choropleth/map chart, so it's the
+  first visualization-category row with any skmob match at all.
 
 ## Coverage per library
 
 | Library | Matches | Coverage |
 |---|---:|---:|
-| scikit-mobility | 75 / 160 | 46.9% |
-| trackintel | 19 / 160 | 11.9% |
-| HuMobi | 17 / 160 | 10.6% |
-| TransBigData | 15 / 160 | 9.4% |
-| MovingPandas | 11 / 160 | 6.9% |
-| MoveTK | 10 / 160 | 6.2% |
-| Tracktable | 9 / 160 | 5.6% |
-| stplanr | 8 / 160 | 5.0% |
-| PyMove | 7 / 160 | 4.4% |
-| PTRAIL | 6 / 160 | 3.8% |
+| scikit-mobility | 76 / 178 | 42.7% |
+| trackintel | 20 / 178 | 11.2% |
+| HuMobi | 17 / 178 | 9.6% |
+| TransBigData | 16 / 178 | 9.0% |
+| MovingPandas | 12 / 178 | 6.7% |
+| MoveTK | 10 / 178 | 5.6% |
+| Tracktable | 10 / 178 | 5.6% |
+| stplanr | 8 / 178 | 4.5% |
+| PyMove | 8 / 178 | 4.5% |
+| PTRAIL | 6 / 178 | 3.4% |
 
 **Read this carefully**: a low score is not a quality judgment. PTRAIL
 scores low because it's **narrowly scoped by design** (kinematic/temporal
@@ -137,6 +159,7 @@ citations in several of these functions' own docstrings).
 | network (road/rail graph + routing, `od_desire_lines`) | 8 | 8.8% |
 | collective measure | 22 | 6.4% |
 | evaluation / statistics | 23 | 3.9% |
+| visualization (`fastmob.vis` / optional `fastmob[vis]`) | 18 | 3.3% |
 | motif / activity | 8 | 1.2% |
 | visitation-law fitting | 8 | 0.0% |
 
@@ -158,10 +181,15 @@ category (1.2%)** despite gaining trackintel-adjacent rows this round —
 category (they operate on `Staypoints`/`Locations`, not on visit/motif
 tables), so the motif-discovery suite itself (daily motifs, activity
 transition matrices, purpose distributions) remains fastmob/skmob-only.
+**The new "visualization" category lands at 3.3%** — 17 of its 18 rows are
+diagnostic/statistical ECharts charts with no analogue anywhere in this
+set, and the category's entire non-zero coverage comes from one row,
+`plot_stvd_comparison`, matching 6 of the 10 libraries' general-purpose
+map-plotting capability (see "Where fastmob overlaps most" below).
 
 ## Where fastmob is most distinctive (zero matches in any of the 10 libraries)
 
-53 functions, clustering into six clear groups:
+70 functions, clustering into seven clear groups:
 
 1. **The Jensen-Shannon-divergence / Wasserstein-distance evaluation suite**
    (17 functions: `jensen_shannon_divergence`, `wasserstein_distance`, and
@@ -207,6 +235,25 @@ transition matrices, purpose distributions) remains fastmob/skmob-only.
    but over real road/rail network distance (via `fastmob.network.RoadNetwork`)
    instead of Haversine straight-line distance. No library in this set
    offers a network-distance-aware variant of any individual measure.
+7. **Diagnostic/statistical visualization charts** (17 functions:
+   `plot_jump_lengths_ecdf`, `plot_visits_frequency_ecdf`,
+   `plot_radius_of_gyration_ecdf`, `plot_trip_duration_ecdf`,
+   `plot_dwell_time_ecdf`, `plot_visit_purpose_distribution`,
+   `plot_visit_purpose_comparison`, `plot_activity_transition_matrix`,
+   `plot_activity_transition_difference`, `plot_daily_activity_distribution`,
+   `plot_daily_activity_difference`, `plot_distance_frequency_law`,
+   `plot_lognormal_fits`, `plot_truncated_powerlaw_fits`,
+   `plot_motif_literature_comparison`, `plot_mobility_profiles`,
+   `plot_profile_metrics`) — the `fastmob.vis` / `fastmob-vis` (optional
+   `fastmob[vis]`) ECDF comparisons, activity/transition heatmaps,
+   mobility-law fit plots, motif-literature comparisons, and mobility-profile
+   scatter/box plots. These visualize the same distinctive measures/models
+   fastmob already has no match for elsewhere in groups 1–5 above, so it's
+   unsurprising the charts themselves are equally unmatched — no other
+   library in this set renders an ECDF comparison, a JS-divergence-style
+   activity-transition heatmap, or a motif-literature comparison chart. The
+   one visualization row *not* in this group, `plot_stvd_comparison`, is
+   covered separately in "Where fastmob overlaps most" below.
 
 Plus a handful of one-offs: `mean_area_volume`, `diversity`,
 `fast_diversity`, `od_metrics_per_area`, `compute_profiles`
@@ -223,15 +270,21 @@ primitive used by the network module) — expected to be unmatched, not gaps.
 
 Functions matched by **4 or more** of the 10 libraries — i.e., operations
 essentially every mobility/trajectory library reinvents in some form.
-Unchanged this round — none of the 17 new rows reached this breadth, since
-every one of them is either trackintel-only or matched by exactly one other
-single library:
+Unchanged from the previous round — none of that round's 17 new rows
+reached this breadth, since every one of them was either trackintel-only or
+matched by exactly one other single library. This round adds exactly one
+new entry: `plot_stvd_comparison`, tying `filter` for third place —
+despite being brand new, it's the *widest*-matched row of any added since
+the initial CSV, because "plot something on a map" turns out to be a
+near-universal capability even though fastmob's own specific
+choropleth/STVD framing of it isn't:
 
 | fastmob function | # libraries matching | Libraries |
 |---|---:|---|
 | `jump_lengths` | 8 | HuMobi, MovingPandas, PTRAIL, scikit-mobility, trackintel, Tracktable, TransBigData, MoveTK |
 | `stay_locations` | 7 | HuMobi, MovingPandas, PyMove, scikit-mobility, trackintel, TransBigData, MoveTK |
 | `filter` | 6 | MovingPandas, PTRAIL, PyMove, scikit-mobility, trackintel, MoveTK |
+| `plot_stvd_comparison` | 6 | MovingPandas, PyMove, scikit-mobility, trackintel, Tracktable, TransBigData |
 | `compress` | 5 | MovingPandas, PTRAIL, PyMove, scikit-mobility, MoveTK |
 | `distance_straight_line` | 4 | MovingPandas, PTRAIL, scikit-mobility, Tracktable |
 | `radius_of_gyration` | 4 | HuMobi, scikit-mobility, trackintel, Tracktable |
@@ -245,27 +298,31 @@ Point-to-point distance (`jump_lengths`) and stop/stay detection
 this whole domain — every library that does anything with raw GPS points
 implements some version of both.
 
-Distribution of match breadth across all 160 rows:
+Distribution of match breadth across all 178 rows:
 
 | Matched by N libraries | # of fastmob functions |
 |---:|---:|
-| 0 | 53 |
+| 0 | 70 |
 | 1 | 74 |
 | 2 | 16 |
 | 3 | 7 |
 | 4 | 6 |
 | 5 | 1 |
-| 6 | 1 |
+| 6 | 2 |
 | 7 | 1 |
 | 8 | 1 |
 
 Most fastmob functions (74) are matched by exactly **one** other library.
-46 of the 75 skmob matches have **no corroborating match anywhere else**,
+46 of the 76 skmob matches have **no corroborating match anywhere else**,
 underscoring that fastmob's API surface is fundamentally "skmob's API,
 accelerated" rather than a lowest-common-denominator across the field. The
-17 new rows all landed in the 0-1 buckets (15 with exactly one match, 2
-with none) — none reached 2+ libraries, since the trajectory-hierarchy
-concept these rows represent is trackintel's alone among this set of 10.
+previous round's 17 new rows all landed in the 0-1 buckets (15 with exactly
+one match, 2 with none) — none reached 2+ libraries, since the
+trajectory-hierarchy concept those rows represent is trackintel's alone
+among this set of 10. This round's 18 new visualization rows split more
+extremely: 17 with zero matches (bucket 0) and exactly one,
+`plot_stvd_comparison`, landing straight in the 6-library bucket — no
+visualization row landed anywhere in between.
 
 ## What fastmob is missing (capabilities the other libraries have, that fastmob doesn't)
 
@@ -275,7 +332,7 @@ section is the reverse: real, distinct analytical capabilities that appear
 in one or more of the 10 libraries with **no fastmob equivalent at all** —
 not just a differently-named version of something fastmob already does.
 Found by reviewing each library's full `API_COVERAGE.md` (not just the rows
-already captured in the CSV) for whole feature areas outside fastmob's 160
+already captured in the CSV) for whole feature areas outside fastmob's 178
 functions.
 
 ### Scale: how much of each library goes beyond fastmob's scope
@@ -296,28 +353,31 @@ fastmob row:
 
 | Library | Functions/classes/methods documented | Matched to a fastmob function | Outside fastmob's scope | Matched fraction |
 |---|---:|---:|---:|---:|
-| Tracktable | 414 | 9 | 405 | 2.2% |
-| PyMove | 341 | 7 | 334 | 2.1% |
-| scikit-mobility | 180 | 75 | 105 | 41.7% |
-| MovingPandas | 170 | 11 | 159 | 6.5% |
+| Tracktable | 414 | 10 | 404 | 2.4% |
+| PyMove | 341 | 8 | 333 | 2.3% |
+| scikit-mobility | 180 | 76 | 104 | 42.2% |
+| MovingPandas | 170 | 12 | 158 | 7.1% |
 | HuMobi | 122 | 17 | 105 | 13.9% |
 | MoveTK | 118 (classes/structs) | 10 | 108 | 8.5% |
-| trackintel | 109 | 19 | 90 | 17.4% |
+| trackintel | 109 | 20 | 89 | 18.3% |
 | PTRAIL | 104 | 6 | 98 | 5.8% |
-| TransBigData | 98 | 15 | 83 | 15.3% |
+| TransBigData | 98 | 16 | 82 | 16.3% |
 | stplanr | 76 (R, exported functions only) | 8 | 68 | 10.5% |
 
 Take the raw counts as a rough scale indicator, not a precise gap count —
 even post-dedup, each library's total still includes visualization
 helpers and other surface that doesn't map to a distinct fastmob-shaped
-capability. The categories below are the actual substance behind these
+capability (though, since `fastmob.vis` shipped, a handful of those
+visualization helpers now *do* map to one — see `plot_stvd_comparison`
+above). The categories below are the actual substance behind these
 numbers. By *matched fraction* (matches / total documented),
-scikit-mobility leads overwhelmingly (75/180 ≈ 41.7%, expected given
-fastmob's naming mirrors it directly); **trackintel now ranks 2nd (19/109
-≈ 17.4%)** — ahead of TransBigData (15.3%) and every other comparison
+scikit-mobility leads overwhelmingly (76/180 ≈ 42.2%, expected given
+fastmob's naming mirrors it directly); **trackintel still ranks 2nd (20/109
+≈ 18.3%)** — ahead of TransBigData (16.3%) and every other comparison
 library, and *more* pronounced than before dedup (14.6%), since removing
 trackintel's own repeated `to_csv`/`to_postgis`/`__init__` boilerplate
-shrank its denominator faster than its (unaffected) numerator.
+shrank its denominator faster than its (unaffected pre-`fastmob.vis`)
+numerator.
 
 ### A note on deduplication
 
@@ -544,16 +604,17 @@ narrower rather than absent.
 
 ## How fastmob compares to the rest of the literature
 
-fastmob documents **160** distinct public functions/classes. Summed across
-the 10 comparison libraries, *after* deduplication, there are **1,732**
-distinct documented items — an average of **173 per library**. By that
-measure fastmob sits in the middle of the pack, not at the bottom:
+fastmob documents **178** distinct public functions/classes (of which 18
+are the optional `fastmob.vis` visualization category — see below). Summed
+across the 10 comparison libraries, *after* deduplication, there are
+**1,732** distinct documented items — an average of **173 per library**. By
+that measure fastmob sits in the middle of the pack, not at the bottom:
 
 | Tier | Libraries | Deduplicated size |
 |---|---|---:|
 | Broad general-purpose toolkits | Tracktable, PyMove | 414, 341 |
 | Mid-sized general mobility/trajectory frameworks | scikit-mobility, MovingPandas | 180, 170 |
-| **fastmob** | — | **160** |
+| **fastmob** | — | **178** |
 | Narrowly-scoped or specialist libraries | HuMobi, MoveTK, trackintel, PTRAIL, TransBigData, stplanr | 122, 118, 109, 104, 98, 76 |
 
 Before deduplication, Tracktable's raw count (683) made fastmob look like a
@@ -579,12 +640,17 @@ Two design choices explain the rest of the gap that remains:
    algorithms** that MovingPandas, PTRAIL, and MoveTK implement as ~18
    separate classes between them. A per-class count undercounts fastmob's
    real algorithmic coverage relative to those libraries.
-2. **fastmob doesn't reimplement generic dataframe/I/O/visualization
-   boilerplate.** It stays on top of Narwhals/pandas/polars directly
-   instead of building its own GeoDataFrame subclass per hierarchy level,
-   so it never needed the `to_csv`/`to_postgis`/`validate`/`spatial_filter`
-   overrides that make up a meaningful fraction of trackintel's and
-   scikit-mobility's own (still-real, still-legitimate) documented surface.
+2. **fastmob doesn't reimplement generic dataframe/I/O boilerplate.** It
+   stays on top of Narwhals/pandas/polars directly instead of building its
+   own GeoDataFrame subclass per hierarchy level, so it never needed the
+   `to_csv`/`to_postgis`/`validate`/`spatial_filter` overrides that make up
+   a meaningful fraction of trackintel's and scikit-mobility's own
+   (still-real, still-legitimate) documented surface. This point used to
+   extend to visualization too, before `fastmob.vis` shipped as an optional
+   add-on — fastmob still doesn't reimplement each library's *generic*
+   plotting glue (folium/matplotlib boilerplate), but it does now have its
+   own, distinctive ECharts-based charting surface, counted in the 18
+   visualization rows above.
 
 Where fastmob *does* trail the field is genuine, not a counting artifact —
 see "What fastmob is missing" above: database-backed I/O, 3D/altitude and
@@ -592,18 +658,19 @@ generic feature-vector domains, a bundled geographic gazetteer and
 general-purpose spatial indexing, and transit-schedule-specific tooling are
 real capability gaps, concentrated in the two broad-toolkit libraries
 (Tracktable, PyMove) and, for the I/O gap specifically, trackintel. Against
-that, fastmob's **53** zero-match functions (the JS-divergence/Wasserstein
+that, fastmob's **70** zero-match functions (the JS-divergence/Wasserstein
 evaluation suite, visitation-law power-law fitting, motif discovery,
-co-presence social-graph inference) are analytical capabilities that exist
-*nowhere else* in this set of 10 libraries — the trade fastmob has made is
-narrower infrastructure for deeper, more specialized analysis.
+co-presence social-graph inference, and now the `fastmob.vis` diagnostic
+charts) are analytical capabilities that exist *nowhere else* in this set
+of 10 libraries — the trade fastmob has made is narrower infrastructure for
+deeper, more specialized analysis.
 
 **In one sentence:** fastmob is not a small library punching above its
 weight against giants — it's a mid-sized, non-redundant, Rust-accelerated
 measures/models library whose closest relatives by real overlap are
-scikit-mobility (its direct ancestor, 41.7% of skmob's surface matched)
-and, since this round, trackintel (17.4% of trackintel's surface matched,
-via the new trajectory hierarchy) — while the libraries that dwarf it in
+scikit-mobility (its direct ancestor, 42.2% of skmob's surface matched)
+and, since a previous round, trackintel (18.3% of trackintel's surface
+matched, via the trajectory hierarchy) — while the libraries that dwarf it in
 raw size mostly do so with compiled/boilerplate surface area that isn't
 comparable capability at all.
 
@@ -656,6 +723,19 @@ total across the 10 libraries from 2,098 to 1,732 items; the 160
 fastmob-side rows and their matches are unaffected, only the "Scale" table
 and the new "How fastmob compares to the rest of the literature" section
 changed) from the `API_COVERAGE.md` files as they existed at that time.
+Updated again 2026-07-24 (added 18 rows: the `fastmob.vis` visualization
+category, when the standalone `skmob-vis` project was merged into the
+`fastmob` Cargo workspace as the optional `fastmob-vis` crate/wheel
+(`pip install fastmob[vis]`) — 17 ECDF/heatmap/mobility-law/motif/profile
+diagnostic charts with no match anywhere in the 10 libraries, plus
+`plot_stvd_comparison`, an H3-hex Leaflet choropleth that matched 6 of the
+10 libraries' general-purpose map-plotting capability (MovingPandas,
+PyMove, scikit-mobility, trackintel, Tracktable, TransBigData) — the widest
+match breadth of any row added since the initial CSV; also added
+`fastmobvis/API_COVERAGE.md` in this repo via `scripts/gen_api_doc.py
+fastmob_vis fastmobvis/API_COVERAGE.md`, and regenerated
+`../fastmob/API_COVERAGE.md` to include the new `fastmob.vis` module) from
+the `API_COVERAGE.md` files as they existed at that time.
 Re-run `scripts/build_api_comparison.py` after any library upgrade or
 `API_COVERAGE.md` regeneration to keep this current — the mapping itself
 lives in that script (`ROWS`), not in the CSV, so the CSV/MD are always

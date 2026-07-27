@@ -159,3 +159,21 @@ get_dataset_info,,,,,skmob.data.load.get_dataset_info,,,,,,dataset loading
 is_arrow_backed,,,,,,,,,,,utility
 sort_by_uid_and_datetime,,,,"MoveDataFrame.sort_values (generic pandas override, not mobility-specific)",skmob.core.trajectorydataframe.sort_by_uid_and_datetime,,,,,,utility
 timezone_conversion,,,,,skmob.core.trajectorydataframe.timezone_conversion,,preprocessing.util (timezone handling helpers),,,,utility
+plot_jump_lengths_ecdf,,,,,,,,,,,visualization
+plot_visits_frequency_ecdf,,,,,,,,,,,visualization
+plot_radius_of_gyration_ecdf,,,,,,,,,,,visualization
+plot_trip_duration_ecdf,,,,,,,,,,,visualization
+plot_dwell_time_ecdf,,,,,,,,,,,visualization
+plot_visit_purpose_distribution,,,,,,,,,,,visualization
+plot_visit_purpose_comparison,,,,,,,,,,,visualization
+plot_activity_transition_matrix,,,,,,,,,,,visualization
+plot_activity_transition_difference,,,,,,,,,,,visualization
+plot_daily_activity_distribution,,,,,,,,,,,visualization
+plot_daily_activity_difference,,,,,,,,,,,visualization
+plot_distance_frequency_law,,,,,,,,,,,visualization
+plot_lognormal_fits,,,,,,,,,,,visualization
+plot_truncated_powerlaw_fits,,,,,,,,,,,visualization
+plot_motif_literature_comparison,,,,,,,,,,,visualization
+plot_mobility_profiles,,,,,,,,,,,visualization
+plot_profile_metrics,,,,,,,,,,,visualization
+plot_stvd_comparison,,Trajectory.explore (GeoPandas/folium-leaflet map plot),,MoveDataFrameAbstractModel.plot_trajs (trajectory-on-map plotting),FlowDataFrame.plot_flows / TrajDataFrame.plot_trajectory (folium choropleth/point map),,trackintel.plot (positionfixes/staypoints/locations on a map),data_generators.heatmap_point.generate_heatmap_points (spatial density heatmap),visualization_data / visualization_od / plot_map (map-based data/OD visualization),,visualization
