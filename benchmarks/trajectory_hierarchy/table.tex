@@ -1,0 +1,51 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime performance benchmark comparing Trackintel and Fastkit-Mobility across data generation methods.}
+\label{tab:performance_benchmark}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Generation Step} & \textbf{Input $\rightarrow$ Output} & \textbf{Trackintel (s)} & \textbf{Fastkit-Mobility (s)} & \textbf{Speedup} \\
+\midrule
+\texttt{generate\_staypoints}   & Positionfixes $\rightarrow$ Staypoints                & 329.6404 & 1.3055 & \textbf{252.5$\times$} \\
+\texttt{create\_activity\_flag} & Staypoints $\rightarrow$ Staypoints (activity flag)   & 0.0004   & 0.0033 & 0.1$\times$\textsuperscript{a} \\
+\texttt{generate\_locations}    & Staypoints $\rightarrow$ Staypoints + Locations       & 0.4096   & 0.1478 & \textbf{2.8$\times$} \\
+\texttt{generate\_triplegs}     & Positionfixes + Staypoints $\rightarrow$ Triplegs     & 233.8169 & 12.3551 & \textbf{18.9$\times$}\textsuperscript{b} \\
+\texttt{generate\_trips}        & Triplegs + Staypoints $\rightarrow$ Trips             & 7.6577   & 0.0209 & \textbf{367.0$\times$}\textsuperscript{b} \\
+\texttt{generate\_tours}        & Trips + Staypoints $\rightarrow$ Tours                & crashed\textsuperscript{c} & 0.0179 & n/a \\
+\midrule
+\textbf{Total (5 stages, excl.\ tours)} & Positionfixes $\rightarrow$ Trips             & 571.5250 & 13.8325 & \textbf{41.3$\times$} \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Measured on the real GeoLife GPS-trajectory dataset at its full
+scale: all 182 real users, 24{,}876{,}978 positionfixes, dense continuous tracking (points
+every 1--5 seconds) -- the largest tier of a 4-tier user-count sweep (5/20/60/182 users), not
+a synthetic or replicated dataset. Both libraries ran the identical 6-stage hierarchy
+(Positionfixes $\rightarrow$ Staypoints $\rightarrow$ Triplegs/Locations $\rightarrow$ Trips
+$\rightarrow$ Tours) with explicitly matched stop-detection parameters (100\,m / 20\,min
+stop radius/duration, 15\,min gap threshold, 100\,m location-clustering radius) so that unit
+and default differences between the two APIs would not bias the comparison. Each numeric
+cell is the mean of 3 timed in-process repetitions (1 untimed warmup call excluded) via
+\texttt{time.perf\_counter()}, not a subprocess/hyperfine measurement; Fastkit-Mobility's
+pandas backend is shown (its Polars backend is faster still on every stage but
+\texttt{generate\_locations}). Staypoint counts agreed closely between libraries at this
+scale (Trackintel: 4{,}165; Fastkit-Mobility: 4{,}162), a cross-validation signal that the
+two stop-detection algorithms agree semantically once parameters are aligned.
+\textsuperscript{a}\,Sub-millisecond stage for both libraries; at this magnitude the number
+is dominated by per-call/dispatch overhead rather than real compute and should not be read
+as a meaningful direction-of-speedup result.
+\textsuperscript{b}\,Fastkit-Mobility's \texttt{generate\_triplegs} does not yet implement
+gap-based tripleg splitting (a currently unimplemented, explicitly documented feature), so
+at this scale it returns 4{,}086 triplegs/trips versus Trackintel's 38{,}388/38{,}378 -- the
+two libraries are not doing equivalent amounts of work on this dataset, so these two
+speedups reflect less work done, not purely faster execution of the same task.
+\textsuperscript{c}\,Trackintel's \texttt{generate\_tours} raised an internal
+\texttt{AssertionError} (\texttt{dtype of started\_at is object but has to be datetime64 and
+timezone aware}, from Trackintel's own \texttt{Tours.validate()}) at every tier of 20 users
+or more in this sweep; it only completed successfully at the smallest, 5-user tier. This
+table's Total row therefore excludes \texttt{generate\_tours} for both libraries so the
+comparison is on equal footing.}
+\end{minipage}
+\end{table}
