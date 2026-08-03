@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime benchmark for presorted privacy-attack inputs.}
+\label{tab:privacy_comparison_presorted}
+\begin{tabular}{lllll}
+\toprule
+\textbf{Attack} & \textbf{scikit-mobility min/avg s} & \textbf{Fastmob pandas min/avg s} & \textbf{Fastmob polars min/avg s} & \textbf{Fastmob speedup} \\
+\midrule
+location\_kl2 & 97.2676 / 97.4421 & 0.0174 / 0.0265 & 0.0150 / 0.0312 & 6504.8x \\
+location\_sequence\_kl2 & 16.6533 / 16.6936 & 0.0195 / 0.0223 & 0.0174 / 0.0178 & 959.5x \\
+location\_time\_kl2 & 100.7144 / 100.8879 & 0.0406 / 0.0434 & 0.0357 / 0.0378 & 2823.7x \\
+unique\_location\_kl2 & 26.5481 / 26.6700 & 0.0319 / 0.0369 & 0.0334 / 0.0345 & 833.2x \\
+location\_frequency\_kl2 & 33.2110 / 33.2244 & 0.0308 / 0.0331 & 0.0275 / 0.0281 & 1205.7x \\
+location\_probability\_kl2 & 26.0844 / 26.0980 & 0.0286 / 0.0296 & 0.0244 / 0.0251 & 1067.1x \\
+location\_proportion\_kl2 & 38.2023 / 38.2370 & 0.0373 / 0.0410 & 0.0372 / 0.0382 & 1027.4x \\
+home\_work & 7.9046 / 8.6718 & 0.0213 / 0.0223 & 0.0104 / 0.0168 & 761.4x \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Each cell is the minimum / average profiler-free operation-only time across timed rounds after warm-up. \texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker is assumed to know 2 of the target's location/time observations); \texttt{home\_work} has no knowledge-length variant. This table uses Fastmob's presorted input path; scikit-mobility uses a prebuilt TrajDataFrame. Speedup is scikit-mobility's minimum time divided by the fastest successful Fastmob backend's minimum time. Peak memory, measured separately via Memray, was under 2\,MB for every attack / backend / input combination and is omitted from the table.}
+\end{minipage}
+\end{table}

@@ -1,32 +1,24 @@
 \begin{table}[htbp]
 \scriptsize
 \centering
-\caption{Runtime benchmark for privacy-attack inputs, indexed and presorted.}
-\label{tab:privacy_comparison}
-\begin{tabular}{llllll}
+\caption{Runtime benchmark for indexed privacy-attack inputs.}
+\label{tab:privacy_comparison_indexed}
+\begin{tabular}{lllll}
 \toprule
-\textbf{Attack} & \textbf{Input} & \textbf{scikit-mobility s} & \textbf{Fastmob pandas s} & \textbf{Fastmob polars s} & \textbf{Fastmob speedup} \\
+\textbf{Attack} & \textbf{scikit-mobility min/avg s} & \textbf{Fastmob pandas min/avg s} & \textbf{Fastmob polars min/avg s} & \textbf{Fastmob speedup} \\
 \midrule
-location\_kl2 & indexed & 97.6091 & 0.0171 & 0.0176 & 5707.6x \\
-location\_kl2 & presorted & 97.2676 & 0.0174 & 0.0150 & 6504.8x \\
-location\_sequence\_kl2 & indexed & 17.0599 & 0.0290 & 0.0212 & 803.5x \\
-location\_sequence\_kl2 & presorted & 16.6533 & 0.0195 & 0.0174 & 959.5x \\
-location\_time\_kl2 & indexed & 101.6299 & 0.0377 & 0.0371 & 2740.7x \\
-location\_time\_kl2 & presorted & 100.7144 & 0.0406 & 0.0357 & 2823.7x \\
-unique\_location\_kl2 & indexed & 26.9167 & 0.0348 & 0.0337 & 797.8x \\
-unique\_location\_kl2 & presorted & 26.5481 & 0.0319 & 0.0334 & 833.2x \\
-location\_frequency\_kl2 & indexed & 33.3404 & 0.0319 & 0.0287 & 1162.2x \\
-location\_frequency\_kl2 & presorted & 33.2110 & 0.0308 & 0.0275 & 1205.7x \\
-location\_probability\_kl2 & indexed & 26.1571 & 0.0282 & 0.0256 & 1023.6x \\
-location\_probability\_kl2 & presorted & 26.0844 & 0.0286 & 0.0244 & 1067.1x \\
-location\_proportion\_kl2 & indexed & 38.4335 & 0.0382 & 0.0374 & 1027.6x \\
-location\_proportion\_kl2 & presorted & 38.2023 & 0.0373 & 0.0372 & 1027.4x \\
-home\_work & indexed & 8.7971 & 0.0207 & 0.0173 & 507.8x \\
-home\_work & presorted & 7.9046 & 0.0213 & 0.0104 & 761.4x \\
+location\_kl2 & 97.6091 / 97.9018 & 0.0171 / 0.0281 & 0.0176 / 0.0295 & 5707.6x \\
+location\_sequence\_kl2 & 17.0599 / 17.0866 & 0.0290 / 0.0311 & 0.0212 / 0.0229 & 803.5x \\
+location\_time\_kl2 & 101.6299 / 101.8856 & 0.0377 / 0.0428 & 0.0371 / 0.0376 & 2740.7x \\
+unique\_location\_kl2 & 26.9167 / 26.9650 & 0.0348 / 0.0399 & 0.0337 / 0.0346 & 797.8x \\
+location\_frequency\_kl2 & 33.3404 / 33.4505 & 0.0319 / 0.0335 & 0.0287 / 0.0291 & 1162.2x \\
+location\_probability\_kl2 & 26.1571 / 26.1803 & 0.0282 / 0.0302 & 0.0256 / 0.0269 & 1023.6x \\
+location\_proportion\_kl2 & 38.4335 / 38.7087 & 0.0382 / 0.0419 & 0.0374 / 0.0381 & 1027.6x \\
+home\_work & 8.7971 / 9.3181 & 0.0207 / 0.0228 & 0.0173 / 0.0180 & 507.8x \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{\linewidth}
 \vspace{1ex}
-\footnotesize{\textit{Note:} Timings are the minimum profiler-free operation-only measurements after warm-up. \texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker is assumed to know 2 of the target's location/time observations); \texttt{home\_work} has no knowledge-length variant. \emph{Indexed} is Fastmob's default input path; \emph{presorted} is Fastmob's presorted fast path; scikit-mobility uses a prebuilt TrajDataFrame in both rows. Speedup is scikit-mobility time divided by the fastest successful Fastmob backend. Peak memory, measured separately via Memray, was under 2\,MB for every attack / backend / input combination and is omitted from the table.}
+\footnotesize{\textit{Note:} Each cell is the minimum / average profiler-free operation-only time across timed rounds after warm-up. \texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker is assumed to know 2 of the target's location/time observations); \texttt{home\_work} has no knowledge-length variant. This table uses Fastmob's indexed input path; scikit-mobility uses a prebuilt TrajDataFrame. Speedup is scikit-mobility's minimum time divided by the fastest successful Fastmob backend's minimum time. Peak memory, measured separately via Memray, was under 2\,MB for every attack / backend / input combination and is omitted from the table.}
 \end{minipage}
 \end{table}

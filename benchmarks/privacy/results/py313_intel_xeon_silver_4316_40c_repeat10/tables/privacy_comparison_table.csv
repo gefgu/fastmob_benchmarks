@@ -1,17 +1,9 @@
-attack,input,skmob,fastmob_pandas,fastmob_polars,speedup
-location_kl2,indexed,97.6091,0.0171,0.0176,5707.6x
-location_kl2,presorted,97.2676,0.0174,0.0150,6504.8x
-location_sequence_kl2,indexed,17.0599,0.0290,0.0212,803.5x
-location_sequence_kl2,presorted,16.6533,0.0195,0.0174,959.5x
-location_time_kl2,indexed,101.6299,0.0377,0.0371,2740.7x
-location_time_kl2,presorted,100.7144,0.0406,0.0357,2823.7x
-unique_location_kl2,indexed,26.9167,0.0348,0.0337,797.8x
-unique_location_kl2,presorted,26.5481,0.0319,0.0334,833.2x
-location_frequency_kl2,indexed,33.3404,0.0319,0.0287,1162.2x
-location_frequency_kl2,presorted,33.2110,0.0308,0.0275,1205.7x
-location_probability_kl2,indexed,26.1571,0.0282,0.0256,1023.6x
-location_probability_kl2,presorted,26.0844,0.0286,0.0244,1067.1x
-location_proportion_kl2,indexed,38.4335,0.0382,0.0374,1027.6x
-location_proportion_kl2,presorted,38.2023,0.0373,0.0372,1027.4x
-home_work,indexed,8.7971,0.0207,0.0173,507.8x
-home_work,presorted,7.9046,0.0213,0.0104,761.4x
+attack,skmob,fastmob_pandas,fastmob_polars,speedup
+location_kl2,97.6091 / 97.9018,0.0171 / 0.0281,0.0176 / 0.0295,5707.6x
+location_sequence_kl2,17.0599 / 17.0866,0.0290 / 0.0311,0.0212 / 0.0229,803.5x
+location_time_kl2,101.6299 / 101.8856,0.0377 / 0.0428,0.0371 / 0.0376,2740.7x
+unique_location_kl2,26.9167 / 26.9650,0.0348 / 0.0399,0.0337 / 0.0346,797.8x
+location_frequency_kl2,33.3404 / 33.4505,0.0319 / 0.0335,0.0287 / 0.0291,1162.2x
+location_probability_kl2,26.1571 / 26.1803,0.0282 / 0.0302,0.0256 / 0.0269,1023.6x
+location_proportion_kl2,38.4335 / 38.7087,0.0382 / 0.0419,0.0374 / 0.0381,1027.6x
+home_work,8.7971 / 9.3181,0.0207 / 0.0228,0.0173 / 0.0180,507.8x
