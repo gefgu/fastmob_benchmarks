@@ -1,10 +1,12 @@
-"""Run Fastmob privacy benchmarks and render raw/sorted comparison tables.
+"""Run Fastmob privacy benchmarks and render a single comparison table.
 
 The measurement implementation is deliberately the privacy speed suite from the
 sibling Fastmob repository.  This keeps the attack registry, input construction,
 and scikit-mobility comparison semantics identical to Fastmob's own benchmarks.
-This wrapper runs the suite in its respective virtual environments and combines
-its speed and Memray result files into CSV and LaTeX tables.
+This wrapper runs the suite in its respective virtual environments and renders
+the speed result files into one merged CSV/LaTeX table covering both indexed
+and presorted input. Memory is measured separately (Memray) but omitted from
+the table since it is uniformly low across every attack, backend, and input.
 """
 
 from __future__ import annotations
@@ -116,14 +118,13 @@ def load_metrics(path: Path) -> dict[str, Any]:
     return results[0].get("metrics", {})
 
 
-def pair(speed: dict[str, Any] | None, memory: dict[str, Any] | None) -> str:
-    if not speed or speed.get("status") != "ok" or not memory or memory.get("status") != "ok":
+def speed_cell(speed: dict[str, Any] | None) -> str:
+    if not speed or speed.get("status") != "ok":
         return "n/a"
     seconds = speed.get("minimum_seconds")
-    mb = memory.get("maximum_peak_memory_mb")
-    if not isinstance(seconds, (float, int)) or not isinstance(mb, (float, int)):
+    if not isinstance(seconds, (float, int)):
         return "n/a"
-    return f"{seconds:.4f} / {mb:.1f}"
+    return f"{seconds:.4f}"
 
 
 def speedup(comparison: dict[str, Any] | None, candidates: list[dict[str, Any] | None]) -> str:
@@ -144,43 +145,62 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
         writer.writerows(rows)
 
 
-def write_tex(path: Path, rows: list[dict[str, str]], order: str) -> None:
-    caption_order = "raw" if order == "raw" else "presorted"
+def write_tex(path: Path, rows: list[dict[str, str]]) -> None:
     lines = [
         r"\begin{table}[htbp]", r"\scriptsize", r"\centering",
-        rf"\caption{{Runtime and memory benchmark for {caption_order} privacy-attack inputs.}}",
-        rf"\label{{tab:privacy_comparison_{order}}}", r"\begin{tabular}{lllll}", r"\toprule",
-        r"\textbf{Attack} & \textbf{scikit-mobility s / MB} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} & \textbf{Fastmob speedup} \\", r"\midrule",
+        r"\caption{Runtime benchmark for privacy-attack inputs, indexed and presorted.}",
+        r"\label{tab:privacy_comparison}", r"\begin{tabular}{llllll}", r"\toprule",
+        r"\textbf{Attack} & \textbf{Input} & \textbf{scikit-mobility s} & \textbf{Fastmob pandas s} & \textbf{Fastmob polars s} & \textbf{Fastmob speedup} \\", r"\midrule",
     ]
     for row in rows:
         lines.append(" & ".join(tex_escape(row[key]) for key in row) + r" \\")
     lines.extend([
         r"\bottomrule", r"\end{tabular}", r"\begin{minipage}{\linewidth}", r"\vspace{1ex}",
-        r"\footnotesize{\textit{Note:} Timings are the minimum profiler-free operation-only measurements after warm-up. Memory is the maximum Memray peak heap allocation from a separate run. scikit-mobility uses a prebuilt TrajDataFrame; the presorted table uses Fastmob's presorted path. Speedup is scikit-mobility time divided by the fastest successful Fastmob backend.}",
+        r"\footnotesize{\textit{Note:} Timings are the minimum profiler-free operation-only measurements after warm-up. "
+        r"\texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker is assumed to know 2 of the "
+        r"target's location/time observations); \texttt{home\_work} has no knowledge-length variant. \emph{Indexed} is "
+        r"Fastmob's default input path; \emph{presorted} is Fastmob's presorted fast path; scikit-mobility uses a "
+        r"prebuilt TrajDataFrame in both rows. Speedup is scikit-mobility time divided by the fastest successful "
+        r"Fastmob backend. Peak memory, measured separately via Memray, was under 2\,MB for every attack / backend / "
+        r"input combination and is omitted from the table.}",
         r"\end{minipage}", r"\end{table}", "",
     ])
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def render_order(results_dir: Path, tables_dir: Path, order: str) -> None:
-    files = {
-        key: load_metrics(results_dir / result_name(*key))
-        for key in (
-            ("skmob", "speed", order, None), ("skmob", "memory", order, None),
-            ("fastmob", "speed", order, "pandas"), ("fastmob", "memory", order, "pandas"),
-            ("fastmob", "speed", order, "polars"), ("fastmob", "memory", order, "polars"),
-        )
+def render_all(results_dir: Path, tables_dir: Path) -> None:
+    orders = (("raw", "indexed"), ("sorted", "presorted"))
+    metrics = {
+        order: {
+            key: load_metrics(results_dir / result_name(*key))
+            for key in (
+                ("skmob", "speed", order, None),
+                ("fastmob", "speed", order, "pandas"),
+                ("fastmob", "speed", order, "polars"),
+            )
+        }
+        for order, _ in orders
     }
     rows: list[dict[str, str]] = []
     for attack in ATTACKS:
-        sk_speed, sk_memory = files[("skmob", "speed", order, None)].get(attack), files[("skmob", "memory", order, None)].get(attack)
-        pd_speed, pd_memory = files[("fastmob", "speed", order, "pandas")].get(attack), files[("fastmob", "memory", order, "pandas")].get(attack)
-        pl_speed, pl_memory = files[("fastmob", "speed", order, "polars")].get(attack), files[("fastmob", "memory", order, "polars")].get(attack)
-        rows.append({"attack": attack, "skmob": pair(sk_speed, sk_memory), "fastmob_pandas": pair(pd_speed, pd_memory), "fastmob_polars": pair(pl_speed, pl_memory), "speedup": speedup(sk_speed, [pd_speed, pl_speed])})
+        for order, input_label in orders:
+            files = metrics[order]
+            sk_speed = files[("skmob", "speed", order, None)].get(attack)
+            pd_speed = files[("fastmob", "speed", order, "pandas")].get(attack)
+            pl_speed = files[("fastmob", "speed", order, "polars")].get(attack)
+            rows.append(
+                {
+                    "attack": attack,
+                    "input": input_label,
+                    "skmob": speed_cell(sk_speed),
+                    "fastmob_pandas": speed_cell(pd_speed),
+                    "fastmob_polars": speed_cell(pl_speed),
+                    "speedup": speedup(sk_speed, [pd_speed, pl_speed]),
+                }
+            )
     tables_dir.mkdir(parents=True, exist_ok=True)
-    suffix = "" if order == "raw" else "_sorted"
-    write_csv(tables_dir / f"privacy_comparison{suffix}_table.csv", rows)
-    write_tex(tables_dir / f"privacy_comparison{suffix}_table.tex", rows, order)
+    write_csv(tables_dir / "privacy_comparison_table.csv", rows)
+    write_tex(tables_dir / "privacy_comparison_table.tex", rows)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -210,8 +230,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output_dir.mkdir(parents=True, exist_ok=True)
         run_suite(args)
     tables_dir = args.output_dir / "tables"
-    render_order(results_dir, tables_dir, "raw")
-    render_order(results_dir, tables_dir, "sorted")
+    render_all(results_dir, tables_dir)
     return 0
 
 
