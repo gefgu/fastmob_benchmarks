@@ -1,0 +1,35 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for pre-processing/post-processing operations at 4M rows.}
+\label{tab:preprocessing_postprocessing_benchmark}
+\begin{tabular}{lllllll}
+\toprule
+\textbf{Operation} & \textbf{Input $\rightarrow$ Output} & \textbf{Comparison} & \textbf{Comparison s / MB} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} & \textbf{Speedup} \\
+\midrule
+filter & Trajectory -> Filtered trajectory & skmob & 123.2271 / 699.7 & 0.3971 / 0.0 & 0.3502 / 263.2 & 351.9x \\
+compress & Trajectory -> Compressed trajectory & skmob & 190.7211 / 657.3 & 0.2921 / 0.0 & 0.5101 / 141.8 & 373.9x \\
+stay\_locations & Trajectory -> Staypoints & movingpandas & timeout & 0.6648 / 173.6 & 0.6840 / 134.8 & n/a \\
+cluster & Staypoints/trajectory -> Cluster labels & skmob & 180.9534 / 856.2 & 60.8201 / 9.8 & 62.6124 / 157.7 & 2.9x \\
+simplify\_douglas\_peucker & Trajectory -> Simplified trajectory & movingpandas & timeout & 0.4116 / 0.0 & 0.3981 / 120.1 & n/a \\
+simplify\_top\_down\_time\_ratio & Trajectory -> Simplified trajectory & movingpandas & timeout & 0.3661 / 0.0 & 0.3430 / 98.8 & n/a \\
+simplify\_min\_distance & Trajectory -> Simplified trajectory & movingpandas & timeout & 0.3583 / 0.2 & 0.3253 / 5.1 & n/a \\
+simplify\_min\_time\_delta & Trajectory -> Simplified trajectory & movingpandas & 222.8346 / 0.0 & 0.4238 / 0.2 & 0.2944 / 221.4 & 757.0x \\
+simplify\_max\_distance & Trajectory -> Simplified trajectory & movingpandas & timeout & 0.3442 / 0.3 & 0.3701 / 43.8 & n/a \\
+outlier\_hampel & Trajectory -> Outlier-filtered trajectory & ptrail & 76.8774 / 0.0 & 0.3959 / 0.5 & 0.3179 / 238.3 & 241.8x \\
+outlier\_greedy & Trajectory -> Outlier-filtered trajectory & n/a & n/a & 0.4694 / 1.3 & 0.3504 / 182.5 & n/a \\
+outlier\_smart\_greedy & Trajectory -> Outlier-filtered trajectory & n/a & n/a & 0.5315 / 82.6 & 0.4348 / 29.1 & n/a \\
+outlier\_zheng & Trajectory -> Outlier-filtered trajectory & n/a & n/a & 0.4466 / 8.2 & 0.3105 / 163.6 & n/a \\
+segment\_angle\_change & Trajectory -> Segments & movingpandas & timeout & 0.2080 / 0.2 & 0.2928 / 0.0 & n/a \\
+segment\_observation\_gap & Trajectory -> Segments & movingpandas & timeout & 0.1652 / 0.2 & 0.2335 / 0.0 & n/a \\
+segment\_speed & Trajectory -> Segments & movingpandas & timeout & 0.2001 / 0.0 & 0.2420 / 22.1 & n/a \\
+segment\_stop & Trajectory -> Segments & movingpandas & timeout & 0.2174 / 0.1 & 0.2972 / 7.9 & n/a \\
+segment\_value\_change & Trajectory -> Segments & movingpandas & timeout & 0.3908 / 0.3 & 1.3935 / 78.3 & n/a \\
+segment\_temporal & Trajectory -> Segments & movingpandas & timeout & 0.2418 / 0.0 & 0.2548 / 22.6 & n/a \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Memory is GNU /usr/bin/time -v maximum RSS minus an operation-specific load-only baseline in the same virtual environment. Timings are operation-only perf\_counter measurements after input construction; cells marked n/a have no real comparison-library analogue or no available venv.}
+\end{minipage}
+\end{table}

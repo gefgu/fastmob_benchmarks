@@ -1,0 +1,20 @@
+{
+  "average_seconds": null,
+  "backend": null,
+  "gross_max_rss_mb": 1155.96875,
+  "iterations_completed": 0,
+  "label": "1M",
+  "library": "skmob",
+  "load_baseline_rss_mb": 1150.6875,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": null,
+  "operation": "simplify_max_distance",
+  "operation_rss_delta_mb": 5.28125,
+  "reason": "SkippedMetric: metric not available: simplify",
+  "rows": 999996,
+  "size": 1000000,
+  "status": "error",
+  "suite": "preprocessing",
+  "times_seconds": []
+}

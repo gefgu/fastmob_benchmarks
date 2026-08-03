@@ -1,0 +1,24 @@
+{
+  "average_seconds": 1.084188701119274,
+  "backend": "pandas",
+  "gross_max_rss_mb": 1586.40234375,
+  "iterations_completed": 3,
+  "label": "4M",
+  "library": "fastmob",
+  "load_baseline_rss_mb": 1438.71875,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 1.0798114931676537,
+  "operation": "discover_daily_motifs_from_agents",
+  "operation_rss_delta_mb": 147.68359375,
+  "reason": null,
+  "rows": 3999994,
+  "size": 4000000,
+  "status": "ok",
+  "suite": "motif",
+  "times_seconds": [
+    1.087821122026071,
+    1.084933488164097,
+    1.0798114931676537
+  ]
+}
