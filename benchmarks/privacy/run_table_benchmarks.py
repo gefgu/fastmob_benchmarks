@@ -1,0 +1,219 @@
+"""Run Fastmob privacy benchmarks and render raw/sorted comparison tables.
+
+The measurement implementation is deliberately the privacy speed suite from the
+sibling Fastmob repository.  This keeps the attack registry, input construction,
+and scikit-mobility comparison semantics identical to Fastmob's own benchmarks.
+This wrapper runs the suite in its respective virtual environments and combines
+its speed and Memray result files into CSV and LaTeX tables.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import platform
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
+ATTACKS = (
+    "location_kl2",
+    "location_sequence_kl2",
+    "location_time_kl2",
+    "unique_location_kl2",
+    "location_frequency_kl2",
+    "location_probability_kl2",
+    "location_proportion_kl2",
+    "home_work",
+)
+
+
+def tex_escape(value: object) -> str:
+    return str(value).replace("\\", r"\textbackslash{}").replace("_", r"\_").replace("%", r"\%").replace("&", r"\&")
+
+
+def host_output_dir() -> Path:
+    cpu = platform.processor().lower().replace(" ", "_") or "unknown_cpu"
+    cpu = "".join(char for char in cpu if char.isalnum() or char == "_")[:48]
+    return REPO_ROOT / "benchmarks" / "privacy" / "results" / f"py{sys.version_info.major}{sys.version_info.minor}_{cpu}"
+
+
+def result_name(library: str, profile: str, order: str, backend: str | None = None) -> str:
+    order_part = "" if order == "raw" else "sorted_"
+    if library == "fastmob":
+        assert backend is not None
+        return f"fastmob_privacy_{profile}_{order_part}{backend}.json"
+    return f"skmob_privacy_{profile}_{order_part}prebuilt_tdf.json"
+
+
+def resolve_data_path(args: argparse.Namespace, fastmob_python: Path) -> Path:
+    if args.data_path is not None:
+        if not args.data_path.is_file():
+            raise SystemExit(f"Privacy dataset not found: {args.data_path}")
+        return args.data_path
+    legacy_csv = args.fastmob_root / "scikit-mobility" / "examples" / "privacy_toy.csv"
+    if legacy_csv.is_file():
+        return legacy_csv
+    source_parquet = args.fastmob_root / "tests" / "shared" / "skmob_reference" / "privacy_toy" / "input.parquet"
+    if not source_parquet.is_file():
+        raise SystemExit(f"Privacy dataset not found: {legacy_csv} or {source_parquet}")
+    generated_csv = args.output_dir / "inputs" / "privacy_toy.csv"
+    generated_csv.parent.mkdir(parents=True, exist_ok=True)
+    if not generated_csv.is_file() or generated_csv.stat().st_mtime < source_parquet.stat().st_mtime:
+        subprocess.run(
+            [str(fastmob_python), "-c", "import polars as p,sys;p.read_parquet(sys.argv[1]).write_csv(sys.argv[2])", str(source_parquet), str(generated_csv)],
+            check=True,
+        )
+    return generated_csv
+
+
+def run_suite(args: argparse.Namespace) -> None:
+    suite = args.fastmob_root / "benchmarks" / "privacy" / "speed_suite.py"
+    if not suite.is_file():
+        raise SystemExit(f"Fastmob privacy suite not found: {suite}")
+    fastmob_python = args.fastmob_root / ".venv" / "bin" / "python"
+    skmob_python = args.skmob_venv / "bin" / "python"
+    runs = (
+        (fastmob_python, "fastmob", "pandas"),
+        (fastmob_python, "fastmob", "polars"),
+        (skmob_python, "skmob", None),
+    )
+    for python, library, backend in runs:
+        if not python.is_file():
+            raise SystemExit(f"Benchmark Python not found: {python}")
+        for profile in ("speed", "memory"):
+            for order in ("raw", "sorted"):
+                result_path = args.output_dir / result_name(library, profile, order, backend)
+                if result_path.is_file():
+                    print(f"Reusing: {result_path}", flush=True)
+                    continue
+                command = [
+                    str(python), str(suite), "--library", library, "--profile", profile,
+                    "--input-order", order, "--iterations", str(args.iterations),
+                    "--sleep", str(args.sleep), "--repeat-dataset", str(args.repeat_dataset),
+                    "--output-dir", str(args.output_dir),
+                    "--data-path", str(resolve_data_path(args, fastmob_python)),
+                ]
+                if backend:
+                    command.extend(["--backend", backend])
+                print("Running:", " ".join(command), flush=True)
+                environment = os.environ.copy()
+                environment["PYTHONPATH"] = f"{args.fastmob_root}{os.pathsep}{environment.get('PYTHONPATH', '')}"
+                subprocess.run(command, cwd=args.fastmob_root, env=environment, check=True)
+
+
+def load_metrics(path: Path) -> dict[str, Any]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    results = payload.get("results", [])
+    if not results:
+        return {}
+    return results[0].get("metrics", {})
+
+
+def pair(speed: dict[str, Any] | None, memory: dict[str, Any] | None) -> str:
+    if not speed or speed.get("status") != "ok" or not memory or memory.get("status") != "ok":
+        return "n/a"
+    seconds = speed.get("minimum_seconds")
+    mb = memory.get("maximum_peak_memory_mb")
+    if not isinstance(seconds, (float, int)) or not isinstance(mb, (float, int)):
+        return "n/a"
+    return f"{seconds:.4f} / {mb:.1f}"
+
+
+def speedup(comparison: dict[str, Any] | None, candidates: list[dict[str, Any] | None]) -> str:
+    if not comparison or comparison.get("status") != "ok":
+        return "n/a"
+    reference = comparison.get("minimum_seconds")
+    valid = [row.get("minimum_seconds") for row in candidates if row and row.get("status") == "ok"]
+    valid = [value for value in valid if isinstance(value, (float, int)) and value > 0]
+    if not isinstance(reference, (float, int)) or not valid:
+        return "n/a"
+    return f"{reference / min(valid):.1f}x"
+
+
+def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def write_tex(path: Path, rows: list[dict[str, str]], order: str) -> None:
+    caption_order = "raw" if order == "raw" else "presorted"
+    lines = [
+        r"\begin{table}[htbp]", r"\scriptsize", r"\centering",
+        rf"\caption{{Runtime and memory benchmark for {caption_order} privacy-attack inputs.}}",
+        rf"\label{{tab:privacy_comparison_{order}}}", r"\begin{tabular}{lllll}", r"\toprule",
+        r"\textbf{Attack} & \textbf{scikit-mobility s / MB} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} & \textbf{Fastmob speedup} \\", r"\midrule",
+    ]
+    for row in rows:
+        lines.append(" & ".join(tex_escape(row[key]) for key in row) + r" \\")
+    lines.extend([
+        r"\bottomrule", r"\end{tabular}", r"\begin{minipage}{\linewidth}", r"\vspace{1ex}",
+        r"\footnotesize{\textit{Note:} Timings are the minimum profiler-free operation-only measurements after warm-up. Memory is the maximum Memray peak heap allocation from a separate run. scikit-mobility uses a prebuilt TrajDataFrame; the presorted table uses Fastmob's presorted path. Speedup is scikit-mobility time divided by the fastest successful Fastmob backend.}",
+        r"\end{minipage}", r"\end{table}", "",
+    ])
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def render_order(results_dir: Path, tables_dir: Path, order: str) -> None:
+    files = {
+        key: load_metrics(results_dir / result_name(*key))
+        for key in (
+            ("skmob", "speed", order, None), ("skmob", "memory", order, None),
+            ("fastmob", "speed", order, "pandas"), ("fastmob", "memory", order, "pandas"),
+            ("fastmob", "speed", order, "polars"), ("fastmob", "memory", order, "polars"),
+        )
+    }
+    rows: list[dict[str, str]] = []
+    for attack in ATTACKS:
+        sk_speed, sk_memory = files[("skmob", "speed", order, None)].get(attack), files[("skmob", "memory", order, None)].get(attack)
+        pd_speed, pd_memory = files[("fastmob", "speed", order, "pandas")].get(attack), files[("fastmob", "memory", order, "pandas")].get(attack)
+        pl_speed, pl_memory = files[("fastmob", "speed", order, "polars")].get(attack), files[("fastmob", "memory", order, "polars")].get(attack)
+        rows.append({"attack": attack, "skmob": pair(sk_speed, sk_memory), "fastmob_pandas": pair(pd_speed, pd_memory), "fastmob_polars": pair(pl_speed, pl_memory), "speedup": speedup(sk_speed, [pd_speed, pl_speed])})
+    tables_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "" if order == "raw" else "_sorted"
+    write_csv(tables_dir / f"privacy_comparison{suffix}_table.csv", rows)
+    write_tex(tables_dir / f"privacy_comparison{suffix}_table.tex", rows, order)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fastmob-root", type=Path, default=DEFAULT_FASTMOB_ROOT)
+    parser.add_argument("--skmob-venv", type=Path, default=DEFAULT_FASTMOB_ROOT / ".venv-skmob")
+    parser.add_argument("--output-dir", type=Path, default=host_output_dir())
+    parser.add_argument("--iterations", type=int, default=5)
+    parser.add_argument("--sleep", type=float, default=0.5)
+    parser.add_argument("--repeat-dataset", type=int, default=1000)
+    parser.add_argument("--data-path", type=Path, default=None, help="Privacy toy CSV; defaults to Fastmob's reference fixture.")
+    parser.add_argument("--tables-from", type=Path, default=None, help="Render existing result JSON without running benchmarks.")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    args.fastmob_root = args.fastmob_root.resolve()
+    args.skmob_venv = args.skmob_venv.resolve()
+    args.output_dir = args.output_dir.resolve()
+    if args.data_path is not None:
+        args.data_path = args.data_path.resolve()
+    if args.tables_from is not None:
+        args.tables_from = args.tables_from.resolve()
+    results_dir = args.tables_from or args.output_dir
+    if args.tables_from is None:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        run_suite(args)
+    tables_dir = args.output_dir / "tables"
+    render_order(results_dir, tables_dir, "raw")
+    render_order(results_dir, tables_dir, "sorted")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for raw privacy-attack inputs.}
+\label{tab:privacy_comparison_raw}
+\begin{tabular}{lllll}
+\toprule
+\textbf{Attack} & \textbf{scikit-mobility s / MB} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} & \textbf{Fastmob speedup} \\
+\midrule
+location\_kl2 & 97.6091 / 1.2 & 0.0171 / 1.7 & 0.0176 / 1.6 & 5707.6x \\
+location\_sequence\_kl2 & 17.0599 / 0.1 & 0.0290 / 0.1 & 0.0212 / 0.1 & 803.5x \\
+location\_time\_kl2 & 101.6299 / 0.1 & 0.0377 / 0.1 & 0.0371 / 0.1 & 2740.7x \\
+unique\_location\_kl2 & 26.9167 / 0.1 & 0.0348 / 0.1 & 0.0337 / 0.1 & 797.8x \\
+location\_frequency\_kl2 & 33.3404 / 0.1 & 0.0319 / 0.1 & 0.0287 / 0.1 & 1162.2x \\
+location\_probability\_kl2 & 26.1571 / 0.1 & 0.0282 / 0.1 & 0.0256 / 0.1 & 1023.6x \\
+location\_proportion\_kl2 & 38.4335 / 0.1 & 0.0382 / 0.1 & 0.0374 / 0.1 & 1027.6x \\
+home\_work & 8.7971 / 0.1 & 0.0207 / 0.1 & 0.0173 / 0.1 & 507.8x \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Timings are the minimum profiler-free operation-only measurements after warm-up. Memory is the maximum Memray peak heap allocation from a separate run. scikit-mobility uses a prebuilt TrajDataFrame; the presorted table uses Fastmob's presorted path. Speedup is scikit-mobility time divided by the fastest successful Fastmob backend.}
+\end{minipage}
+\end{table}
