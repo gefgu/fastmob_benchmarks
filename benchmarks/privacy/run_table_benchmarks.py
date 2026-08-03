@@ -121,18 +121,17 @@ def load_metrics(path: Path) -> dict[str, Any]:
 def speed_cell(speed: dict[str, Any] | None) -> str:
     if not speed or speed.get("status") != "ok":
         return "n/a"
-    minimum = speed.get("minimum_seconds")
     average = speed.get("average_seconds")
-    if not isinstance(minimum, (float, int)) or not isinstance(average, (float, int)):
+    if not isinstance(average, (float, int)):
         return "n/a"
-    return f"{minimum:.4f} / {average:.4f}"
+    return f"{average:.4f}"
 
 
 def speedup(comparison: dict[str, Any] | None, candidates: list[dict[str, Any] | None]) -> str:
     if not comparison or comparison.get("status") != "ok":
         return "n/a"
-    reference = comparison.get("minimum_seconds")
-    valid = [row.get("minimum_seconds") for row in candidates if row and row.get("status") == "ok"]
+    reference = comparison.get("average_seconds")
+    valid = [row.get("average_seconds") for row in candidates if row and row.get("status") == "ok"]
     valid = [value for value in valid if isinstance(value, (float, int)) and value > 0]
     if not isinstance(reference, (float, int)) or not valid:
         return "n/a"
@@ -151,18 +150,18 @@ def write_tex(path: Path, rows: list[dict[str, str]], input_label: str) -> None:
         r"\begin{table}[htbp]", r"\scriptsize", r"\centering",
         rf"\caption{{Runtime benchmark for {input_label} privacy-attack inputs.}}",
         rf"\label{{tab:privacy_comparison_{input_label}}}", r"\begin{tabular}{lllll}", r"\toprule",
-        r"\textbf{Attack} & \textbf{scikit-mobility min/avg s} & \textbf{Fastmob pandas min/avg s} & \textbf{Fastmob polars min/avg s} & \textbf{Fastmob speedup} \\", r"\midrule",
+        r"\textbf{Attack} & \textbf{scikit-mobility avg s} & \textbf{Fastmob pandas avg s} & \textbf{Fastmob polars avg s} & \textbf{Fastmob speedup} \\", r"\midrule",
     ]
     for row in rows:
         lines.append(" & ".join(tex_escape(row[key]) for key in row) + r" \\")
     lines.extend([
         r"\bottomrule", r"\end{tabular}", r"\begin{minipage}{\linewidth}", r"\vspace{1ex}",
-        rf"\footnotesize{{\textit{{Note:}} Each cell is the minimum / average profiler-free operation-only time across "
-        r"timed rounds after warm-up. \texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker "
+        rf"\footnotesize{{\textit{{Note:}} Each cell is the average profiler-free operation-only time across timed "
+        r"rounds after warm-up. \texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker "
         rf"is assumed to know 2 of the target's location/time observations); \texttt{{home\_work}} has no "
         rf"knowledge-length variant. This table uses Fastmob's {input_label} input path; scikit-mobility uses a "
-        r"prebuilt TrajDataFrame. Speedup is scikit-mobility's minimum time divided by the fastest successful "
-        r"Fastmob backend's minimum time. Peak memory, measured separately via Memray, was under 2\,MB for every "
+        r"prebuilt TrajDataFrame. Speedup is scikit-mobility's average time divided by the fastest successful "
+        r"Fastmob backend's average time. Peak memory, measured separately via Memray, was under 2\,MB for every "
         r"attack / backend / input combination and is omitted from the table.}",
         r"\end{minipage}", r"\end{table}", "",
     ])
