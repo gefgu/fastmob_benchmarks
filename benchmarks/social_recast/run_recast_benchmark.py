@@ -153,7 +153,7 @@ def benchmark_recast(
 
     n_rows = prepared["n_rows"]
     stats = summarize_times(times)
-    rows_per_second = n_rows / stats["minimum_seconds"] if stats["minimum_seconds"] else None
+    rows_per_second = n_rows / stats["average_seconds"] if stats["average_seconds"] else None
     return {
         "benchmark": "recast_from_staypoints",
         "backend": backend,
@@ -225,9 +225,9 @@ def write_latex_table(
 
 
 def fmt_seconds(row: dict[str, Any] | None) -> str:
-    if row is None or row.get("minimum_seconds") is None:
+    if row is None or row.get("average_seconds") is None:
         return "n/a"
-    return f"{row['minimum_seconds']:.4f}"
+    return f"{row['average_seconds']:.4f}"
 
 
 def write_recast_tables(results: list[dict[str, Any]], results_dir: Path) -> None:
@@ -256,10 +256,10 @@ def write_recast_tables(results: list[dict[str, Any]], results_dir: Path) -> Non
         ],
         rows=table_rows,
         note=(
-            "Timings are minimum-of-iterations, profiler-free, operation-only perf_counter "
-            "measurements of recast_from_staypoints after input construction (H3 location "
-            "assignment and Staypoints/global-Locations framing); there is no comparison-"
-            "library analogue for RECAST."
+            "Timings are the average across iterations, profiler-free, operation-only "
+            "perf_counter measurements of recast_from_staypoints after input construction "
+            "(H3 location assignment and Staypoints/global-Locations framing); there is no "
+            "comparison-library analogue for RECAST."
         ),
     )
 
@@ -316,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"  size={result['size_label']:>6} backend={backend:<7} rows={result['n_rows']:>10} "
                 f"edges={result['edge_count']:>8} build_s={result['build_seconds']:.4f} "
-                f"min_seconds={result['minimum_seconds']:.4f}",
+                f"avg_seconds={result['average_seconds']:.4f}",
                 flush=True,
             )
 
