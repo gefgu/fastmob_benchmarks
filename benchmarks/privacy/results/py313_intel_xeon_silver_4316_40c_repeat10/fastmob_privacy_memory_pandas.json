@@ -19,129 +19,129 @@
     "repeat_dataset": 10,
     "sleep_seconds": 0.5,
     "suite": "privacy",
-    "timestamp_utc": "2026-08-03T11:09:03.752945+00:00",
+    "timestamp_utc": "2026-08-04T16:07:41.297411+00:00",
     "timing_mode": "measure_only"
   },
   "results": [
     {
       "metrics": {
         "home_work": {
-          "average_peak_memory_mb": 0.06873817443847656,
+          "average_peak_memory_mb": 0.04374427795410156,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.06978797912597656,
-          "minimum_peak_memory_mb": 0.06847572326660156,
+          "maximum_peak_memory_mb": 0.04479408264160156,
+          "minimum_peak_memory_mb": 0.04348182678222656,
           "peak_memory_mb": [
-            0.06847572326660156,
-            0.06847572326660156,
-            0.06847572326660156,
-            0.06978797912597656,
-            0.06847572326660156
+            0.04348182678222656,
+            0.04348182678222656,
+            0.04348182678222656,
+            0.04479408264160156,
+            0.04348182678222656
           ],
           "status": "ok"
         },
         "location_frequency_kl2": {
-          "average_peak_memory_mb": 0.07330207824707032,
+          "average_peak_memory_mb": 0.045866775512695315,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.07396125793457031,
-          "minimum_peak_memory_mb": 0.07313728332519531,
+          "maximum_peak_memory_mb": 0.04652595520019531,
+          "minimum_peak_memory_mb": 0.04570198059082031,
           "peak_memory_mb": [
-            0.07396125793457031,
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531
+            0.04652595520019531,
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031
           ],
           "status": "ok"
         },
         "location_kl2": {
-          "average_peak_memory_mb": 0.3930347442626953,
+          "average_peak_memory_mb": 0.1688404083251953,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 1.6519184112548828,
-          "minimum_peak_memory_mb": 0.07831382751464844,
+          "maximum_peak_memory_mb": 0.6519184112548828,
+          "minimum_peak_memory_mb": 0.04807090759277344,
           "peak_memory_mb": [
-            1.6519184112548828,
-            0.07831382751464844,
-            0.07831382751464844,
-            0.07831382751464844,
-            0.07831382751464844
+            0.6519184112548828,
+            0.04807090759277344,
+            0.04807090759277344,
+            0.04807090759277344,
+            0.04807090759277344
           ],
           "status": "ok"
         },
         "location_probability_kl2": {
-          "average_peak_memory_mb": 0.07333259582519532,
+          "average_peak_memory_mb": 0.045897293090820315,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.07411384582519531,
-          "minimum_peak_memory_mb": 0.07313728332519531,
+          "maximum_peak_memory_mb": 0.04667854309082031,
+          "minimum_peak_memory_mb": 0.04570198059082031,
           "peak_memory_mb": [
-            0.07411384582519531,
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531
+            0.04667854309082031,
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031
           ],
           "status": "ok"
         },
         "location_proportion_kl2": {
-          "average_peak_memory_mb": 0.07359504699707031,
+          "average_peak_memory_mb": 0.04615974426269531,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.07429695129394531,
-          "minimum_peak_memory_mb": 0.07313728332519531,
+          "maximum_peak_memory_mb": 0.04686164855957031,
+          "minimum_peak_memory_mb": 0.04570198059082031,
           "peak_memory_mb": [
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07426643371582031,
-            0.07429695129394531,
-            0.07313728332519531
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04683113098144531,
+            0.04686164855957031,
+            0.04570198059082031
           ],
           "status": "ok"
         },
         "location_sequence_kl2": {
-          "average_peak_memory_mb": 0.08019065856933594,
+          "average_peak_memory_mb": 0.04994773864746094,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.08037376403808594,
-          "minimum_peak_memory_mb": 0.08014488220214844,
+          "maximum_peak_memory_mb": 0.05013084411621094,
+          "minimum_peak_memory_mb": 0.04990196228027344,
           "peak_memory_mb": [
-            0.08037376403808594,
-            0.08014488220214844,
-            0.08014488220214844,
-            0.08014488220214844,
-            0.08014488220214844
+            0.05013084411621094,
+            0.04990196228027344,
+            0.04990196228027344,
+            0.04990196228027344,
+            0.04990196228027344
           ],
           "status": "ok"
         },
         "location_time_kl2": {
-          "average_peak_memory_mb": 0.08269767761230469,
+          "average_peak_memory_mb": 0.05184440612792969,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.08314323425292969,
-          "minimum_peak_memory_mb": 0.08244132995605469,
+          "maximum_peak_memory_mb": 0.05228996276855469,
+          "minimum_peak_memory_mb": 0.05158805847167969,
           "peak_memory_mb": [
-            0.08244132995605469,
-            0.08244132995605469,
-            0.08302116394042969,
-            0.08244132995605469,
-            0.08314323425292969
+            0.05158805847167969,
+            0.05158805847167969,
+            0.05216789245605469,
+            0.05158805847167969,
+            0.05228996276855469
           ],
           "status": "ok"
         },
         "unique_location_kl2": {
-          "average_peak_memory_mb": 0.07313728332519531,
+          "average_peak_memory_mb": 0.04570198059082031,
           "current_memory_mb": [],
           "iterations_completed": 5,
-          "maximum_peak_memory_mb": 0.07313728332519531,
-          "minimum_peak_memory_mb": 0.07313728332519531,
+          "maximum_peak_memory_mb": 0.04570198059082031,
+          "minimum_peak_memory_mb": 0.04570198059082031,
           "peak_memory_mb": [
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531,
-            0.07313728332519531
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031,
+            0.04570198059082031
           ],
           "status": "ok"
         }

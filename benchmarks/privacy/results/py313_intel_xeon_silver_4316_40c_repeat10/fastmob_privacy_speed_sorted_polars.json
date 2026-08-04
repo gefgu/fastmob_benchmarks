@@ -7,7 +7,7 @@
     "dataset_path": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/privacy/results/py313_intel_xeon_silver_4316_40c_repeat10/inputs/privacy_toy.csv",
     "h3_resolution": 12,
     "input_cache_path": "/mnt/raid5/gustavo/fastmob/benchmarks/cache/privacy_privacy_toy.csv_polars_repeat10_sorted.parquet",
-    "input_cache_status": "created",
+    "input_cache_status": "reused",
     "input_order": "sorted",
     "input_type": "polars.DataFrame",
     "iterations": 5,
@@ -18,114 +18,114 @@
     "repeat_dataset": 10,
     "sleep_seconds": 0.5,
     "suite": "privacy",
-    "timestamp_utc": "2026-08-03T11:10:20.756810+00:00",
+    "timestamp_utc": "2026-08-04T16:08:54.872145+00:00",
     "timing_mode": "measure_only"
   },
   "results": [
     {
       "metrics": {
         "home_work": {
-          "average_seconds": 0.016752653010189533,
+          "average_seconds": 0.005825793277472258,
           "iterations_completed": 5,
-          "minimum_seconds": 0.010382098611444235,
+          "minimum_seconds": 0.005635031033307314,
           "status": "ok",
           "times_seconds": [
-            0.01956590125337243,
-            0.010382098611444235,
-            0.0179613521322608,
-            0.0180742209777236,
-            0.017779692076146603
+            0.0061468579806387424,
+            0.005635031033307314,
+            0.0056606861762702465,
+            0.005781150888651609,
+            0.005905240308493376
           ]
         },
         "location_frequency_kl2": {
-          "average_seconds": 0.028112369868904353,
+          "average_seconds": 0.006424248870462179,
           "iterations_completed": 5,
-          "minimum_seconds": 0.02754526538774371,
+          "minimum_seconds": 0.0062486231327056885,
           "status": "ok",
           "times_seconds": [
-            0.02754526538774371,
-            0.028132942970842123,
-            0.02864287793636322,
-            0.02866588020697236,
-            0.027574882842600346
+            0.0062486231327056885,
+            0.006636872887611389,
+            0.00651515694335103,
+            0.0064140986651182175,
+            0.0063064927235245705
           ]
         },
         "location_kl2": {
-          "average_seconds": 0.031226783711463212,
+          "average_seconds": 0.005705071426928043,
           "iterations_completed": 5,
-          "minimum_seconds": 0.014953259844332933,
+          "minimum_seconds": 0.004753394052386284,
           "status": "ok",
           "times_seconds": [
-            0.014953259844332933,
-            0.024740568827837706,
-            0.03834450198337436,
-            0.03808751190081239,
-            0.04000807600095868
+            0.004753394052386284,
+            0.004864769987761974,
+            0.005397132132202387,
+            0.007013570982962847,
+            0.006496489979326725
           ]
         },
         "location_probability_kl2": {
-          "average_seconds": 0.025096530839800835,
+          "average_seconds": 0.0070694565773010256,
           "iterations_completed": 5,
-          "minimum_seconds": 0.024443164002150297,
+          "minimum_seconds": 0.00621899776160717,
           "status": "ok",
           "times_seconds": [
-            0.025837778113782406,
-            0.024443164002150297,
-            0.024897234980016947,
-            0.02557888301089406,
-            0.024725594092160463
+            0.006541497074067593,
+            0.008579108398407698,
+            0.007117083761841059,
+            0.006890595890581608,
+            0.00621899776160717
           ]
         },
         "location_proportion_kl2": {
-          "average_seconds": 0.038222669064998625,
+          "average_seconds": 0.006963107269257307,
           "iterations_completed": 5,
-          "minimum_seconds": 0.037184515967965126,
+          "minimum_seconds": 0.0066256532445549965,
           "status": "ok",
           "times_seconds": [
-            0.03719451930373907,
-            0.037184515967965126,
-            0.04022148298099637,
-            0.03814060287550092,
-            0.03837222419679165
+            0.007242116145789623,
+            0.006985038984566927,
+            0.0066256532445549965,
+            0.007148317061364651,
+            0.006814410910010338
           ]
         },
         "location_sequence_kl2": {
-          "average_seconds": 0.01777290515601635,
+          "average_seconds": 0.005610792059451341,
           "iterations_completed": 5,
-          "minimum_seconds": 0.017356830183416605,
+          "minimum_seconds": 0.002440894953906536,
           "status": "ok",
           "times_seconds": [
-            0.01833766419440508,
-            0.017356830183416605,
-            0.017549061216413975,
-            0.018164528999477625,
-            0.017456441186368465
+            0.006142194848507643,
+            0.006850723177194595,
+            0.0060111950151622295,
+            0.002440894953906536,
+            0.006608952302485704
           ]
         },
         "location_time_kl2": {
-          "average_seconds": 0.03775401245802641,
+          "average_seconds": 0.007931177411228419,
           "iterations_completed": 5,
-          "minimum_seconds": 0.03566748136654496,
+          "minimum_seconds": 0.007292245980352163,
           "status": "ok",
           "times_seconds": [
-            0.03612475795671344,
-            0.03593329759314656,
-            0.036734898108989,
-            0.03566748136654496,
-            0.04430962726473808
+            0.00758981890976429,
+            0.008692161180078983,
+            0.007292245980352163,
+            0.008106478955596685,
+            0.00797518203034997
           ]
         },
         "unique_location_kl2": {
-          "average_seconds": 0.03452328164130449,
+          "average_seconds": 0.006478360202163458,
           "iterations_completed": 5,
-          "minimum_seconds": 0.03343636495992541,
+          "minimum_seconds": 0.006178468931466341,
           "status": "ok",
           "times_seconds": [
-            0.03351738303899765,
-            0.03421259205788374,
-            0.0369002022780478,
-            0.03343636495992541,
-            0.03454986587166786
+            0.006178468931466341,
+            0.006308699958026409,
+            0.006312923040241003,
+            0.006726032122969627,
+            0.006865676958113909
           ]
         }
       },
