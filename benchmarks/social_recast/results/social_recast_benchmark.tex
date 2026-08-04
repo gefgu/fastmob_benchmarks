@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime benchmark for RECAST social-relationship classification on YJMob-backed inputs.}
+\label{tab:social_recast_benchmark}
+\begin{tabular}{lll}
+\toprule
+\textbf{Size} & \textbf{Fastmob pandas s} & \textbf{Fastmob polars s} \\
+\midrule
+100k & 0.2532 & 0.2514 \\
+1M & 3.1839 & 3.1582 \\
+10M & 250.8004 & 255.4952 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Timings are minimum-of-iterations, profiler-free, operation-only perf\_counter measurements of recast\_from\_staypoints after input construction (H3 location assignment and Staypoints/global-Locations framing); there is no comparison-library analogue for RECAST.}
+\end{minipage}
+\end{table}
