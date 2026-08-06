@@ -1,0 +1,44 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime benchmark for next-location prediction (order-2 Markov chain) comparing HuMobi and fastmob on real Brightkite check-in data.}
+\label{tab:next_location_benchmark_brightkite}
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Tier} & \textbf{Rows} & \textbf{HuMobi fit s} & \textbf{HuMobi predict s} & \textbf{Fastmob pandas fit s} & \textbf{Fastmob pandas predict s} & \textbf{Fastmob polars fit s} & \textbf{Fastmob polars predict s} \\
+\midrule
+n500 & 256,736 & 0.22107 & 0.09530 & 0.28585 & 0.02051 & 0.26142 & 0.01999 \\
+n2000 & 754,087 & 0.47036 & 0.29389 & 0.74242 & 0.06266 & 0.76477 & 0.05724 \\
+n2757\_1M & 1,000,306 & 0.57983 & 0.36920 & 0.78660 & 0.04933 & 1.11969 & 0.07348 \\
+n8000 & 2,165,896 & 1.27169 & 0.78019 & 2.00617 & 0.16227 & 1.56098 & 0.15417 \\
+n20000 & 3,678,290 & 2.20257 & 1.44259 & 2.51517 & 0.32209 & 3.10201 & 0.20351 \\
+full & 4,730,428 & 2.86199 & 2.34863 & 3.74127 & 0.35216 & 3.83846 & 0.33842 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Both libraries fit an order-2 (+backoff) Markov chain over each user's own location-id sequence and predict a single next location per user. fastmob fits every user's model in one parallel Rust call (\texttt{markov\_fit\_indexed}) and, since a fit()-side optimization (lazy per-user sequence materialization, see README.md's \textit{Findings} section), extracts predict() contexts via a single vectorized \texttt{numpy}/\texttt{pyarrow} batch rather than a per-user Python loop; HuMobi builds one Python \texttt{MarkovChain} object per user in a sequential loop (there is no population-level HuMobi API of its own -- see \texttt{compute\_humobi.py}). Minimum time across 3 profiler-free \texttt{perf\_counter} rounds (1 untimed warmup excluded) is shown; \texttt{not run} means that case timed out or was skipped -- see README.md. At the largest completed brightkite tier (full), fastmob-pandas fit() is 0.76$\times$ the speed of HuMobi's and predict() is 6.7$\times$ the speed of HuMobi's (both $>1$ means fastmob faster). HuMobi's \texttt{move\_from\_build} predicts via a stochastic draw weighted by transition frequency; fastmob's \texttt{predict()} is a deterministic top-1-by-count argmax -- see README.md before comparing predicted locations directly. Both sides filter to users with more than \texttt{order} observations before timing.}
+\end{minipage}
+\end{table}
+
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime benchmark for next-location prediction (order-2 Markov chain) comparing HuMobi and fastmob on YJMob100K data up to 100M rows.}
+\label{tab:next_location_benchmark_yjmob}
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Tier} & \textbf{Rows} & \textbf{HuMobi fit s} & \textbf{HuMobi predict s} & \textbf{Fastmob pandas fit s} & \textbf{Fastmob pandas predict s} & \textbf{Fastmob polars fit s} & \textbf{Fastmob polars predict s} \\
+\midrule
+yjmob100k & 100,000 & 0.06718 & 0.01277 & 0.06482 & 0.00464 & 0.06347 & 0.00274 \\
+yjmob1M & 1,000,000 & 0.68490 & 0.13292 & 0.51088 & 0.01752 & 0.56688 & 0.01630 \\
+yjmob10M & 10,000,000 & 6.89896 & 1.26557 & 3.70457 & 0.10282 & 3.68107 & 0.10069 \\
+yjmob100M & 100,000,000 & 74.69415 & 13.89411 & 35.89115 & 1.01506 & not run & not run \\
+yjmobfull & 111,535,175 & 83.79565 & 15.01484 & 39.68228 & 1.12957 & 39.70512 & 1.08299 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Both libraries fit an order-2 (+backoff) Markov chain over each user's own location-id sequence and predict a single next location per user. fastmob fits every user's model in one parallel Rust call (\texttt{markov\_fit\_indexed}) and, since a fit()-side optimization (lazy per-user sequence materialization, see README.md's \textit{Findings} section), extracts predict() contexts via a single vectorized \texttt{numpy}/\texttt{pyarrow} batch rather than a per-user Python loop; HuMobi builds one Python \texttt{MarkovChain} object per user in a sequential loop (there is no population-level HuMobi API of its own -- see \texttt{compute\_humobi.py}). Minimum time across 3 profiler-free \texttt{perf\_counter} rounds (1 untimed warmup excluded) is shown; \texttt{not run} means that case timed out or was skipped -- see README.md. At the largest completed yjmob tier (yjmobfull), fastmob-pandas fit() is 2.11$\times$ the speed of HuMobi's and predict() is 13.3$\times$ the speed of HuMobi's (both $>1$ means fastmob faster). HuMobi's \texttt{move\_from\_build} predicts via a stochastic draw weighted by transition frequency; fastmob's \texttt{predict()} is a deterministic top-1-by-count argmax -- see README.md before comparing predicted locations directly. Both sides filter to users with more than \texttt{order} observations before timing.}
+\end{minipage}
+\end{table}

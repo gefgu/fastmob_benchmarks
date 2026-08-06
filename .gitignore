@@ -22,6 +22,10 @@ data/brightkite_sorted_*.csv
 # in the sibling ../fastmob repo, not here).
 data/geolife_sorted_*.csv
 
+# next_location benchmark: Brightkite derived user-count-tiered CSVs (large,
+# reproducible via benchmarks/next_location/prepare_data.py).
+data/brightkite_users_*.csv
+
 # jump_lengths benchmark: hyperfine raw JSON exports (large, reproducible
 # via run_hyperfine.sh), the MoveTK CMake build output, and run logs.
 benchmarks/jump_lengths/results/raw/
@@ -32,6 +36,18 @@ benchmarks/jump_lengths/*.log
 # reproducible via run_suite.sh) and run logs.
 benchmarks/trajectory_hierarchy/results/raw/
 benchmarks/trajectory_hierarchy/*.log
+
+# next_location benchmark: per-stage timing JSON exports (large, reproducible
+# via run_suite.sh) and run logs.
+benchmarks/next_location/results/raw/
+benchmarks/next_location/*.log
+
+# mobility_laws benchmark: run logs (reproducible via run_table_benchmarks.py).
+benchmarks/mobility_laws/*.log
+
+# generative_models benchmark: run logs (reproducible via
+# run_table_benchmarks.py); per-case JSON results/tables are kept.
+benchmarks/generative_models/*.log
 
 # Python bytecode / caches
 __pycache__/

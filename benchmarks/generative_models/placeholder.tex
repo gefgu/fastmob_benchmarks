@@ -1,0 +1,63 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Model-generation runtime / peak memory: fastmob vs.\ HuMobi/scikit-mobility across increasing scale.}
+\label{tab:model_generation_benchmark}
+\begin{tabular}{ll rr}
+\toprule
+\textbf{Algorithm} & \textbf{Scale} & \textbf{fastmob s / MB} & \textbf{HuMobi / scikit-mobility s / MB} \\
+\midrule
+\multirow{3}{*}{Next-Location (order-2 Markov)}
+ & 1M rows & 0.69 / 88.70 & 0.70 / 148.98 \\
+ & 10M rows & 1.27 / 872.78 & 7.19 / 1506.74 \\
+ & 100M rows & 44.39 / 8629.80 & 77.66 / 14787.01 \\
+\midrule
+\multirow{3}{*}{Gravity}
+ & 1,000 locations & 0.39 / 131.93 & 1.35 / 216.07 \\
+ & 5,000 locations & 6.96 / 5549.30 & 31.25 / 5436.81 \\
+ & 10,000 locations & 27.74 / 21270.98 & 124.58 / 22543.19 \\
+\midrule
+\multirow{3}{*}{Radiation}
+ & 1,000 locations & 0.17 / 45.76 & 2.17 / 153.45 \\
+ & 5,000 locations & 2.87 / 1144.33 & 57.17 / 4040.11 \\
+ & 10,000 locations & 11.77 / 4577.49 & 231.43 / 16284.28 \\
+\midrule
+\multirow{4}{*}{EPR}
+ & 1,000 agents / 1,000 locations & 0.48 / 42.70 & 52.20 / 408.93 \\
+ & 1,000 agents / 10,000 locations & 1.28 / 43.18 & 156.08 / 5794.32 \\
+ & 10,000 agents / 1,000 locations & 4.57 / 427.44 & 347.48 / 3439.09 \\
+ & 10,000 agents / 10,000 locations & 5.37 / 345.23 & 965.49 / 11028.75 \\
+\midrule
+\multirow{4}{*}{DensityEPR}
+ & 1,000 agents / 1,000 locations & 0.35 / 42.70 & 35.34 / 347.82 \\
+ & 1,000 agents / 10,000 locations & 2.04 / 43.18 & 142.07 / 5660.95 \\
+ & 10,000 agents / 1,000 locations & 0.69 / 197.65 & n/a \\
+ & 10,000 agents / 10,000 locations & 18.04 / 343.24 & n/a \\
+\midrule
+\multirow{4}{*}{SpatialEPR}
+ & 1,000 agents / 1,000 locations & 0.35 / 42.71 & 35.35 / 350.82 \\
+ & 1,000 agents / 10,000 locations & 1.28 / 43.25 & 148.13 / 6076.94 \\
+ & 10,000 agents / 1,000 locations & 0.67 / 197.36 & n/a \\
+ & 10,000 agents / 10,000 locations & 19.97 / 344.15 & n/a \\
+\midrule
+\multirow{4}{*}{GeoSim}
+ & 20 agents / 1,000 locations & 0.01 / 0.35 & 0.04 / 0.22 \\
+ & 20 agents / 10,000 locations & 0.05 / 2.48 & 0.24 / 1.98 \\
+ & 100 agents / 1,000 locations & 0.13 / 1.53 & 0.19 / 1.05 \\
+ & 100 agents / 10,000 locations & 0.21 / 9.09 & 0.55 / 8.20 \\
+\midrule
+\multirow{4}{*}{STS-EPR}
+ & 20 agents / 1,000 locations & 0.21 / 17.65 & 0.69 / 13.68 \\
+ & 20 agents / 10,000 locations & 0.22 / 766.35 & 1.25 / 13.15 \\
+ & 100 agents / 1,000 locations & 0.81 / 17.65 & 1.90 / 13.15 \\
+ & 100 agents / 10,000 locations & 0.96 / 773.41 & 4.36 / 23.60 \\
+\midrule
+\multirow{1}{*}{Markov Diary Generator}
+ & default reference diary (single scenario -- see note) & 0.08 / 17.65 & 0.42 / 19.98 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Each data cell is \texttt{time (s) / peak memory (MB)}. The right-hand column holds HuMobi's numbers for Next-Location (its only overlapping model) and scikit-mobility's numbers for every other row -- never both in the same row. Next-Location scales by input rows; Gravity/Radiation scale by tessellation size; EPR/DensityEPR/SpatialEPR scale by both agent count and tessellation size across four tiers (a small baseline, locations scaled up alone, agents scaled up alone, and both scaled up together); GeoSim/STS-EPR use smaller agent tiers (20/100 rather than 1{,}000/10{,}000) because their social graph is quadratic in agent count. Markov Diary Generator uses the single reference-diary scenario already benchmarked in fastmob's own suite (day-count-scaled variants are not yet implemented). scikit-mobility's DensityEPR/SpatialEPR rows show \texttt{n/a} at 10{,}000 agents: confirmed not to complete even after a 3600s allowance plus a follow-up unbounded diagnostic still stuck mid-warmup after 13+ minutes, a genuine scikit-mobility scale ceiling rather than an undersized timeout -- fastmob completed the same cells in under 3 minutes total. \texttt{n/a}/\texttt{timeout}/\texttt{error} mark cells that did not complete -- see \texttt{gen\_invocations\_log.json} and the \texttt{next\_location\_memory\_*.json} checkpoints for details. Speed values are averages across iterations; memory is Memray native-trace peak.}
+\end{minipage}
+\end{table}

@@ -1,0 +1,18 @@
+{
+  "average_seconds": 13.299243098124862,
+  "backend": "pandas",
+  "iterations_completed": 3,
+  "label": "10M",
+  "law": "visitation_law",
+  "minimum_seconds": 13.247725447174162,
+  "operation_memray_peak_mb": 945.4200630187988,
+  "reason": null,
+  "rows": 10000000,
+  "size": 10000000,
+  "status": "ok",
+  "times_seconds": [
+    13.344548486173153,
+    13.30545536102727,
+    13.247725447174162
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "metadata": {
+    "cpu_cores": 40,
+    "cpu_model": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 3,
+    "library": "fastmob",
+    "metrics": [
+      "density_epr_10000a",
+      "spatial_epr_10000a"
+    ],
+    "n_agents": null,
+    "n_locations": null,
+    "platform": "Linux-5.15.0-181-generic-x86_64-with-glibc2.35",
+    "profile": "speed",
+    "python_version": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:09:02) [GCC 11.2.0]",
+    "reference_dir": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.2,
+    "suite": "models_large_scale",
+    "timestamp_utc": "2026-08-05T17:08:30.268760+00:00"
+  },
+  "results": [
+    {
+      "label": "1k",
+      "locations": 1000,
+      "metrics": {
+        "density_epr_10000a": {
+          "average_seconds": 0.6857234677299857,
+          "iterations_completed": 3,
+          "minimum_seconds": 0.6436364590190351,
+          "status": "ok",
+          "times_seconds": [
+            0.6436364590190351,
+            0.7094584349542856,
+            0.7040755092166364
+          ]
+        },
+        "spatial_epr_10000a": {
+          "average_seconds": 0.6661610143880049,
+          "iterations_completed": 3,
+          "minimum_seconds": 0.598381438292563,
+          "status": "ok",
+          "times_seconds": [
+            0.70994528895244,
+            0.6901563159190118,
+            0.598381438292563
+          ]
+        }
+      },
+      "size": 1000
+    },
+    {
+      "label": "10k",
+      "locations": 10000,
+      "metrics": {
+        "density_epr_10000a": {
+          "average_seconds": 18.035946786558878,
+          "iterations_completed": 3,
+          "minimum_seconds": 17.933494412805885,
+          "status": "ok",
+          "times_seconds": [
+            18.155133777763695,
+            17.933494412805885,
+            18.01921216910705
+          ]
+        },
+        "spatial_epr_10000a": {
+          "average_seconds": 19.965567662535857,
+          "iterations_completed": 3,
+          "minimum_seconds": 19.673894369974732,
+          "status": "ok",
+          "times_seconds": [
+            20.05957682058215,
+            19.673894369974732,
+            20.163231797050685
+          ]
+        }
+      },
+      "size": 10000
+    }
+  ]
+}

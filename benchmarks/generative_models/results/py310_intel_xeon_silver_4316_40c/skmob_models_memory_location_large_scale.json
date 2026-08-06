@@ -1,0 +1,132 @@
+{
+  "metadata": {
+    "cpu_cores": 40,
+    "cpu_model": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 1,
+    "library": "skmob",
+    "memory_method": "memray_peak_heap",
+    "metrics": [
+      "gravity_flows",
+      "gravity_probabilities",
+      "radiation_flows",
+      "radiation_probabilities"
+    ],
+    "n_agents": null,
+    "n_locations": null,
+    "platform": "Linux-5.15.0-181-generic-x86_64-with-glibc2.35",
+    "profile": "memory",
+    "python_version": "3.11.15 (main, Jun 23 2026, 15:19:43) [Clang 22.1.3 ]",
+    "reference_dir": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.2,
+    "suite": "models_location_large_scale",
+    "timestamp_utc": "2026-08-05T17:05:48.032693+00:00"
+  },
+  "results": [
+    {
+      "benchmark_group": "location_models",
+      "label": "1000 locations",
+      "metrics": {
+        "gravity_flows": {
+          "average_peak_memory_mb": 216.06821060180664,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 216.06821060180664,
+          "minimum_peak_memory_mb": 216.06821060180664,
+          "peak_memory_mb": [
+            216.06821060180664
+          ],
+          "status": "ok"
+        },
+        "gravity_probabilities": {
+          "average_peak_memory_mb": 206.24622344970703,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 206.24622344970703,
+          "minimum_peak_memory_mb": 206.24622344970703,
+          "peak_memory_mb": [
+            206.24622344970703
+          ],
+          "status": "ok"
+        },
+        "radiation_flows": {
+          "average_peak_memory_mb": 153.4504623413086,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 153.4504623413086,
+          "minimum_peak_memory_mb": 153.4504623413086,
+          "peak_memory_mb": [
+            153.4504623413086
+          ],
+          "status": "ok"
+        },
+        "radiation_probabilities": {
+          "average_peak_memory_mb": 309.9164047241211,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 309.9164047241211,
+          "minimum_peak_memory_mb": 309.9164047241211,
+          "peak_memory_mb": [
+            309.9164047241211
+          ],
+          "status": "ok"
+        }
+      },
+      "n_agents": null,
+      "n_locations": 1000
+    },
+    {
+      "benchmark_group": "location_models",
+      "label": "5000 locations",
+      "metrics": {
+        "gravity_flows": {
+          "average_peak_memory_mb": 5436.806465148926,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 5436.806465148926,
+          "minimum_peak_memory_mb": 5436.806465148926,
+          "peak_memory_mb": [
+            5436.806465148926
+          ],
+          "status": "ok"
+        },
+        "gravity_probabilities": {
+          "average_peak_memory_mb": 5237.720832824707,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 5237.720832824707,
+          "minimum_peak_memory_mb": 5237.720832824707,
+          "peak_memory_mb": [
+            5237.720832824707
+          ],
+          "status": "ok"
+        },
+        "radiation_flows": {
+          "average_peak_memory_mb": 4040.111701965332,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 4040.111701965332,
+          "minimum_peak_memory_mb": 4040.111701965332,
+          "peak_memory_mb": [
+            4040.111701965332
+          ],
+          "status": "ok"
+        },
+        "radiation_probabilities": {
+          "average_peak_memory_mb": 8108.0046310424805,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 8108.0046310424805,
+          "minimum_peak_memory_mb": 8108.0046310424805,
+          "peak_memory_mb": [
+            8108.0046310424805
+          ],
+          "status": "ok"
+        }
+      },
+      "n_agents": null,
+      "n_locations": 5000
+    }
+  ]
+}

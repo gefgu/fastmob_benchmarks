@@ -1,0 +1,14 @@
+{
+  "average_seconds": null,
+  "backend": "pandas",
+  "iterations_completed": 0,
+  "label": "100M",
+  "law": "visitation_law",
+  "minimum_seconds": null,
+  "operation_memray_peak_mb": null,
+  "reason": "exceeded 1800s",
+  "rows": 0,
+  "size": 100000000,
+  "status": "timeout",
+  "times_seconds": []
+}
