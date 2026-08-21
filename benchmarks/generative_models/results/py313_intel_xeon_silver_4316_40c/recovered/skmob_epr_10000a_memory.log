@@ -1,0 +1,11 @@
+
+Size 10k (10000 locations)
+  epr_10000a
+    Round 1: 11120.9718 MB peak (memray)
+    Round 2: 11000.0038 MB peak (memray)
+    Round 3: 10987.0038 MB peak (memray)
+    Average Peak Memory: 11035.9931 MB
+    Minimum Peak Memory: 10987.0038 MB
+    Maximum Peak Memory: 11120.9718 MB
+
+Wrote results to /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/results/py313_intel_xeon_silver_4316_40c/skmob_models_memory_large_scale.json

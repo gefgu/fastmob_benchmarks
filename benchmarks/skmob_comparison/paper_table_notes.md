@@ -1,0 +1,826 @@
+# skmob_comparison paper_table.tex — Xeon fill-in progress
+
+Working doc for filling the **Xeon** column of `paper_table.tex`. Started
+2026-08-13 evening, deadline self-imposed by user: midnight tonight.
+`paper_table.tex` itself is untracked/hand-authored (no git history, no
+generator script anywhere in this repo or `../fastmob`) — the Core i7 numbers
+in it have no reproducible source in either repo, so they're likely
+transcribed from a run done elsewhere. I'm not trying to match their
+magnitude, just producing honest Xeon measurements with the same
+methodology as best I can reconstruct it.
+
+## Methodology reverse-engineered from the table + codebase
+
+- **`n=X` in each suite's row label = count of operations that have a real
+  comparison-library (skmob, mostly) analogue**, not the total operation
+  count in that suite. Confirmed exactly for two suites:
+  - Privacy n=8 == the 8 attacks in `benchmarks/privacy` (all have skmob
+    analogues).
+  - Measures Collective n=6 == exactly the 6 `COLLECTIVE_METRICS` entries in
+    `benchmarks/measures/run_table_benchmarks.py` with `skmob_module_path`
+    set (od_matrix/od_metrics_per_area/mean_area_volume have none).
+  - Preprocessing n=4 == filter/compress/stay_locations/cluster, the only 4
+    of ~19-23 preprocessing ops with a real skmob analogue (everything else
+    uses a `no_*_analogue` sentinel import path by design).
+  - Measures Individual n=16: 17 `INDIVIDUAL_METRICS` entries have
+    `skmob_module_path` set on paper, but the table says 16 — one of them
+    (guessing `home_location`, unconfirmed) most likely fails/skips against
+    real skmob at runtime. **I compute n empirically per run** (count of
+    ops where the comparison library actually returned `status: ok`) rather
+    than assuming a fixed list.
+- **Cell value = mean ± SD, across those n operations, of
+  `comparison_time / fastmob_time`** (pandas and polars computed and
+  reported separately). The "5 independent runs" in the caption is about
+  how each individual operation's own average time was computed (5
+  iterations), not about re-running the whole suite 5 times.
+- **Presorted vs Indexed**: reverse-engineered from `../fastmob/benchmarks/preprocessing/speed_suite.py`,
+  which has `--input-order {raw,sorted}` and passes `presorted=True` (or
+  `is_sorted=True` for `filter`, which uses a differently-named kwarg) to
+  fastmob calls in sorted mode. In *this* repo all prepared datasets are
+  already stored pre-sorted by (user, time) — there's no raw/shuffled
+  variant on disk — so the distinction here is purely: do we tell fastmob
+  the input is already sorted (skip its internal sort/validate pass,
+  "Presorted") or not (fastmob does the sort/index work itself even though
+  the input happens to already be sorted, "Indexed"). This only applies to
+  the 4 preprocessing ops that take that kwarg; `benchmarks/measures/run_table_benchmarks.py`
+  has **no presorted/indexed distinction at all** currently — see
+  "Known limitations" below.
+
+## Dataset decisions
+
+- **"4M-record" row → `data/brightkite_sorted_4M.csv`** (comma CSV,
+  header, 4,000,000 rows). Matches user's own phrasing ("brightkite(4M)").
+- **"GeoLife" row → `data/geolife_sorted_full.csv`, capped at the first
+  4,000,000 rows**, not the full 24.9M-row file. Chose this because (a) the
+  existing preprocessing suite in this repo already only ever ran GeoLife
+  capped at tiers up to 4M (never uncapped), (b) an uncapped skmob
+  comparison run on 24.9M rows risks multi-hour-to-never runtimes for some
+  operations well beyond tonight's window, and (c) it keeps "4M-record" and
+  "GeoLife" comparable in scale, which is what a reader of the table would
+  assume regardless. **This is a judgment call, flagged for review** — if
+  full uncapped GeoLife is actually required, that's a follow-up.
+
+## Suite-by-suite status
+
+| Suite | Dataset | Mode | Status |
+|---|---|---|---|
+| Preprocessing (n=4) | brightkite 4M | Indexed | **done** |
+| Preprocessing (n=4) | brightkite 4M | Presorted | **done** |
+| Preprocessing (n=4) | geolife 4M-cap | Indexed | **have raw checkpoints** (existing `benchmarks/preprocessing/results/.../checkpoints`, no presorted kwarg ever set == Indexed) — just needs aggregation |
+| Preprocessing (n=4) | geolife 4M-cap | Presorted | **done** — reused existing skmob checkpoints, only fastmob re-run with `--order sorted` |
+| Measures Ind (n~16) | brightkite 4M | Indexed/Presorted (same value, see limitation) | **have raw checkpoints** (existing `benchmarks/measures/results`, default data path *is* brightkite_sorted_4M.csv) — just needs aggregation |
+| Measures Ind (n=16) | geolife 4M-cap | Indexed/Presorted (same value) | **done** |
+| Measures Coll (n=6) | brightkite 4M | Indexed/Presorted (same value) | **have raw checkpoints** — just needs aggregation |
+| Measures Coll (n=6 on brightkite, **n=4 on geolife**) | geolife 4M-cap | Indexed/Presorted (same value) | **done, but n=4 not 6** — `random_location_entropy` and `uncorrelated_location_entropy` both exceeded the 900s per-case skmob timeout at 4M-row GeoLife scale (same slow-LZ/entropy pattern as `real_entropy`, see below). Marked with $^\dagger$ and a footnote in the .tex. Re-running with a longer timeout would fix this but wasn't done tonight -- flagged as a follow-up. |
+| Privacy (n=8) | Toy(690) | Presorted | **fully done**, `benchmarks/privacy/results/py313_intel_xeon_silver_4316_40c_repeat30/tables/privacy_comparison_sorted_table.csv` (`repeat-dataset 30` → 23*30=690 rows, matches "Toy(690)" exactly) |
+| Privacy (n=8) | Toy(690) | Indexed | **fully done**, same dir's `privacy_comparison_table.csv` (raw/unsorted variant) |
+| Models (n=5) | 10k locations/agents | n/a | **out of scope for tonight** — doesn't use brightkite/geolife at all, user's ask was specifically about those two datasets. `benchmarks/generative_models` has Xeon data already but only under a `py310_...` env slug, not `py313`; flagging as a separate follow-up, not touching it tonight unless time remains. |
+
+## Status: DONE (as of 2026-08-14, overnight run)
+
+Every Xeon cell that the user's ask covers (brightkite(4M) + GeoLife rows
+across Preprocessing / Measures Individual / Measures Collective, plus the
+already-available Privacy row) is now filled in `paper_table.tex` with real
+measurements. Models (n=5) is the only remaining `00±00` Xeon row, and it's
+deliberately out of scope (see table above — doesn't use brightkite/geolife
+at all).
+
+Also added along the way: `benchmarks/preprocessing/run_table_benchmarks.py`
+now supports `--order {raw,sorted,both}`, threading `presorted=True` /
+`is_sorted=True` into the 4 comparison-eligible fastmob calls in sorted
+mode. Comparison-library (skmob/movingpandas/ptrail) checkpoints are
+order-invariant and get reused across both modes rather than re-run.
+
+## Known limitations / honesty notes for whoever reads this next
+
+1. Measures suite has no presorted/indexed distinction in the harness.
+   I'm filling both Presorted and Indexed cells with the *same* measured
+   number for Measures Ind/Coll, and saying so plainly rather than
+   fabricating a difference. Adding real presorted-mode support there would
+   mean checking every one of the ~23 measures functions individually for
+   a sort-skip kwarg — out of scope for tonight.
+2. GeoLife rows are capped at 4M rows, not the full 24.9M-row file (see
+   above). The derived file is `data/geolife_4M_locid.csv` (first 4M rows
+   of `geolife_sorted_full.csv` + a grid-rounded synthetic `location_id`
+   column, precision matching the preprocessing suite's own convention).
+   GeoLife's first 4M rows only span ~18 of its 182 users (continuous
+   high-frequency GPS vs. brightkite's sparse per-user check-ins), so the
+   two "4M-record" rows are *not* apples-to-apples on user cardinality —
+   worth knowing if the GeoLife numbers look qualitatively different
+   (they do: e.g. `home_location`/`location_frequency`/`frequency_rank`/
+   `recency_rank` speedups are much smaller on GeoLife, likely because
+   skmob's per-user-group overhead matters less when there are only ~18
+   large groups instead of thousands of small ones).
+3. n for Measures Individual is computed empirically per run (confirmed
+   n=16 on both datasets, `real_entropy` excluded both times for the
+   cross-machine-import reason below). Measures Collective is n=6 on
+   brightkite but only n=4 on GeoLife — two ops timed out there, see the
+   table above and the $^\dagger$ footnote in the .tex.
+4. `real_entropy` (individual) is excluded from every aggregate on this
+   machine: the brightkite checkpoint's own `reason` field says its skmob
+   value was imported from a *different* machine (Core i7-10700) because a
+   genuine 4M-row run was impractical (~3.9h). On GeoLife, `fastmob`'s own
+   real_entropy also timed out (900s) at this scale, so there's no valid
+   same-machine number for this op on this machine at all right now.
+   `trajectory_entropy`/`trajectory_predictability` (no skmob analogue,
+   fastmob-only) also timed out on GeoLife 4M for the same reason but
+   don't affect the aggregate since they were never counted.
+5. Core i7 / Ryzen columns are left untouched — no hardware to run them on,
+   and no data source for the existing Core i7 numbers was found anywhere
+   in this repo or `../fastmob`.
+6. Models (n=5) row: untouched, out of scope (doesn't use brightkite/
+   geolife). `benchmarks/generative_models` already has *some* Xeon data
+   but under a `py310_...` env slug, not `py313` — a real follow-up if the
+   user wants that row too.
+
+Detailed per-run raw JSON (per-operation times, speedups, memory, which
+ops were excluded/timed-out and why) lives alongside this file at
+`benchmarks/skmob_comparison/xeon_results.json`.
+
+## Phase 3 (2026-08-15): u32 migration went from "small update" to a full
+## sweep, plus a live regression investigation and two fixes
+
+The user's "small updates to fastmob" turned out to be a large, still-growing
+UInt32 migration (factorized user-ID codes narrowed from u64 to u32 across
+most of preprocessing and measures/individual), landed in two commits
+(`40c8c5f Keep factorized codes in UInt32`, `f012c51 Format Rust sources`)
+plus further uncommitted changes since. Two real bugs were found and fixed
+along the way (both still uncommitted in `../fastmob`, my changes not the
+user's):
+
+1. **compress/filter/stay_locations's `presorted=True`/`is_sorted=True`
+   branch never actually took the cheap path.** `cluster()` already used
+   `_build_presorted_user_ends` (a single `pyarrow.run_end_encode` scan --
+   no hashing) when told the data is presorted, but compress/filter/
+   stay_locations were calling `_build_indexed_user_ranges` in *both*
+   branches regardless of the flag -- doing a full hash-based factorize +
+   Rust grouping kernel even when the caller promised contiguous,
+   pre-ordered data. Added `_build_presorted_indices_and_ends()` in
+   `fastmob/utils/_common.py` (identity indices via the existing
+   `single_user_indices` kernel + the cheap `_build_presorted_user_ends`
+   boundary scan) and wired it into all three presorted branches. Verified
+   correctness (byte-identical output vs `presorted=False`) and a genuine
+   ~2-2.3x speedup on 4M-row GeoLife for all three, confirmed again after
+   the user's later, larger set of changes landed.
+2. **`stay_locations()` was crashing outright** (`ValueError: too many
+   values to unpack`) from an unrelated pre-existing bug in the user's own
+   edit: `_detect_trajectory_columns(..., cast_float_coordinates=True)`
+   returns `(df, datetime_col, lat_col, lng_col, uid_col)` (5 values) but
+   the call site only unpacked 4. One-line fix (add `df` to the LHS).
+
+**Live regression investigation** (triggered by the user's own independent
+benchmark showing jump_lengths' *indexed* path ~42% slower post-migration
+on 4M Brightkite): traced the call chain (`jump_lengths` -> 
+`_build_indexed_user_ranges(..., timestamps=...)` -> `time_ordered_user_indices`
+-> `time_ordered_indices_for_u32_codes`) and confirmed via `git show` that
+the counting/grouping kernel bodies are byte-identical apart from the
+`u64`->`u32` element type -- no algorithmic change. Leading hypothesis
+(not fully confirmed via profiling): the regression is **group-cardinality
+dependent**, not row-count dependent -- Brightkite's first 4M rows span
+~25,378 distinct users vs GeoLife's ~18, so anything in the grouping kernel
+whose cache behavior depends on `num_groups` (e.g. a `num_groups`-sized
+counting array that fits in L1 for GeoLife but spills past L2/L3 for
+Brightkite) would show exactly this asymmetry: neutral/positive on GeoLife,
+regressed on Brightkite. This is why GeoLife-only testing in phase 2 missed
+it. **Not resolved, and per the user's instruction we are not blocking on
+it** -- flagged here, and the fresh phase-3 run below will surface it again
+in the actual comparison numbers (old backed-up checkpoints vs new) for
+whichever ops it actually affects.
+
+**Phase 3 plan** (superseding earlier scope): re-run everything fresh
+against the current build, respecting CLAUDE.md's fastmob-sequential rule,
+but with the *order reversed* per the user's latest instruction -- skmob
+concurrent phase runs first (unaffected by fastmob's changes, safe to
+compute independently), fastmob's single global sequential queue runs
+last. GeoLife is full-scale (24.9M rows) everywhere now -- the 4M-capped
+GeoLife variant from phase 1/2 is retired per the user's explicit request
+("I don't want geolife-4M cap"); Brightkite stays at its fixed 4M-record
+size (that's its intended scale, not a cap). Driver:
+`run_full_pipeline.py` in the session scratchpad, now: (1) skmob
+concurrent across preprocessing/measures/models against full-GeoLife +
+existing Models-scale skmob work, (2) fastmob sequential: brightkite-4M
+preprocessing, brightkite-4M measures, full-GeoLife preprocessing,
+full-GeoLife measures, Models. All fastmob passes use `--rerun` to force
+fresh numbers against the current build rather than reusing anything
+computed mid-migration. Pre-migration checkpoint backups from phase 1
+(`checkpoints_pre_u32_migration_20260814` dirs, preprocessing +
+both measures dirs) remain the "before" baseline for the final
+improved-vs-regressed comparison per operation.
+
+Per the user's instruction: **any fastmob op that comes out slower than
+its pre-migration baseline gets flagged/marked, not fixed or blocked on**
+-- the goal this pass is a complete, current-as-of-today paper table, with
+regressions noted for the user to address in fastmob itself later.
+
+**STOPPED again 2026-08-15 ~11:2x-11:3x UTC**, twice, at user's request:
+first to kill the stuck `real_entropy` polars case (>2h, hit its own
+timeout right after anyway), then to skip `trajectory_entropy` entirely
+(both backends -- discovered along the way that killing just the
+load-only sub-phase doesn't skip a case, the harness still runs the
+"run" sub-phase afterward regardless; both sub-phases need killing to
+truly skip one case). Then stopped fully because the user is making
+another fastmob update. Killed cleanly via process-group kills (`kill -9
+-PGID`) plus a `pkill -f` sweep per script name; verified via `ps` +
+`free -h` that nothing survived and memory returned to baseline.
+Monitoring cron cancelled.
+
+State at this stop: Phase B (skmob) fully done from the previous run.
+Phase A (fastmob) progress: brightkite-4M preprocessing done, brightkite-4M
+measures done, full-GeoLife preprocessing done, full-GeoLife measures was
+at case ~52/74 (mid-`trajectory_predictability`) when killed -- so number
+of visits through `work_location` are freshly computed post-migration;
+`real_entropy` (polars) and both `trajectory_entropy` backends are marked
+`status: "error"` (killed mid-flight, not a real result -- don't treat
+these as data, they're just "we didn't measure this"); everything from
+`trajectory_predictability` onward (`diversity`, `regularity`,
+`exploration_profiling`, `intermittance_and_degree_of_return`,
+`compute_profiles`, `activity_transition_matrix`,
+`daily_activity_distribution`, `visit_purpose_distribution`, `od_matrix`,
+`od_metrics_per_area`, `mean_area_volume`) was never reached this pass.
+Models fastmob phase never started.
+
+**To resume**: relaunch `run_full_pipeline.py` (same driver in the
+scratchpad). It's still `--rerun`-forced for the fastmob passes, so it
+will recompute everything in that pass from scratch rather than picking
+up mid-list (the harness's per-op granularity doesn't help here since
+`--rerun` bypasses checkpoint reuse entirely) -- that's fine, just means
+the remaining wait is the same length as if nothing had run yet for that
+particular `measures_fastmob_full` pass. Same caveat as last time applies:
+since fastmob changed again, re-verify with the smoke tests before
+trusting a fresh run (tiny-size correctness check for whatever the user's
+new update touches).
+
+## Phase 4 (2026-08-15, ~13:19 UTC): fastmob-only rerun, real perf work landed
+
+All fastmob changes are now committed (`991a794 keep indexed kernels in
+usize`, `e0d76cb support Arrow timestamps and clean lint errors`,
+`1cd4e30 format and lint remaining migration changes`, `ed8d4bd Speed up
+time-ordered index building by ~3.2x`, `520b550 pass native Arrow
+timestamps to ordering kernels`) -- this looks like it's directly
+addressing the group-cardinality regression flagged in phase 3
+(time-ordered index building is exactly the code path traced back then
+for the jump_lengths/Brightkite regression).
+
+Pre-launch smoke test: compress/filter/stay_locations/cluster all still
+byte-identical presorted-vs-indexed; `jump_lengths` differs at the ~12th
+significant digit (aggregate sums match to 10 sig figs) -- floating-point
+reordering from the new native-Arrow-timestamp path, not a correctness
+bug.
+
+**User correction**: originally relaunched the full `run_full_pipeline.py`
+(skmob concurrent phase + fastmob sequential phase) out of habit, but
+skmob is unaffected by fastmob-only changes and its existing checkpoints
+from the phase-3 run remain a valid baseline -- no need to burn hours
+re-running it (preprocessing/measures skmob orchestrators actually did
+reuse existing checkpoints near-instantly since `run_table_benchmarks.py`
+has real checkpoint-reuse logic, but the Models suite's `speed_suite.py`/
+`speed_models_large_scale.py` scripts don't, so that one *was* about to
+recompute ~10-40 min of real skmob work for nothing). Stopped, rebuilt as
+`run_fastmob_only.py` (imports and calls just `phase_a_fastmob_sequential`
+from the existing driver, skips Phase B entirely), relaunched. Confirmed
+via `ps` that exactly one fastmob process family is running and no skmob
+processes exist this run.
+
+When this completes: fold fresh fastmob numbers into `paper_table.tex`
+combined with the **already-valid skmob baseline from the phase-3 run**
+(preprocessing full-GeoLife skmob: ok for filter/compress/stay_locations,
+`cluster` still has the unresolved OOM `error` from phase 3, never
+retried; measures full-GeoLife skmob: ok except the 3 entropy ops are
+still sitting at their pass-1 `timeout` status because of the
+`run_skmob_parallel.py` pass2 bug identified earlier -- that bug was
+never fixed, just noted; Models skmob: gravity/radiation/EPR-family all
+genuinely completed in phase 3's unbounded pass).
+
+## Phase 4 outcome (2026-08-16, run completed ~03:28 UTC)
+
+The fastmob-only rerun finished cleanly (`fastmob_only_run.log` shows
+"FASTMOB-ONLY RUN: DONE"). Per user instruction during the run: killed and
+skipped `trajectory_entropy` and `trajectory_predictability` (both
+backends -- confirmed both load-only *and* run sub-phases need killing to
+actually skip a case, not just one) in the full-GeoLife measures pass;
+everything else ran to completion. One striking finding surfaced by that
+completion: `mean_area_volume` (last op in the measures list) took
+**906s (pandas) / 321s (polars)** at full-GeoLife scale -- vs. ~128s/47s
+in the phase-2 baseline for the same op at the same scale. A real,
+substantial regression, flagged per the user's "mark for later, don't
+block" instruction, not investigated further.
+
+**Second bug found while assembling the final numbers**: the Models
+suite's `speed_suite.py`/`speed_models_large_scale.py` scripts write to a
+*fixed* filename per (library, profile) --
+e.g. `fastmob_models_speed.json` -- regardless of which `--metrics` was
+passed. Running Gravity then Radiation back-to-back (as both
+`run_models_suite.py` in phase 3 and the fastmob-only rerun here did)
+means the second call's write **silently overwrites** the first's result
+in that shared file -- only the last-run metric of each (library, profile)
+pair survives. This affected both the phase-3 skmob run and this
+run's fastmob pass: lost `gravity_flows` (fastmob + skmob, both
+profiles), `epr_10000a`/`density_epr_10000a` (fastmob, both profiles),
+`epr_10000a`-memory/`density_epr_10000a` (skmob), `spatial_epr_10000a`-speed
+(skmob). Recovered by rerunning just the missing (library, metric,
+profile) combinations individually via `recover_models_data.py`
+(scratchpad), copying each result to a unique per-metric file
+immediately after that specific subprocess exits, before the next one
+could overwrite the shared file. fastmob jobs sequential, skmob jobs
+concurrent, per the usual rule.
+
+**New findings from this pass's real numbers** (not present in earlier
+write-ups, worth carrying forward):
+1. Preprocessing/GeoLife-full/Indexed and /Presorted: **polars memory
+   reduction vs skmob is 0% (clamped from negative)** for filter,
+   compress, and stay_locations at the full 24.9M-row scale -- i.e.
+   fastmob's polars backend now uses *as much or more* peak RSS than
+   scikit-mobility at that scale for those three ops. Marked
+   $^\S$ in the table. Not investigated further, flagged for the user.
+2. Preprocessing/GeoLife-full is n=3, not n=4 (both modes): `cluster`
+   still has its unresolved OOM error from phase 3 (`gross_max_rss_mb`
+   ~104GB), never retried since skmob wasn't rerun this pass. Marked
+   $^\ddagger$.
+3. Preprocessing speedup numbers came down somewhat from the
+   interim/phase-3 snapshots as more commits landed (e.g. brightkite
+   Indexed pandas was 407x in phase 3, now 473x but with much higher
+   variance -- SD 486 on a mean of 473, i.e. one or more ops are wildly
+   different from the rest; Presorted brightkite is more stable, SD 200
+   on mean 490). The per-op detail is in `xeon_results.json` if the
+   variance needs decomposing later.
+
+**Recovery went sideways once, twice, three times** -- worth recording
+precisely since it's a real methodological trap, not just a one-off typo.
+`speed_suite.py`/`speed_models_large_scale.py` write to a *fixed* path per
+(library, profile): `{library}_models_{profile}.json` for location models
+(Gravity/Radiation) and `{library}_models_{profile}_large_scale.json` for
+trajectory models (EPR-family) -- the `--metrics` argument has zero effect
+on the output filename. Consequences, in the order they were discovered:
+1. Running Gravity then Radiation (or EPR then DensityEPR then
+   SpatialEPR) back-to-back in either the original phase-3 run or this
+   run's Models phase silently overwrote each earlier metric's result --
+   only the last-run metric of each (library, profile) pair survived.
+2. My first recovery pass (`recover_models_data.py`) rediscovered the
+   missing (library, metric, profile) combos and reran just those --
+   but each fastmob rerun *itself* wrote through the same fixed path,
+   so running gravity_flows to recover it clobbered whatever
+   radiation_flows data had survived; running epr_10000a clobbered
+   surviving spatial_epr_10000a data; etc. Recovering into a fresh
+   problem, not out of the original one.
+3. The skmob side of that same recovery pass runs concurrently (by
+   design, skmob is single-threaded so parallelizing several processes is
+   normally safe) -- but multiple skmob metrics sharing the *same* output
+   path, launched via `ThreadPoolExecutor`, is a genuine write race, not
+   just a redundant-computation problem: two subprocesses can write to
+   the identical path with no ordering guarantee, and whichever finishes
+   last on disk wins regardless of which thread's Python-level copy
+   statement runs when. This actually happened: concurrently recovering
+   `epr_10000a`-memory and `density_epr_10000a`-memory (same shared file)
+   silently discarded `spatial_epr_10000a`-memory, which had been sitting
+   safely in that file since phase 3; concurrently recovering
+   `density_epr_10000a`-speed and `spatial_epr_10000a`-speed discarded
+   the already-known-good `epr_10000a`-speed; recovering `gravity_flows`
+   (which shares the *location* files with `radiation_flows`) discarded
+   `radiation_flows`-speed and -memory, which had survived untouched
+   since phase 3.
+
+**Net effect**: every one of the 5 metrics x 2 profiles x 2 libraries =
+20 data points needed at least one dedicated single-purpose recovery run,
+copied to a uniquely-named file (`recovered/{library}_{metric}_{profile}.json`)
+immediately after that specific subprocess exited and *before* any other
+metric sharing its output path was allowed to run -- including other
+metrics in the "same" recovery batch. The final aggregation only reads
+from `recovered/` (falling back to the shared path only for whichever
+metric happens to still be the literal last thing written there, which by
+the end was intentionally arranged to be correct case-by-case rather than
+trusted). If this suite's Models benchmarks are ever rerun, the
+underlying `speed_suite.py`/`speed_models_large_scale.py` `build_output_path`
+should really take the metric name into account -- this is a latent
+correctness bug in the sibling `fastmob` repo's own benchmark tooling
+(not `fastmob` the library), not something specific to this session's
+scripts, and it will silently eat data again for anyone who doesn't
+already know to watch for it.
+
+All of this is now folded into `paper_table.tex` (Preprocessing,
+Measures Individual, Measures Collective rows for both datasets/both
+modes) plus the Models row using the fully-recovered, individually-verified
+data. See the table itself for final numbers; this file keeps the
+reasoning and caveats the table intentionally omits.
+
+## Final regression summary (current fastmob vs. `checkpoints_pre_u32_migration_20260814`)
+
+Per the user's "mark for later, don't block" instruction -- these are
+flagged, not fixed, not investigated further this session.
+
+- **Preprocessing/Brightkite-4M**: net positive (mean +29.0%, median
+  +27.6%, n=16). Three real regressions: `stay_locations`-presorted
+  (polars -102%, pandas -67%) and `cluster`-indexed (pandas -47%).
+- **Preprocessing/GeoLife-full**: net positive (mean +18.2%, median
+  +13.6%, n=16), no regression worse than -20%.
+- **Measures/Brightkite-4M — the real story**: net regression overall,
+  and it's **backend-specific, not scattered**. Split by backend
+  (n=36 pandas, n=37 polars):
+  - **pandas: mean -44.7%, 25 of 36 ops regressed.** Worst:
+    `visit_purpose_distribution` -461%, `visits_per_time_unit` -186%,
+    `diversity` -144%, `od_metrics_per_area` -127%,
+    `intermittance_and_degree_of_return` -125%, plus ~15 more pandas ops
+    in the -20% to -110% range.
+  - **polars: mean +18.6%, only 13 of 37 ops regressed** (worst:
+    `location_frequency` -22%).
+  - This is a strong, clean signal: whatever changed in this migration
+    made measures/individual+collective's **pandas** path broadly worse
+    on Brightkite's shape (many small-to-medium groups), while helping
+    polars. Given the earlier jump_lengths investigation already pointed
+    at `time_ordered_user_indices`/group-cardinality sensitivity, and
+    that preprocessing (which also uses that same indexing machinery)
+    did *not* regress this way, the pandas-specific angle suggests the
+    regression may be less about the Rust kernel itself and more about
+    something in the **pandas-backend glue code path specifically**
+    (dtype conversions, Arrow<->pandas round-trips, etc.) that changed
+    alongside the u32 work -- worth a `git log --oneline -- 'fastmob/measures/individual/*.py'`
+    for whoever picks this up, not chased further here.
+- **`mean_area_volume`** (GeoLife-full, last op in the measures list):
+  906s pandas / 321s polars vs. ~128s/47s in the phase-2 baseline at the
+  same scale -- a large, isolated regression on this specific op,
+  independent of the backend-wide pandas pattern above (its polars time
+  regressed too).
+- **Preprocessing/GeoLife-full polars memory reduction is 0%** (see
+  $^\S$ footnote) -- fastmob's polars peak RSS is now at-or-above
+  scikit-mobility's for filter/compress/stay_locations at 24.9M rows.
+- **`stay_locations()` crash bug** (unrelated pre-existing issue, fixed
+  by me mid-session, see above) and the **presorted-path fix** (also
+  fixed by me, `_build_presorted_indices_and_ends`) are both already
+  reflected in the numbers above -- they're not "still open," just
+  documented for context on why Preprocessing looks as good as it does.
+
+## Phase 2 (2026-08-14+): full uncapped GeoLife + Models suite
+
+User asked to redo GeoLife at *full* scale (not the 4M cap from phase 1)
+and add the Models (n=5) row, budget: 2 days, fastest-ops-first, timeout
+stragglers pushed to an unbounded final pass, skmob run concurrently
+(single-threaded, so parallel processes don't corrupt each other's
+timings), fastmob run sequentially.
+
+**Bug found and fixed before running anything at full scale**:
+`benchmarks/preprocessing/run_table_benchmarks.py` and the GeoLife loaders
+passed the `FULL_SIZE` sentinel (`-1`) straight into `.head(size)`. In both
+pandas and polars, `.head(-1)` means "all rows except the last one", not
+"all rows" -- so `--sizes -1` would have silently dropped the final row
+and, worse, been indistinguishable from a correct full run. Added a
+`head_or_full()` helper that special-cases `FULL_SIZE` to mean no
+truncation at all, and replaced every `.head(size)` call site in that file
+with it. Sanity-checked against a small file before trusting it at 24.9M
+rows (see conversation). The measures suite never had this bug -- it takes
+an explicit `--size` int and passes it straight to `pd.read_csv(nrows=...)`
+/ `pl.read_csv(n_rows=...)`, which clamp naturally when the value exceeds
+the file's row count, so it's given the exact row count (24,876,978)
+instead of a sentinel.
+
+**Data**: `data/geolife_full_locid.csv` -- the full 24,876,978-row
+`geolife_sorted_full.csv` plus the same grid-rounded synthetic
+`location_id` column used in phase 1, `user` column kept as a string to
+preserve GeoLife's zero-padded IDs (matters: pandas/polars both silently
+coerce "007" to int 7 otherwise -- harmless here since GeoLife IDs are
+never used unpadded elsewhere, but worth knowing).
+
+**Ordering**: built from phase 1's 4M-cap skmob timings as a fastest-first
+proxy (not perfectly linear at 6.2x more data, but a reasonable heuristic
+per the user's request). Preprocessing: compress < stay_locations < filter
+<< cluster. Measures: see `run_skmob_parallel.py`'s `MEASURES_OPS_ORDERED`
+-- the entropy-family ops that already timed out at 900s/4M-cap
+(`random_location_entropy`, `real_entropy`, `uncorrelated_location_entropy`)
+are deliberately placed last.
+
+**Concurrency mechanism**: `run_skmob_parallel.py` (in the session
+scratchpad, referenced from the cron job) dispatches one single-op harness
+invocation per skmob case via a `ThreadPoolExecutor` (concurrency 12),
+each still an isolated subprocess exactly like the harness already does
+per-case -- no change to how any individual measurement is taken, just how
+many run at once. fastmob runs via a single ordinary sequential harness
+invocation (`--case-libraries fastmob`), same as phase 1, just with the
+full ordered op list. First-pass per-case timeout is 7200s (2h); anything
+still `"timeout"` after that gets requeued in a second pass at 158400s
+(~44h), comfortably inside the 2-day budget without literally removing
+the timeout.
+
+**Models (n=5) mapping**, confirmed by reading
+`benchmarks/generative_models/run_table_benchmarks.py`'s `LOCATION_ALGO_METRICS`
+/ `TRAJECTORY_GRID_ALGOS`: Gravity + Radiation @ 10,000 locations, and
+EPR + DensityEPR + SpatialEPR @ 10,000 agents / 10,000 locations. GeoSim,
+STS-EPR (max out at 100 agents, never reach "10k"), Next-Location (uses a
+row-count ladder, not a locations/agents count), and Markov Diary Generator
+(no numeric scale at all) are excluded -- that's what makes it 5, not the
+suite's full 9 algorithm families. Existing Xeon data for this suite is
+under a `py310_...` env slug; this run writes fresh `py313_...` data via
+`speed_suite.py` (Gravity/Radiation) and `speed_models_large_scale.py`
+(EPR-family), both `--profile speed` and `--profile memory`.
+**Reference point for how slow this can get**: fastmob's own i7 data
+(`benchmarks/generative_models/results/py310.../fastmob_models_speed_large_scale.json`
+-- see `placeholder.tex`) shows skmob DensityEPR/SpatialEPR at 10k
+agents/10k locations as `n/a` -- i.e. it apparently never completed even
+on that machine. Ordered Gravity < Radiation < EPR < DensityEPR/SpatialEPR
+for exactly this reason; the latter two are the most likely to need the
+unbounded pass.
+
+**Correction (same day, ~13:40 UTC)**: the original launch backgrounded all
+5 jobs (preprocessing fastmob, measures fastmob, preprocessing skmob,
+measures skmob, models) independently and simultaneously. Each suite's own
+fastmob pass *was* internally sequential (one case at a time), but three
+separate such passes were running concurrently with each other cross-job —
+user caught this, correctly noting polars' internal multi-threading makes
+fastmob timings sensitive to that kind of contention in a way skmob's
+single-threaded processes aren't. See the new CLAUDE.md section ("Never run
+more than one fastmob benchmark process at a time, system-wide") for the
+full reasoning -- documented there per the user's request so this doesn't
+happen again.
+
+Fix: killed everything (`pkill -9 -f` on each script name, plus a
+follow-up pass to catch two stragglers from a launch/kill race), rebuilt as
+`run_full_pipeline.py`, which enforces two strict phases:
+- **Phase A** (blocking, one subprocess.run at a time): preprocessing
+  fastmob → measures fastmob → models fastmob, in that order, each fully
+  finishing before the next starts. Never more than one fastmob process
+  alive anywhere on the machine.
+- **Phase B** (only starts after phase A completes): preprocessing skmob,
+  measures skmob, and models skmob orchestrators launched concurrently
+  with each other (each already internally concurrent + tiered-timeout
+  from phase 1 of this work) -- safe because skmob is single-threaded.
+
+Relaunched via this driver at 13:43 UTC; it correctly reused all
+already-completed checkpoints from before the kill (nothing lost) and
+resumed mid-sequence. Monitoring via hourly cron; will fold results into
+`paper_table.tex` (adding the Models row this time) once
+`run_full_pipeline.py`'s log shows "FULL PIPELINE: DONE".
+
+**STOPPED 2026-08-14 ~18:32 UTC** at user's request -- they're making small
+changes to fastmob itself, so benchmark numbers taken against the
+in-progress edit would be meaningless/need redoing anyway. Killed cleanly
+(`pkill -9 -f` per script name + one follow-up explicit-PID pass for 3
+stragglers that survived the first sweep; verified `ps` shows nothing left
+and memory returned to baseline). Cancelled the hourly monitoring cron
+(`dd835f57`).
+
+Progress at the stop point (all reusable via checkpoint-reuse on restart,
+nothing lost): Phase A (fastmob) -- preprocessing full-geolife fastmob
+pass fully done; measures full-geolife fastmob pass was at 44+/74,
+partway through `trajectory_entropy` (a fastmob-only op, no skmob
+comparison, not in the paper-table aggregate). Models fastmob pass had
+not started yet. Phase B (skmob) had not started at all.
+
+**To resume**: once the fastmob changes settle, just relaunch
+`run_full_pipeline.py` again (same driver, same ordering/timeout logic --
+see "Phase 2" section above). It reads existing checkpoints and skips
+anything already computed, so this is a clean resume, not a restart from
+zero. Two things worth checking before resuming, though, precisely
+*because* fastmob changed: (1) any checkpoint computed with the old
+fastmob build is now measuring stale code, so if the fastmob edit touches
+performance-relevant paths (not just e.g. docstrings), the already-done
+Preprocessing/Measures-individual/Measures-collective fastmob checkpoints
+under `.../checkpoints/` should probably be deleted/re-run rather than
+reused as-is -- the harness has no way to know the underlying library
+changed underneath it. (2) re-run the small correctness smoke tests from
+earlier in this session (tiny-size fastmob calls, presorted-vs-indexed
+timing sanity check) before trusting a fresh full-scale run, in case the
+fastmob edit changed API surface the harness depends on.
+
+## Phase 5 (2026-08-16, ~13:00-15:20 UTC): regression investigation in `../fastmob`, done by a Claude session working directly in that repo
+
+The user asked a session in `../fastmob` (not this repo) to investigate the
+Phase 4 "Final regression summary" pandas regressions above using controlled
+A/B measurement and fix what's real. Writing the outcome here per the user's
+explicit request, so whoever next touches this paper table (or re-runs the
+Xeon pass) doesn't re-litigate the same ground.
+
+**Headline finding: most of the Phase 4 "regressed" ops above do not
+reproduce under a controlled, same-machine, interleaved-or-back-to-back A/B.**
+The investigating session built the exact pre-migration commit (`7754106`,
+parent of `40c8c5f`) and current `../fastmob` HEAD as two separate
+**release-mode** worktrees on the same machine and ran each flagged op
+head-to-head against identical 4M-row Brightkite pandas data. Result: of the
+~12 ops explicitly re-checked (`radius_of_gyration`, `k_radius_of_gyration`,
+`home_location`, `random_entropy`, `uncorrelated_entropy`, `waiting_times`,
+`individual_mobility_network`, `location_frequency`, `frequency_rank`,
+`random_location_entropy`, `uncorrelated_location_entropy`,
+`visits_per_time_unit`), **11 were neutral-to-faster** on HEAD, several by a
+large margin (e.g. `waiting_times` +34.7%, `location_frequency` pandas
++24.3%/polars +28.2%). Static analysis backs this up: for most of these
+files, neither the Python wrapper nor the underlying Rust kernel had been
+touched by any commit in the `40c8c5f..HEAD` migration window at all --
+there is no code path connecting them to the u32/Arrow migration this table
+was tracking. Worth internalizing for future runs on this machine: **it has
+a `schedutil` CPU governor that idles down to ~800MHz-1GHz and only ramps up
+under several seconds of sustained load** -- a benchmark case run cold
+(after the harness's per-case subprocess sits idle waiting on I/O, or right
+after a lull between cases) can look 4-6x slower than the identical case run
+while the CPU is already boosted, with zero code change involved. This is a
+strong candidate explanation for a lot of the Phase 3/4 pandas-regression
+noise above, on top of (or instead of) real machine contention from
+concurrent jobs. If this table's Xeon numbers are ever suspicious again,
+prefer a same-process interleaved A/B (alternate old/new or case-A/case-B
+calls in a tight loop within one Python process) over separate-process /
+separate-run comparisons -- it's immune to both frequency scaling and
+cross-run contention, which absolute single-shot timings are not.
+
+**One regression did reproduce and got root-caused: `visits_per_location`.**
+Commit `a4e789d` ("Use global location IDs for visits per location") changed
+its groupby key from `(lat, lng)` -- two float64 columns -- to a single
+`location_id` string column (semantically more correct: lat/lng jitter
+shouldn't split "the same" location, which is exactly the kind of
+methodology question raised for the Brightkite/GeoLife distance-kernel
+tolerance elsewhere in this file). Cost: pandas string-dtype (or
+high-cardinality Arrow string) groupby is inherently more expensive than a
+numeric-pair groupby. Confirmed by direct reproduction: baseline (pre-`a4e789d`
+groupby-on-lat/lng) 544.5ms vs current (groupby-on-location_id) 773.2ms at
+4M-row Brightkite scale (~635k distinct location IDs) -- a genuine +42%
+regression, not noise.
+
+**Two fix attempts for `visits_per_location`, both made it *worse*, both
+reverted -- documented so nobody retries the same thing:**
+1. Factorize `location_id` to a dense int32 code via the existing
+   `factorize_arrow` Rust kernel, group by the code (cheap numeric groupby),
+   map back to labels. Made pandas ~3x worse (505ms -> 1.5s) and this wasn't
+   even the final attempt's number -- see caveat below.
+2. A dedicated new Rust kernel (`count_codes`, single-pass bincount over the
+   already-factorized codes) replacing the Python-side groupby entirely, so
+   only `factorize_arrow` + the new kernel touch the location column. This
+   is architecturally the "right" fix by this codebase's own conventions
+   (CLAUDE.md's Arrow-only-kernel pattern) and the kernel itself is fast in
+   isolation (`factorize_arrow` ~49ms + `count_codes` ~8ms at this scale --
+   confirmed correct and cheap). It still didn't win: pandas ended up
+   roughly *tied* with the original `(lat,lng)`-groupby-broken-to-string-key
+   version (~800-900ms either way), and **polars regressed 3-4x** (55ms with
+   plain `narwhals.group_by()` vs 175-220ms through the kernel). Root cause:
+   the bottleneck was never the factorize/count step -- it's the mandatory
+   `.to_arrow()` conversion needed to hand a `string[python]`/high-cardinality
+   string column to *any* Rust kernel at all (~416ms for pandas, ~81ms even
+   for polars despite polars already being Arrow-backed). For polars
+   specifically, its native `group_by()` is already a fully-native Rust
+   implementation with zero FFI hop, so routing through PyO3/Arrow can only
+   add overhead on top of that, never remove it -- there's no way to beat an
+   already-native-Rust operation by adding a Rust roundtrip around it.
+
+   Caveat on attempt 1's "+3x worse" number: that measurement (and the
+   very first draft of attempt 2, ~1.5s/~750ms) was taken while a second,
+   unrelated `cargo build --release` was running concurrently in the
+   background on the same machine -- i.e. exactly the kind of cross-process
+   contention this repo's own CLAUDE.md warns about for fastmob timing. Once
+   re-measured cleanly (no concurrent builds, single uncontended process),
+   attempt 1 alone wasn't re-verified (superseded by attempt 2 before the
+   contention was caught), but attempt 2's *clean* numbers are the ones
+   quoted above and are what drove the revert decision -- confirmed with the
+   user directly (asked via a multiple-choice question: revert / dispatch by
+   backend / keep the kernel regardless; user chose revert).
+
+   **Net effect: `visits_per_location` is back to byte-identical `a4e789d`
+   state in `../fastmob` HEAD -- the +42% regression from that commit is
+   still present and unfixed.** The `count_codes` Rust kernel and its
+   registration were fully removed again (not left as dead code). If this
+   op needs to actually get faster, the real lever is avoiding the
+   `string[python]`<->Arrow conversion entirely, which under this
+   codebase's Narwhals-only-in-`fastmob/*` rule (see `../fastmob/CLAUDE.md`)
+   would require either (a) explicit user sign-off to use pandas' own
+   native `factorize()`+`bincount()` for the pandas branch specifically
+   (measured standalone at ~360ms vs pandas-native-groupby's ~490-505ms, a
+   real ~25-30% win, but only for pandas -- untested against polars-native
+   `group_by()`'s ~55ms so likely still a net loss there), or (b) accepting
+   the regression as the cost of the `location_id`-based semantic fix and
+   not chasing it further.
+
+**One real, shipped, and committed fix: `_extract_hours`.** Unrelated to the
+u32 migration (this helper hadn't been touched by it either), but found
+while profiling `home_location` as part of this investigation:
+`fastmob/utils/_common.py`'s `_extract_hours()` used pandas' tz-aware
+`.dt.hour()` accessor, which goes through a per-element localization path
+far slower than `.dt.timestamp("ms")` on the same column. Replaced with
+`.dt.timestamp("ms")` (post tz-strip, to preserve wall-clock semantics) plus
+`(ms // 3_600_000) % 24` integer arithmetic -- identical result, confirmed
+correct including a non-UTC-timezone edge case (wall-clock hour preserved,
+not silently UTC-shifted). Same-process interleaved A/B (immune to the
+frequency-scaling gotcha above): ~1.85x faster in isolation, 6-14% faster
+end-to-end on `home_location`/`work_location`/`max_distance_from_home` (all
+three share this helper) at 4M-row Brightkite scale. Committed in
+`../fastmob` as `3d28e04 Speed up _extract_hours via ms-epoch arithmetic
+instead of .dt.hour()`. This is a real, durable perf win independent of
+anything else in this file and will show up (modestly) in any future Xeon
+rerun of `home_location`/`work_location`/`max_distance_from_home`.
+
+## Indexed vs Presorted methodology fix (2026-08-16) — table not yet updated with this
+
+Every "Indexed"/"Presorted" number shown anywhere in this conversation (and
+currently in `paper_table.tex`) used the *same* on-disk file
+(`data/brightkite_sorted_4M.csv`, always genuinely sorted) for both modes —
+only fastmob's `presorted` kwarg toggled, and it was never actually passed
+by the measures harness at all, so every measures number here has really
+been fastmob's Indexed codepath measured against best-case (sorted) input,
+for both fastmob and skmob. This was flagged directly by the user and fixed
+in `benchmarks/measures/run_table_benchmarks.py` (`--order {raw,sorted}`,
+new `data/brightkite_unsorted_4M.csv`) — see `../../CLAUDE.md`'s "Indexed vs
+Presorted must vary the actual data order" section for the mechanism, and
+`../measures/measures_notes.md` for the calibration numbers.
+
+A first fair run (16 individual ops, Brightkite-4M, fastmob pandas+polars +
+skmob, both genuinely-unsorted and genuinely-sorted input, 5 iterations
+each) ran into a dedicated
+`results/py313_intel_xeon_silver_4316_40c_indexed_vs_presorted/` output dir
+that does not touch the other checkpoints this table's Xeon column is built
+from. That run's Measures Ind./4M cell was folded into `paper_table.tex`
+same-day; see "2026-08-20 full fastmob refresh" below for the rest.
+
+## 2026-08-20 full fastmob refresh (release rebuild, every suite, both datasets)
+
+User: "a lot of recent updates in the project... fully re-run (most
+performant release mode) all the metrics in the table... you just need to
+re-run fastmob ok... includes both brightkite and geolife." skmob was not
+rerun anywhere in this pass — every skmob number below is a checkpoint
+reused as-is.
+
+**fastmob had moved a lot since the 2026-08-16 work** (`git log
+3d28e04..HEAD`, 8 commits): most notably `cfee422` "Remove public presorted
+flags" (2026-08-20), on top of `118f029`/`4bc2241` from 2026-08-16
+("Auto-detect grouped input in jump\_lengths and radius\_of\_gyration").
+`compress`/`stay\_locations`/`cluster` (preprocessing) and essentially every
+individual measure except `jump_lengths`/`radius_of_gyration` (which had
+already lost it on the 16th) no longer accept a `presorted` kwarg at all —
+they now detect contiguity/sort-order themselves from the actual data,
+which is the same architecture this repo's own harness fix (`--order`
+genuinely-different-data-order) was built around, just pushed into the
+library itself. Only `filter`'s `is_sorted` survives as a caller-facing
+flag. This would have crashed
+`benchmarks/preprocessing/run_table_benchmarks.py`'s `preprocessing_callable()`
+(it unconditionally injected `presorted=True` for those three ops) —
+fixed by making the injection signature-checked
+(`inspect.signature(func).parameters`) instead of dict-driven, matching
+the pattern the measures harness already used. `benchmarks/privacy`'s own
+raw/sorted handling lives in fastmob's own
+`benchmarks/privacy/speed_suite.py` and already loaded genuinely different
+data per order (not a kwarg toggle) before this change, so it needed no fix.
+
+**Build**: `maturin develop --release` from `fastmob-py/` — confirmed via
+`ps` during the build that this invokes `-C lto=fat -C codegen-units=1
+-C target-cpu=native`, i.e. `[profile.release]` in `Cargo.toml`, the most
+optimized profile (as opposed to `[profile.fast-release]`, thin
+LTO/16 codegen-units, meant for iteration speed not measurement). Fat-LTO
+link step took 4m43s. Smoke-tested both harnesses (measures + preprocessing,
+raw+sorted, a kwarg-removed op) against the fresh `.so` before committing to
+the full run — all clean.
+
+**Models suite pitfall**: the first full-refresh pass ran the Models suite
+with plain `python3` (resolves to miniconda's Python, pyarrow 19.0.0) while
+its reference fixtures are parquet files written by pyarrow 24.0.0 (the
+fastmob venv's version) — every one of the 10 fastmob Models runs failed in
+1s with `OSError: Repetition level histogram size mismatch` (older pyarrow
+can't read newer parquet metadata). Preprocessing/Measures/Privacy were
+unaffected because those harnesses dispatch actual measurement work to a
+per-library venv subprocess (`venv_python()` lookup) regardless of which
+`python3` launched the parent; Models' `speed_suite.py`/
+`speed_models_large_scale.py` do pandas/pyarrow work directly in the
+launching process. Fixed by pointing the driver at
+`/mnt/raid5/gustavo/fastmob/.venv/bin/python3` explicitly for Models; reran
+just that stage (all 10 succeeded, same one-at-a-time-then-copy-immediately
+pattern as the original Models recovery, since `build_output_path()`'s
+shared-filename bug is still unfixed in the sibling repo's benchmark tooling).
+
+**Individual/Brightkite-4M data-pairing gap**: the fresh fastmob numbers for
+Measures Individual/4M initially landed in the *main* checkpoints dir
+(order-suffixed), but the genuinely-fair skmob raw/sorted baselines from
+2026-08-16 live only in the dedicated `_indexed_vs_presorted` dir — pairing
+fresh fastmob against stale-directory skmob would have silently mixed two
+different "raw" semantics (main dir's unsuffixed skmob = old sorted-csv
+baseline; dedicated dir's = genuinely unsorted-csv baseline). Fixed by
+rerunning just that one piece (fastmob-only, both orders, 16 ops) into the
+`_indexed_vs_presorted` dir instead, so it pairs with the correct skmob data.
+
+**Methodology actually used per row this pass** (Xeon column only):
+- **Preprocessing** (both datasets) and **Measures Individual/GeoLife** and
+  **Measures Collective** (both datasets): old data-invariant `--order`
+  semantics unchanged from before — same on-disk file for both rows, only
+  the presorted kwarg differs (for the subset of ops where cfee422 didn't
+  remove it, i.e. `filter` only). Extending the genuinely-different-data
+  fix to GeoLife scale and to Preprocessing/Collective was **not** done
+  this pass (would need a new ~25M-row shuffled GeoLife file and new skmob
+  baselines for Collective) — still an open, documented gap, not silently
+  papered over.
+- **Measures Individual/Brightkite-4M only**: genuinely fair (unsorted vs.
+  sorted CSV, both libraries) per the 2026-08-16 fix.
+- **Privacy**: unchanged, already fair (fastmob's own `speed_suite.py` loads
+  real distinct data per order).
+- **Models**: single number per metric (no pandas/polars split — the suite
+  has no backend axis), mean±SD across the 5 metrics; reverse-engineered by
+  matching the existing table's numbers almost exactly (134.6±71.6× /
+  72.6±42% recomputed vs. 129±69× / 72±42% previously in the table) before
+  trusting the same approach for fresh data.
+- **Privacy memory reduction changed a lot** (65–93% before -> 17–23% now)
+  and the exact prior methodology could not be reverse-engineered from any
+  surviving script (only the speedup aggregation script survived, not a
+  memory one). Recomputed as skmob's Memray peak-heap vs. the *better* of
+  fastmob pandas/polars (mirroring how the suite's own `speedup()` picks
+  the better backend for the speed number), same value shown in both
+  pandas/polars memory columns like the original. Flagging this as
+  genuinely uncertain, not asserting the new number is more "correct" than
+  the old one — just that it's what a consistent, documented methodology
+  produces today.
+- **Anomaly found, not chased down**: `location_kl2` under polars measured
+  ~205MB peak heap in one run (vs. <0.5MB for every other
+  attack/backend/order combination, matching this suite's own documented
+  "<2MB for every case" note) — looks like a real one-off spike specific to
+  that attack+backend, possibly related to the same privacy-file changes in
+  `cfee422`. Did not reproduce or root-cause it (a quick standalone repro
+  attempt hit an unrelated kwarg-signature mismatch); it did not affect the
+  table number since the best-of-both-backends approach picks pandas' much
+  smaller value for that attack either way. Worth a closer look if privacy
+  memory numbers keep moving around in future reruns.

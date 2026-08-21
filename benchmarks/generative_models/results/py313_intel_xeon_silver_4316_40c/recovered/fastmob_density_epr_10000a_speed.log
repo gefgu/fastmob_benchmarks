@@ -1,0 +1,13 @@
+
+Size 10k (10000 locations)
+  density_epr_10000a
+    Warming up...
+    Round 1: 6.7024 seconds
+    Round 2: 6.7344 seconds
+    Round 3: 6.7146 seconds
+    Round 4: 6.7009 seconds
+    Round 5: 6.6860 seconds
+    Average Time: 6.7077 s
+    Minimum Time: 6.6860 s
+
+Wrote results to /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/results/py313_intel_xeon_silver_4316_40c/fastmob_models_speed_large_scale.json

@@ -15,8 +15,10 @@ EXAMPLES_CMAKE="$EXAMPLES_DIR/CMakeLists.txt"
 
 cp src/simplify_chan_chin.cpp "$EXAMPLES_DIR/"
 cp src/simplify_imai_iri.cpp "$EXAMPLES_DIR/"
+cp src/simplify_douglas_peucker.cpp "$EXAMPLES_DIR/"
+cp src/simplify_baseline.cpp "$EXAMPLES_DIR/"
 
-for name in simplify_chan_chin simplify_imai_iri; do
+for name in simplify_chan_chin simplify_imai_iri simplify_douglas_peucker simplify_baseline; do
   if ! grep -q "CreateExample(${name})" "$EXAMPLES_CMAKE"; then
     printf '\nCreateExample(%s)\n' "$name" >> "$EXAMPLES_CMAKE"
   fi
@@ -32,9 +34,11 @@ cmake -S "$MOVETK_ROOT/src-repo" -B "$MOVETK_ROOT/build" \
   -DMOVETK_BUILD_EXAMPLES=ON \
   -DBoost_NO_BOOST_CMAKE=ON
 
-cmake --build "$MOVETK_ROOT/build" --target simplify_chan_chin simplify_imai_iri -- -j "$(nproc)"
+cmake --build "$MOVETK_ROOT/build" --target simplify_chan_chin simplify_imai_iri simplify_douglas_peucker simplify_baseline -- -j "$(nproc)"
 
 echo ""
 echo "Binaries at:"
 echo "  $MOVETK_ROOT/build/examples/simplify_chan_chin"
 echo "  $MOVETK_ROOT/build/examples/simplify_imai_iri"
+echo "  $MOVETK_ROOT/build/examples/simplify_douglas_peucker"
+echo "  $MOVETK_ROOT/build/examples/simplify_baseline"

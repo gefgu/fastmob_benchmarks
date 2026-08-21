@@ -1,0 +1,19 @@
+\begin{table*}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for \texttt{jump\_lengths}, the individual measure with the broadest cross-library coverage.}
+\label{tab:measures_jump_lengths_benchmark}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r r r}
+\toprule
+\textbf{Measure} & \textbf{Fastmob pandas} & \textbf{Fastmob polars} & \textbf{skmob} & \textbf{HuMobi} & \textbf{movingpandas} & \textbf{ptrail} & \textbf{trackintel} & \textbf{Tracktable} & \textbf{TransBigData} & \textbf{MoveTK} \\
+\midrule
+jump\_lengths & 0.18s(0.2MB) & 0.16s(190.2MB) & 27.24s(109.6MB) & 22.53s(1606.0MB) & 338.43s(1492.3MB) & 76.24s(1589.4MB) & 6.94s(1633.9MB) & 60.30s(817.4MB) & 1.74s(164.6MB) & 1.28s(208.0MB) \\
+\bottomrule
+\end{tabular}%
+}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Cells are \texttt{time(memory)}, e.g. \texttt{1.02s(11MB)}. Memory is GNU \texttt{/usr/bin/time -v} minus a load-only baseline; time is the average of 3 runs. Broken out from \texttt{measures\_comparable\_placeholder.tex} into its own table: with 8 comparison libraries (more than any other measure), it doesn't fit the merged \texttt{Comparison libraries}/\texttt{Comparison} column format the other measures use.}
+\end{minipage}
+\end{table*}

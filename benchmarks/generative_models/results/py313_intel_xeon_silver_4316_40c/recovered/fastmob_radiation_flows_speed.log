@@ -1,0 +1,13 @@
+
+Location-only models: 10000 locations
+  radiation_flows
+    Warming up...
+    Round 1: 2.4438 seconds
+    Round 2: 2.3008 seconds
+    Round 3: 2.4098 seconds
+    Round 4: 2.1113 seconds
+    Round 5: 2.0763 seconds
+    Average Time: 2.2684 s
+    Minimum Time: 2.0763 s
+
+Wrote results to /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/results/py313_intel_xeon_silver_4316_40c/fastmob_models_speed.json

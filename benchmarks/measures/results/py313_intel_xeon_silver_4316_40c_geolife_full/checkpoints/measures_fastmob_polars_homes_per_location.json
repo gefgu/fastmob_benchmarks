@@ -1,0 +1,24 @@
+{
+  "average_seconds": 0.4400750952772796,
+  "backend": "polars",
+  "gross_max_rss_mb": 8912.25,
+  "iterations_completed": 5,
+  "library": "fastmob",
+  "load_baseline_rss_mb": 8912.83984375,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 0.4341163760982454,
+  "name": "homes_per_location",
+  "operation_memory_mb": 0.0,
+  "operation_rss_delta_mb": 0.0,
+  "reason": null,
+  "rows": 24876978,
+  "status": "ok",
+  "times_seconds": [
+    0.4578726151958108,
+    0.4369242871180177,
+    0.4358889148570597,
+    0.4341163760982454,
+    0.4355732831172645
+  ]
+}

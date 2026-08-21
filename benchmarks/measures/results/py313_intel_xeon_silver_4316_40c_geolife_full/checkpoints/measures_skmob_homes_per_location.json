@@ -1,0 +1,24 @@
+{
+  "average_seconds": 11.628655755892396,
+  "backend": null,
+  "gross_max_rss_mb": 4731.9453125,
+  "iterations_completed": 5,
+  "library": "skmob",
+  "load_baseline_rss_mb": 4732.22265625,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 9.448106375988573,
+  "name": "homes_per_location",
+  "operation_memory_mb": 0.0,
+  "operation_rss_delta_mb": 0.0,
+  "reason": null,
+  "rows": 24876977,
+  "status": "ok",
+  "times_seconds": [
+    10.026195126120001,
+    9.588316227309406,
+    9.448106375988573,
+    15.12262907391414,
+    13.95803197612986
+  ]
+}

@@ -1,0 +1,50 @@
+\begin{table*}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for individual and collective mobility measures with at least one comparison-library analogue.}
+\label{tab:measures_comparable_benchmark}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r l l}
+\toprule
+\textbf{Measure} & \textbf{Fastmob pandas} & \textbf{Fastmob polars} & \textbf{Comparison libraries} & \textbf{Comparison} \\
+\midrule
+\multicolumn{5}{l}{\textit{Individual measures}} \\
+\midrule
+distance\_straight\_line & 0.14s(0.0MB) & 0.14s(111.9MB) & skmob / movingpandas / ptrail / Tracktable & 27.84s(107.4MB) / 341.27s(1492.0MB) / 78.40s(1590.0MB) / 42.50s(697.5MB) \\
+home\_location & 0.18s(0.0MB) & 0.14s(86.8MB) & skmob / TransBigData & 38.96s(106.6MB) / 2.53s(529.8MB) \\
+work\_location & 0.35s(0.0MB) & 0.09s(60.0MB) & trackintel / TransBigData & 0.03s(1634.1MB) / 4.78s(667.3MB) \\
+k\_radius\_of\_gyration & 0.15s(0.4MB) & 0.13s(94.2MB) & skmob & 81.23s(106.3MB) \\
+radius\_of\_gyration & 0.09s(0.0MB) & 0.13s(21.8MB) & skmob / HuMobi / trackintel / Tracktable & 22.52s(107.8MB) / 76.50s(1235.8MB) / 1.92s(1634.2MB) / 42.65s(697.2MB) \\
+max\_distance\_from\_home & 0.30s(0.0MB) & 0.17s(82.9MB) & skmob & 96.57s(106.9MB) \\
+maximum\_distance & 0.20s(0.0MB) & 0.14s(113.0MB) & skmob / movingpandas & 26.61s(106.2MB) / 340.15s(1493.8MB) \\
+number\_of\_locations & 0.11s(0.0MB) & 0.11s(2.5MB) & skmob / HuMobi / ptrail & 24.76s(106.0MB) / 20.48s(1169.7MB) / 312.17s(701.3MB) \\
+number\_of\_visits & 0.08s(0.0MB) & 0.11s(0.0MB) & skmob & 2.11s(107.2MB) \\
+waiting\_times & 0.12s(0.0MB) & 0.12s(103.7MB) & skmob / HuMobi / movingpandas & 11.68s(110.8MB) / 27.86s(1706.8MB) / 6.49s(1232.6MB) \\
+random\_entropy & 0.09s(0.1MB) & 0.11s(0.0MB) & skmob / HuMobi & 25.50s(106.4MB) / 27.84s(1169.9MB) \\
+real\_entropy & 5.61s(0.4MB) & 6.29s(7.8MB) & skmob / HuMobi & 14042.65s(n/a) / 150.97s(1512.6MB) \\
+uncorrelated\_entropy & 0.10s(0.4MB) & 0.13s(0.0MB) & skmob / HuMobi & 32.58s(107.4MB) / 84.34s(1448.0MB) \\
+trajectory\_entropy & 2.59s(563.4MB) & 1.21s(1000.5MB) & TransBigData & 34.10s(0.0MB) \\
+trajectory\_predictability & 2.78s(574.7MB) & 1.19s(990.2MB) & HuMobi & 196.13s(1730.5MB) \\
+location\_frequency & 0.14s(0.0MB) & 0.10s(72.3MB) & skmob / HuMobi & 31.02s(240.1MB) / 83.99s(1449.2MB) \\
+frequency\_rank & 0.11s(115.8MB) & 0.11s(75.3MB) & skmob & 52.94s(173.3MB) \\
+recency\_rank & 0.16s(0.0MB) & 0.14s(182.6MB) & skmob & 38.87s(183.7MB) \\
+individual\_mobility\_network & 0.23s(0.2MB) & 0.15s(256.6MB) & skmob & 36.87s(242.0MB) \\
+regularity & 0.47s(0.0MB) & 0.10s(336.5MB) & HuMobi & 40.32s(1169.3MB) \\
+\midrule
+\multicolumn{5}{l}{\textit{Collective measures}} \\
+\midrule
+mean\_square\_displacement & 0.17s(1.6MB) & 0.13s(0.0MB) & skmob / HuMobi & 14.17s(107.1MB) / 91.56s(1445.5MB) \\
+visits\_per\_location & 0.30s(0.0MB) & 0.05s(50.0MB) & skmob / HuMobi & 0.82s(107.4MB) / 23.09s(1606.2MB) \\
+homes\_per\_location & 0.21s(0.0MB) & 0.22s(0.0MB) & skmob & 38.45s(98.3MB) \\
+visits\_per\_time\_unit & 0.13s(0.0MB) & 0.05s(0.0MB) & skmob & 0.91s(106.6MB) \\
+random\_location\_entropy & 0.60s(0.0MB) & 0.11s(171.2MB) & skmob & 159.97s(347.5MB) \\
+uncorrelated\_location\_entropy & 0.83s(0.0MB) & 0.18s(269.1MB) & skmob & 315.58s(347.4MB) \\
+od\_matrix & 1.87s(0.0MB) & 0.34s(475.9MB) & HuMobi / stplanr / TransBigData & 65.19s(1876.6MB) / 36.61s(1342.3MB) / 19.81s(1220.0MB) \\
+\bottomrule
+\end{tabular}%
+}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Cells are \texttt{time(memory)}, e.g. \texttt{1.02s(11MB)}; \texttt{Comparison} lists one value per library named in \texttt{Comparison libraries}, in the same order, separated by \texttt{/}. \texttt{n/a} (memory only): figure unavailable, not zero. Memory is GNU \texttt{/usr/bin/time -v} minus a load-only baseline; time is the average of 3 runs. Every row here has at least one confirmed library analogue -- measures with none are in \texttt{measures\_fastmob\_only\_placeholder.tex}; \texttt{jump\_lengths} (8 libraries) has its own table, \texttt{measures\_jump\_lengths\_placeholder.tex}, both in this directory.}
+\end{minipage}
+\end{table*}

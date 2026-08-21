@@ -1,0 +1,22 @@
+{
+  "average_seconds": 78.40041197122385,
+  "backend": null,
+  "gross_max_rss_mb": 2341.265625,
+  "iterations_completed": 3,
+  "library": "ptrail",
+  "load_baseline_rss_mb": 751.234375,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 78.00864778691903,
+  "name": "distance_straight_line",
+  "operation_memory_mb": 1590.03125,
+  "operation_rss_delta_mb": 1590.03125,
+  "reason": null,
+  "rows": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    78.75799310998991,
+    78.00864778691903,
+    78.43459501676261
+  ]
+}

@@ -1,0 +1,13 @@
+
+Size 10k (10000 locations)
+  spatial_epr_10000a
+    Warming up...
+    Round 1: 1184.4829 seconds
+    Round 2: 1188.8812 seconds
+    Round 3: 1178.0200 seconds
+    Round 4: 1162.5515 seconds
+    Round 5: 1170.0749 seconds
+    Average Time: 1176.8021 s
+    Minimum Time: 1162.5515 s
+
+Wrote results to /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/results/py313_intel_xeon_silver_4316_40c/skmob_models_speed_large_scale.json

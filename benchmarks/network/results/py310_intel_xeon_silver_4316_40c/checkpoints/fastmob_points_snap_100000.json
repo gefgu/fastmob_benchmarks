@@ -1,0 +1,11 @@
+{
+  "average_peak_memory_mb": 9.053611755371094,
+  "average_seconds": 17.267494202125818,
+  "minimum_seconds": 17.267494202125818,
+  "n_points": 100000,
+  "n_snapped": 99626,
+  "status": "ok",
+  "times_seconds": [
+    17.267494202125818
+  ]
+}

@@ -1,0 +1,62 @@
+28 cases; checkpoint dir: /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/network/results/py313_intel_xeon_silver_4316_40c/checkpoints
+[1/28] starting fastmob_build_1km2
+  finished fastmob_build_1km2: ok after 371.5s
+[2/28] starting osrm_build_1km2
+  finished osrm_build_1km2: ok after 1.8s
+[3/28] starting fastmob_build_25km2
+  finished fastmob_build_25km2: ok after 231.3s
+[4/28] starting osrm_build_25km2
+  finished osrm_build_25km2: ok after 4.4s
+[5/28] starting fastmob_build_225km2
+  finished fastmob_build_225km2: ok after 334.4s
+[6/28] starting osrm_build_225km2
+  finished osrm_build_225km2: ok after 16.0s
+[7/28] starting fastmob_points_snap_10000
+  finished fastmob_points_snap_10000: ok after 10.6s
+[8/28] starting fastmob_points_snap_100000
+  finished fastmob_points_snap_100000: ok after 38.2s
+[9/28] starting fastmob_points_snap_1000000
+  finished fastmob_points_snap_1000000: ok after 347.8s
+[10/28] starting fastmob_points_distances_10000
+  finished fastmob_points_distances_10000: ok after 6.5s
+[11/28] starting fastmob_points_distances_100000
+  finished fastmob_points_distances_100000: ok after 22.0s
+[12/28] starting fastmob_points_distances_1000000
+  finished fastmob_points_distances_1000000: ok after 184.6s
+[13/28] starting fastmob_points_routes_1000
+  finished fastmob_points_routes_1000: ok after 4.5s
+[14/28] starting fastmob_points_routes_10000
+  finished fastmob_points_routes_10000: ok after 5.9s
+[15/28] starting fastmob_points_routes_100000
+  finished fastmob_points_routes_100000: ok after 23.2s
+[16/28] starting fastmob_points_od_lines_1000
+  finished fastmob_points_od_lines_1000: ok after 3.8s
+[17/28] starting fastmob_points_od_lines_10000
+  finished fastmob_points_od_lines_10000: ok after 5.6s
+[18/28] starting fastmob_points_od_lines_100000
+  finished fastmob_points_od_lines_100000: ok after 22.5s
+[19/28] starting transbigdata_points_distances_1000
+  finished transbigdata_points_distances_1000: ok after 32.3s
+[20/28] starting transbigdata_points_distances_10000
+  finished transbigdata_points_distances_10000: ok after 268.2s
+[21/28] starting transbigdata_points_routes_1000
+  finished transbigdata_points_routes_1000: ok after 28.4s
+[22/28] starting transbigdata_points_routes_10000
+  finished transbigdata_points_routes_10000: ok after 262.3s
+preparing + starting osrm-routed for point-scaling stplanr cases ...
+[23/28] starting stplanr_points_distances_1000
+  finished stplanr_points_distances_1000: ok after 12.3s
+[24/28] starting stplanr_points_distances_10000
+  finished stplanr_points_distances_10000: ok after 43.8s
+[25/28] starting stplanr_points_routes_1000
+  finished stplanr_points_routes_1000: ok after 5.8s
+[26/28] starting stplanr_points_routes_10000
+  finished stplanr_points_routes_10000: ok after 46.2s
+[27/28] starting stplanr_points_od_lines_1000
+  finished stplanr_points_od_lines_1000: ok after 7.5s
+[28/28] starting stplanr_points_od_lines_10000
+  finished stplanr_points_od_lines_10000: ok after 75.9s
+
+=== Building final table ===
+Wrote /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/network/results/py313_intel_xeon_silver_4316_40c/tables/network_table.tex
+Wrote /mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/network/placeholder.tex

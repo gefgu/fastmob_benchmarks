@@ -1,0 +1,22 @@
+{
+  "average_seconds": 340.1540984151264,
+  "backend": null,
+  "gross_max_rss_mb": 2244.65234375,
+  "iterations_completed": 3,
+  "library": "movingpandas",
+  "load_baseline_rss_mb": 750.83984375,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 338.73093259800225,
+  "name": "maximum_distance",
+  "operation_memory_mb": 1493.8125,
+  "operation_rss_delta_mb": 1493.8125,
+  "reason": null,
+  "rows": 22966,
+  "status": "ok",
+  "times_seconds": [
+    340.4673298620619,
+    338.73093259800225,
+    341.26403278531507
+  ]
+}

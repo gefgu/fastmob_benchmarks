@@ -1,0 +1,20 @@
+{
+  "average_seconds": null,
+  "backend": null,
+  "gross_max_rss_mb": null,
+  "iterations_completed": 0,
+  "label": "4M",
+  "library": "movingpandas",
+  "load_baseline_rss_mb": 6840.01171875,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": null,
+  "operation": "simplify_douglas_peucker",
+  "operation_memory_mb": null,
+  "operation_rss_delta_mb": null,
+  "reason": "case exceeded timeout of 32000 seconds",
+  "rows": 18,
+  "size": 4000000,
+  "status": "timeout",
+  "times_seconds": []
+}

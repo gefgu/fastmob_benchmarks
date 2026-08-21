@@ -1,0 +1,69 @@
+checkpoint dir: benchmarks/preprocessing/results/py313_intel_xeon_silver_4316_40c_brightkite4M/checkpoints
+[1/22]
+starting preprocessing_fastmob_pandas_filter_4M
+finished preprocessing_fastmob_pandas_filter_4M: ok time=0.4179s memory=0.0MB
+[2/22]
+starting preprocessing_fastmob_polars_filter_4M
+finished preprocessing_fastmob_polars_filter_4M: ok time=0.1859s memory=642.9MB
+[3/22]
+starting preprocessing_fastmob_pandas_filter_4M_sorted
+finished preprocessing_fastmob_pandas_filter_4M_sorted: ok time=0.5469s memory=1.1MB
+[4/22]
+starting preprocessing_fastmob_polars_filter_4M_sorted
+finished preprocessing_fastmob_polars_filter_4M_sorted: ok time=0.1702s memory=804.3MB
+[5/22]
+starting preprocessing_skmob_filter_4M
+finished preprocessing_skmob_filter_4M: ok time=80.9019s memory=834.8MB
+[6/22]
+starting preprocessing_fastmob_pandas_compress_4M
+finished preprocessing_fastmob_pandas_compress_4M: ok time=0.2263s memory=0.6MB
+[7/22]
+starting preprocessing_fastmob_polars_compress_4M
+finished preprocessing_fastmob_polars_compress_4M: ok time=0.2416s memory=409.0MB
+[8/22]
+starting preprocessing_fastmob_pandas_compress_4M_sorted
+finished preprocessing_fastmob_pandas_compress_4M_sorted: ok time=0.2104s memory=0.0MB
+[9/22]
+starting preprocessing_fastmob_polars_compress_4M_sorted
+finished preprocessing_fastmob_polars_compress_4M_sorted: ok time=0.2065s memory=350.5MB
+[10/22]
+starting preprocessing_skmob_compress_4M
+finished preprocessing_skmob_compress_4M: ok time=128.8180s memory=784.6MB
+[11/22]
+starting preprocessing_movingpandas_compress_4M
+finished preprocessing_movingpandas_compress_4M: timeout time=n/a memory=n/a
+[12/22]
+starting preprocessing_fastmob_pandas_stay_locations_4M
+finished preprocessing_fastmob_pandas_stay_locations_4M: ok time=0.2084s memory=0.0MB
+[13/22]
+starting preprocessing_fastmob_polars_stay_locations_4M
+finished preprocessing_fastmob_polars_stay_locations_4M: ok time=0.1978s memory=430.9MB
+[14/22]
+starting preprocessing_fastmob_pandas_stay_locations_4M_sorted
+finished preprocessing_fastmob_pandas_stay_locations_4M_sorted: ok time=0.2381s memory=0.0MB
+[15/22]
+starting preprocessing_fastmob_polars_stay_locations_4M_sorted
+finished preprocessing_fastmob_polars_stay_locations_4M_sorted: ok time=0.1803s memory=380.9MB
+[16/22]
+starting preprocessing_skmob_stay_locations_4M
+finished preprocessing_skmob_stay_locations_4M: ok time=178.4451s memory=1188.6MB
+[17/22]
+starting preprocessing_movingpandas_stay_locations_4M
+finished preprocessing_movingpandas_stay_locations_4M: timeout time=n/a memory=n/a
+[18/22]
+starting preprocessing_fastmob_pandas_cluster_4M
+finished preprocessing_fastmob_pandas_cluster_4M: ok time=3.7178s memory=410.6MB
+[19/22]
+starting preprocessing_fastmob_polars_cluster_4M
+finished preprocessing_fastmob_polars_cluster_4M: ok time=0.3036s memory=740.3MB
+[20/22]
+starting preprocessing_fastmob_pandas_cluster_4M_sorted
+finished preprocessing_fastmob_pandas_cluster_4M_sorted: ok time=0.3534s memory=0.0MB
+[21/22]
+starting preprocessing_fastmob_polars_cluster_4M_sorted
+finished preprocessing_fastmob_polars_cluster_4M_sorted: ok time=0.1731s memory=65.6MB
+[22/22]
+starting preprocessing_skmob_cluster_4M
+finished preprocessing_skmob_cluster_4M: ok time=164.1048s memory=922.8MB
+Wrote benchmarks/preprocessing/results/py313_intel_xeon_silver_4316_40c_brightkite4M/preprocessing_benchmarks.json
+Wrote tables under benchmarks/preprocessing/results/py313_intel_xeon_silver_4316_40c_brightkite4M/tables

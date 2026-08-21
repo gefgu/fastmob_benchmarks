@@ -1,0 +1,22 @@
+{
+  "average_seconds": 23.08617292298004,
+  "backend": null,
+  "gross_max_rss_mb": 2513.16015625,
+  "iterations_completed": 3,
+  "library": "humobi",
+  "load_baseline_rss_mb": 907.0,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 22.907304345164448,
+  "name": "visits_per_location",
+  "operation_memory_mb": 1606.16015625,
+  "operation_rss_delta_mb": 1606.16015625,
+  "reason": null,
+  "rows": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    23.202858783770353,
+    22.907304345164448,
+    23.14835564000532
+  ]
+}

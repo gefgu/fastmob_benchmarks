@@ -1,0 +1,51 @@
+{
+  "metadata": {
+    "cpu_cores": 40,
+    "cpu_model": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 5,
+    "library": "fastmob",
+    "metrics": [
+      "gravity_flows"
+    ],
+    "n_agents": [
+      2,
+      10,
+      50
+    ],
+    "n_locations": [
+      10000
+    ],
+    "platform": "Linux-5.15.0-181-generic-x86_64-with-glibc2.35",
+    "profile": "speed",
+    "python_version": "3.13.5 | packaged by Anaconda, Inc. | (main, Jun 12 2025, 16:09:02) [GCC 11.2.0]",
+    "reference_dir": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models",
+    "timestamp_utc": "2026-08-20T02:44:17.970103+00:00"
+  },
+  "results": [
+    {
+      "benchmark_group": "location_models",
+      "label": "10000 locations",
+      "metrics": {
+        "gravity_flows": {
+          "average_seconds": 17.377863672655074,
+          "iterations_completed": 5,
+          "minimum_seconds": 17.166085571981966,
+          "status": "ok",
+          "times_seconds": [
+            17.561044091824442,
+            17.47323112329468,
+            17.166085571981966,
+            17.275518347974867,
+            17.413439228199422
+          ]
+        }
+      },
+      "n_agents": null,
+      "n_locations": 10000
+    }
+  ]
+}

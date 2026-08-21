@@ -26,6 +26,16 @@ data/geolife_sorted_*.csv
 # reproducible via benchmarks/next_location/prepare_data.py).
 data/brightkite_users_*.csv
 
+# Additional local datasets and derived inputs used by benchmark runs.
+data/*.csv
+data/*.osm.pbf
+benchmarks/**/data/
+
+# Local benchmark caches and indexed run logs.
+benchmarks/**/cache/
+logs_indexed_presorted/
+.yjmob_motif_benchmark_100m.log
+
 # jump_lengths benchmark: hyperfine raw JSON exports (large, reproducible
 # via run_hyperfine.sh), the MoveTK CMake build output, and run logs.
 benchmarks/jump_lengths/results/raw/

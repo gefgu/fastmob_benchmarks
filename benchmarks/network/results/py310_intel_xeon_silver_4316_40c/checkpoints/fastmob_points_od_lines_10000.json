@@ -1,0 +1,12 @@
+{
+  "average_peak_memory_mb": 65.74084091186523,
+  "average_seconds": 0.03497039619833231,
+  "dropped_flow": 146.0,
+  "minimum_seconds": 0.03497039619833231,
+  "n_edges_touched": 3699,
+  "n_pairs": 9999,
+  "status": "ok",
+  "times_seconds": [
+    0.03497039619833231
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "average_seconds": 2166.093959923368,
+  "backend": null,
+  "gross_max_rss_mb": 6858.3203125,
+  "iterations_completed": 3,
+  "label": "4M",
+  "library": "movingpandas",
+  "load_baseline_rss_mb": 6724.828125,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 2099.5689972750843,
+  "operation": "segment_stop",
+  "operation_memory_mb": 133.4921875,
+  "operation_rss_delta_mb": 133.4921875,
+  "reason": null,
+  "rows": 18,
+  "size": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    2237.1771027152427,
+    2161.535779779777,
+    2099.5689972750843
+  ]
+}

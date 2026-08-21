@@ -1,0 +1,52 @@
+{
+  "metadata": {
+    "cpu_cores": 40,
+    "cpu_model": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 3,
+    "library": "skmob",
+    "memory_method": "memray_peak_heap",
+    "metrics": [
+      "gravity_flows"
+    ],
+    "n_agents": [
+      2,
+      10,
+      50
+    ],
+    "n_locations": [
+      10000
+    ],
+    "platform": "Linux-5.15.0-181-generic-x86_64-with-glibc2.35",
+    "profile": "memory",
+    "python_version": "3.11.15 (main, Jun 23 2026, 15:19:43) [Clang 22.1.3 ]",
+    "reference_dir": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models",
+    "timestamp_utc": "2026-08-16T03:46:11.421285+00:00"
+  },
+  "results": [
+    {
+      "benchmark_group": "location_models",
+      "label": "10000 locations",
+      "metrics": {
+        "gravity_flows": {
+          "average_peak_memory_mb": 21767.40585199992,
+          "current_memory_mb": [],
+          "iterations_completed": 3,
+          "maximum_peak_memory_mb": 21796.43670272827,
+          "minimum_peak_memory_mb": 21751.390426635742,
+          "peak_memory_mb": [
+            21796.43670272827,
+            21754.390426635742,
+            21751.390426635742
+          ],
+          "status": "ok"
+        }
+      },
+      "n_agents": null,
+      "n_locations": 10000
+    }
+  ]
+}

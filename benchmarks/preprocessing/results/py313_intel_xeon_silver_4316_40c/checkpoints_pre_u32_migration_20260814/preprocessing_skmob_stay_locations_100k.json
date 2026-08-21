@@ -1,0 +1,20 @@
+{
+  "average_seconds": null,
+  "backend": null,
+  "gross_max_rss_mb": 1164.66015625,
+  "iterations_completed": 0,
+  "label": "100k",
+  "library": "skmob",
+  "load_baseline_rss_mb": 1165.7734375,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": null,
+  "operation": "stay_locations",
+  "operation_rss_delta_mb": 0.0,
+  "reason": "SkippedMetric: metric not available: stay_locations",
+  "rows": 100000,
+  "size": 100000,
+  "status": "error",
+  "suite": "preprocessing",
+  "times_seconds": []
+}

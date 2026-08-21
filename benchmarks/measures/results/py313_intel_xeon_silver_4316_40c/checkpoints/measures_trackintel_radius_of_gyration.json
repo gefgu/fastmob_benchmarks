@@ -1,0 +1,22 @@
+{
+  "average_seconds": 1.915296601286779,
+  "backend": null,
+  "gross_max_rss_mb": 2384.84375,
+  "iterations_completed": 3,
+  "library": "trackintel",
+  "load_baseline_rss_mb": 750.63671875,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 1.9098946577869356,
+  "name": "radius_of_gyration",
+  "operation_memory_mb": 1634.20703125,
+  "operation_rss_delta_mb": 1634.20703125,
+  "reason": null,
+  "rows": 2136,
+  "status": "ok",
+  "times_seconds": [
+    1.9177494682371616,
+    1.9182456778362393,
+    1.9098946577869356
+  ]
+}

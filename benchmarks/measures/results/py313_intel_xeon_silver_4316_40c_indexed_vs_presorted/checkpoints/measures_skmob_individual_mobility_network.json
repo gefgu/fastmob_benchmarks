@@ -1,0 +1,24 @@
+{
+  "average_seconds": 43.4907335405238,
+  "backend": null,
+  "gross_max_rss_mb": 1243.82421875,
+  "iterations_completed": 5,
+  "library": "skmob",
+  "load_baseline_rss_mb": 1003.59765625,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 42.645972955040634,
+  "name": "individual_mobility_network",
+  "operation_memory_mb": 240.2265625,
+  "operation_rss_delta_mb": 240.2265625,
+  "reason": null,
+  "rows": 3999891,
+  "status": "ok",
+  "times_seconds": [
+    44.80528121208772,
+    43.69988025398925,
+    43.36109122028574,
+    42.94144206121564,
+    42.645972955040634
+  ]
+}

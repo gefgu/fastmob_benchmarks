@@ -1,0 +1,51 @@
+{
+  "metadata": {
+    "cpu_cores": 40,
+    "cpu_model": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 5,
+    "library": "skmob",
+    "metrics": [
+      "radiation_flows"
+    ],
+    "n_agents": [
+      2,
+      10,
+      50
+    ],
+    "n_locations": [
+      10000
+    ],
+    "platform": "Linux-5.15.0-181-generic-x86_64-with-glibc2.35",
+    "profile": "speed",
+    "python_version": "3.11.15 (main, Jun 23 2026, 15:19:43) [Clang 22.1.3 ]",
+    "reference_dir": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models",
+    "timestamp_utc": "2026-08-16T06:06:45.032849+00:00"
+  },
+  "results": [
+    {
+      "benchmark_group": "location_models",
+      "label": "10000 locations",
+      "metrics": {
+        "radiation_flows": {
+          "average_seconds": 289.2502503056079,
+          "iterations_completed": 5,
+          "minimum_seconds": 285.83516218792647,
+          "status": "ok",
+          "times_seconds": [
+            291.5104686082341,
+            285.83516218792647,
+            294.7060152008198,
+            288.28316125413403,
+            285.9164442769252
+          ]
+        }
+      },
+      "n_agents": null,
+      "n_locations": 10000
+    }
+  ]
+}

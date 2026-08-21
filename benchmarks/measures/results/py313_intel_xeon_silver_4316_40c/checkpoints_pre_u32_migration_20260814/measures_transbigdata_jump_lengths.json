@@ -1,0 +1,22 @@
+{
+  "average_seconds": 1.7386399707756937,
+  "backend": null,
+  "gross_max_rss_mb": 1147.3515625,
+  "iterations_completed": 3,
+  "library": "transbigdata",
+  "load_baseline_rss_mb": 982.77734375,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 1.734686631243676,
+  "name": "jump_lengths",
+  "operation_memory_mb": 164.57421875,
+  "operation_rss_delta_mb": 164.57421875,
+  "reason": null,
+  "rows": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    1.73868964985013,
+    1.742543631233275,
+    1.734686631243676
+  ]
+}

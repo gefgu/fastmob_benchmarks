@@ -1,0 +1,293 @@
+checkpoint dir: benchmarks/measures/results/py313_intel_xeon_silver_4316_40c_geolife4M/checkpoints
+[1/97]
+starting measures_fastmob_pandas_distance_straight_line
+finished measures_fastmob_pandas_distance_straight_line: ok avg=0.2331s memory=13.5MB
+[2/97]
+starting measures_fastmob_polars_distance_straight_line
+finished measures_fastmob_polars_distance_straight_line: ok avg=0.2014s memory=194.8MB
+[3/97]
+starting measures_skmob_distance_straight_line
+finished measures_skmob_distance_straight_line: ok avg=11.9989s memory=137.2MB
+[4/97]
+starting measures_fastmob_pandas_home_location
+finished measures_fastmob_pandas_home_location: ok avg=0.3203s memory=527.3MB
+[5/97]
+starting measures_fastmob_polars_home_location
+finished measures_fastmob_polars_home_location: ok avg=0.2007s memory=810.8MB
+[6/97]
+starting measures_skmob_home_location
+finished measures_skmob_home_location: ok avg=0.9323s memory=103.7MB
+[7/97]
+starting measures_fastmob_pandas_work_location
+finished measures_fastmob_pandas_work_location: ok avg=0.3074s memory=292.1MB
+[8/97]
+starting measures_fastmob_polars_work_location
+finished measures_fastmob_polars_work_location: ok avg=0.1335s memory=323.4MB
+[9/97]
+starting measures_fastmob_pandas_jump_lengths
+finished measures_fastmob_pandas_jump_lengths: ok avg=0.1993s memory=87.3MB
+[10/97]
+starting measures_fastmob_polars_jump_lengths
+finished measures_fastmob_polars_jump_lengths: ok avg=0.1960s memory=342.5MB
+[11/97]
+starting measures_skmob_jump_lengths
+finished measures_skmob_jump_lengths: ok avg=13.1417s memory=154.2MB
+[12/97]
+starting measures_fastmob_pandas_k_radius_of_gyration
+finished measures_fastmob_pandas_k_radius_of_gyration: ok avg=0.3913s memory=1455.5MB
+[13/97]
+starting measures_fastmob_polars_k_radius_of_gyration
+finished measures_fastmob_polars_k_radius_of_gyration: ok avg=0.3898s memory=1611.7MB
+[14/97]
+starting measures_skmob_k_radius_of_gyration
+finished measures_skmob_k_radius_of_gyration: ok avg=2.6334s memory=255.8MB
+[15/97]
+starting measures_fastmob_pandas_radius_of_gyration
+finished measures_fastmob_pandas_radius_of_gyration: ok avg=0.1572s memory=0.7MB
+[16/97]
+starting measures_fastmob_polars_radius_of_gyration
+finished measures_fastmob_polars_radius_of_gyration: ok avg=0.1588s memory=16.4MB
+[17/97]
+starting measures_skmob_radius_of_gyration
+finished measures_skmob_radius_of_gyration: ok avg=10.7348s memory=104.5MB
+[18/97]
+starting measures_fastmob_pandas_max_distance_from_home
+finished measures_fastmob_pandas_max_distance_from_home: ok avg=0.3406s memory=579.5MB
+[19/97]
+starting measures_fastmob_polars_max_distance_from_home
+finished measures_fastmob_polars_max_distance_from_home: ok avg=0.2691s memory=798.7MB
+[20/97]
+starting measures_skmob_max_distance_from_home
+finished measures_skmob_max_distance_from_home: ok avg=9.6312s memory=191.8MB
+[21/97]
+starting measures_fastmob_pandas_maximum_distance
+finished measures_fastmob_pandas_maximum_distance: ok avg=0.2416s memory=1.5MB
+[22/97]
+starting measures_fastmob_polars_maximum_distance
+finished measures_fastmob_polars_maximum_distance: ok avg=0.2063s memory=198.7MB
+[23/97]
+starting measures_skmob_maximum_distance
+finished measures_skmob_maximum_distance: ok avg=11.4493s memory=137.3MB
+[24/97]
+starting measures_fastmob_pandas_number_of_locations
+finished measures_fastmob_pandas_number_of_locations: ok avg=0.1460s memory=128.4MB
+[25/97]
+starting measures_fastmob_polars_number_of_locations
+finished measures_fastmob_polars_number_of_locations: ok avg=0.1587s memory=300.8MB
+[26/97]
+starting measures_skmob_number_of_locations
+finished measures_skmob_number_of_locations: ok avg=26.8776s memory=788.1MB
+[27/97]
+starting measures_fastmob_pandas_number_of_visits
+finished measures_fastmob_pandas_number_of_visits: ok avg=0.0739s memory=0.0MB
+[28/97]
+starting measures_fastmob_polars_number_of_visits
+finished measures_fastmob_polars_number_of_visits: ok avg=0.0919s memory=1.7MB
+[29/97]
+starting measures_skmob_number_of_visits
+finished measures_skmob_number_of_visits: ok avg=0.1829s memory=104.3MB
+[30/97]
+starting measures_fastmob_pandas_waiting_times
+finished measures_fastmob_pandas_waiting_times: ok avg=0.1469s memory=0.0MB
+[31/97]
+starting measures_fastmob_polars_waiting_times
+finished measures_fastmob_polars_waiting_times: ok avg=0.1161s memory=120.9MB
+[32/97]
+starting measures_skmob_waiting_times
+finished measures_skmob_waiting_times: ok avg=0.3851s memory=110.6MB
+[33/97]
+starting measures_fastmob_pandas_random_entropy
+finished measures_fastmob_pandas_random_entropy: ok avg=0.1475s memory=119.1MB
+[34/97]
+starting measures_fastmob_polars_random_entropy
+finished measures_fastmob_polars_random_entropy: ok avg=0.1633s memory=315.2MB
+[35/97]
+starting measures_skmob_random_entropy
+finished measures_skmob_random_entropy: ok avg=27.5730s memory=788.3MB
+[36/97]
+starting measures_fastmob_pandas_real_entropy
+finished measures_fastmob_pandas_real_entropy: timeout avg=n/a memory=n/a
+[37/97]
+starting measures_fastmob_polars_real_entropy
+finished measures_fastmob_polars_real_entropy: timeout avg=n/a memory=n/a
+[38/97]
+starting measures_skmob_real_entropy
+finished measures_skmob_real_entropy: timeout avg=n/a memory=n/a
+[39/97]
+starting measures_fastmob_pandas_uncorrelated_entropy
+finished measures_fastmob_pandas_uncorrelated_entropy: ok avg=0.1986s memory=267.4MB
+[40/97]
+starting measures_fastmob_polars_uncorrelated_entropy
+finished measures_fastmob_polars_uncorrelated_entropy: ok avg=0.1940s memory=362.2MB
+[41/97]
+starting measures_skmob_uncorrelated_entropy
+finished measures_skmob_uncorrelated_entropy: ok avg=27.5873s memory=788.6MB
+[42/97]
+starting measures_fastmob_pandas_trajectory_entropy
+finished measures_fastmob_pandas_trajectory_entropy: timeout avg=n/a memory=n/a
+[43/97]
+starting measures_fastmob_polars_trajectory_entropy
+finished measures_fastmob_polars_trajectory_entropy: timeout avg=n/a memory=n/a
+[44/97]
+starting measures_fastmob_pandas_trajectory_predictability
+finished measures_fastmob_pandas_trajectory_predictability: timeout avg=n/a memory=n/a
+[45/97]
+starting measures_fastmob_polars_trajectory_predictability
+finished measures_fastmob_polars_trajectory_predictability: timeout avg=n/a memory=n/a
+[46/97]
+starting measures_fastmob_pandas_location_frequency
+finished measures_fastmob_pandas_location_frequency: ok avg=0.3665s memory=714.2MB
+[47/97]
+starting measures_fastmob_polars_location_frequency
+finished measures_fastmob_polars_location_frequency: ok avg=0.3415s memory=918.8MB
+[48/97]
+starting measures_skmob_location_frequency
+finished measures_skmob_location_frequency: ok avg=2.0914s memory=238.3MB
+[49/97]
+starting measures_fastmob_pandas_frequency_rank
+finished measures_fastmob_pandas_frequency_rank: ok avg=0.3479s memory=657.7MB
+[50/97]
+starting measures_fastmob_polars_frequency_rank
+finished measures_fastmob_polars_frequency_rank: ok avg=0.3281s memory=901.3MB
+[51/97]
+starting measures_skmob_frequency_rank
+finished measures_skmob_frequency_rank: ok avg=1.8510s memory=225.6MB
+[52/97]
+starting measures_fastmob_pandas_recency_rank
+finished measures_fastmob_pandas_recency_rank: ok avg=0.3167s memory=478.4MB
+[53/97]
+starting measures_fastmob_polars_recency_rank
+finished measures_fastmob_polars_recency_rank: ok avg=0.2075s memory=697.6MB
+[54/97]
+starting measures_skmob_recency_rank
+finished measures_skmob_recency_rank: ok avg=1.2850s memory=409.3MB
+[55/97]
+starting measures_fastmob_pandas_individual_mobility_network
+finished measures_fastmob_pandas_individual_mobility_network: ok avg=0.5063s memory=1078.4MB
+[56/97]
+starting measures_fastmob_polars_individual_mobility_network
+finished measures_fastmob_polars_individual_mobility_network: ok avg=0.3266s memory=1205.1MB
+[57/97]
+starting measures_skmob_individual_mobility_network
+finished measures_skmob_individual_mobility_network: ok avg=22.7163s memory=1014.3MB
+[58/97]
+starting measures_fastmob_pandas_diversity
+finished measures_fastmob_pandas_diversity: ok avg=2.9633s memory=190.9MB
+[59/97]
+starting measures_fastmob_polars_diversity
+finished measures_fastmob_polars_diversity: ok avg=1.9600s memory=858.4MB
+[60/97]
+starting measures_fastmob_pandas_regularity
+finished measures_fastmob_pandas_regularity: ok avg=0.5140s memory=0.0MB
+[61/97]
+starting measures_fastmob_polars_regularity
+finished measures_fastmob_polars_regularity: ok avg=0.0719s memory=0.0MB
+[62/97]
+starting measures_fastmob_pandas_exploration_profiling
+finished measures_fastmob_pandas_exploration_profiling: ok avg=0.6061s memory=0.0MB
+[63/97]
+starting measures_fastmob_polars_exploration_profiling
+finished measures_fastmob_polars_exploration_profiling: ok avg=0.4026s memory=0.0MB
+[64/97]
+starting measures_fastmob_pandas_intermittance_and_degree_of_return
+finished measures_fastmob_pandas_intermittance_and_degree_of_return: ok avg=0.4888s memory=0.0MB
+[65/97]
+starting measures_fastmob_polars_intermittance_and_degree_of_return
+finished measures_fastmob_polars_intermittance_and_degree_of_return: ok avg=0.3979s memory=3.5MB
+[66/97]
+starting measures_fastmob_pandas_compute_profiles
+finished measures_fastmob_pandas_compute_profiles: timeout avg=n/a memory=n/a
+[67/97]
+starting measures_fastmob_polars_compute_profiles
+finished measures_fastmob_polars_compute_profiles: timeout avg=n/a memory=n/a
+[68/97]
+starting measures_fastmob_pandas_activity_transition_matrix
+finished measures_fastmob_pandas_activity_transition_matrix: ok avg=1.3914s memory=0.7MB
+[69/97]
+starting measures_fastmob_polars_activity_transition_matrix
+finished measures_fastmob_polars_activity_transition_matrix: ok avg=0.2217s memory=0.9MB
+[70/97]
+starting measures_fastmob_pandas_daily_activity_distribution
+finished measures_fastmob_pandas_daily_activity_distribution: ok avg=1.4723s memory=0.0MB
+[71/97]
+starting measures_fastmob_polars_daily_activity_distribution
+finished measures_fastmob_polars_daily_activity_distribution: ok avg=1.1658s memory=0.3MB
+[72/97]
+starting measures_fastmob_pandas_visit_purpose_distribution
+finished measures_fastmob_pandas_visit_purpose_distribution: ok avg=0.3927s memory=0.0MB
+[73/97]
+starting measures_fastmob_polars_visit_purpose_distribution
+finished measures_fastmob_polars_visit_purpose_distribution: ok avg=0.0804s memory=19.9MB
+[74/97]
+starting measures_fastmob_pandas_mean_square_displacement
+finished measures_fastmob_pandas_mean_square_displacement: ok avg=0.1143s memory=0.0MB
+[75/97]
+starting measures_fastmob_polars_mean_square_displacement
+finished measures_fastmob_polars_mean_square_displacement: ok avg=0.1293s memory=22.7MB
+[76/97]
+starting measures_skmob_mean_square_displacement
+finished measures_skmob_mean_square_displacement: ok avg=0.2155s memory=104.3MB
+[77/97]
+starting measures_fastmob_pandas_visits_per_location
+finished measures_fastmob_pandas_visits_per_location: ok avg=1.4268s memory=0.0MB
+[78/97]
+starting measures_fastmob_polars_visits_per_location
+finished measures_fastmob_polars_visits_per_location: ok avg=0.1223s memory=732.2MB
+[79/97]
+starting measures_skmob_visits_per_location
+finished measures_skmob_visits_per_location: ok avg=2.1424s memory=180.4MB
+[80/97]
+starting measures_fastmob_pandas_homes_per_location
+finished measures_fastmob_pandas_homes_per_location: ok avg=0.2200s memory=12.5MB
+[81/97]
+starting measures_fastmob_polars_homes_per_location
+finished measures_fastmob_polars_homes_per_location: ok avg=0.2357s memory=358.6MB
+[82/97]
+starting measures_skmob_homes_per_location
+finished measures_skmob_homes_per_location: ok avg=0.9130s memory=104.6MB
+[83/97]
+starting measures_fastmob_pandas_visits_per_time_unit
+finished measures_fastmob_pandas_visits_per_time_unit: ok avg=0.3026s memory=0.6MB
+[84/97]
+starting measures_fastmob_polars_visits_per_time_unit
+finished measures_fastmob_polars_visits_per_time_unit: ok avg=0.0535s memory=0.4MB
+[85/97]
+starting measures_skmob_visits_per_time_unit
+finished measures_skmob_visits_per_time_unit: ok avg=0.3226s memory=81.7MB
+[86/97]
+starting measures_fastmob_pandas_random_location_entropy
+finished measures_fastmob_pandas_random_location_entropy: ok avg=3.0287s memory=0.0MB
+[87/97]
+starting measures_fastmob_polars_random_location_entropy
+finished measures_fastmob_polars_random_location_entropy: ok avg=0.4286s memory=1182.6MB
+[88/97]
+starting measures_skmob_random_location_entropy
+finished measures_skmob_random_location_entropy: timeout avg=n/a memory=n/a
+[89/97]
+starting measures_fastmob_pandas_uncorrelated_location_entropy
+finished measures_fastmob_pandas_uncorrelated_location_entropy: ok avg=4.4206s memory=3.7MB
+[90/97]
+starting measures_fastmob_polars_uncorrelated_location_entropy
+finished measures_fastmob_polars_uncorrelated_location_entropy: ok avg=1.0008s memory=1505.8MB
+[91/97]
+starting measures_skmob_uncorrelated_location_entropy
+finished measures_skmob_uncorrelated_location_entropy: timeout avg=n/a memory=n/a
+[92/97]
+starting measures_fastmob_pandas_od_matrix
+finished measures_fastmob_pandas_od_matrix: ok avg=1.1888s memory=0.0MB
+[93/97]
+starting measures_fastmob_polars_od_matrix
+finished measures_fastmob_polars_od_matrix: ok avg=0.1109s memory=137.9MB
+[94/97]
+starting measures_fastmob_pandas_od_metrics_per_area
+finished measures_fastmob_pandas_od_metrics_per_area: ok avg=0.4543s memory=0.7MB
+[95/97]
+starting measures_fastmob_polars_od_metrics_per_area
+finished measures_fastmob_polars_od_metrics_per_area: ok avg=0.1434s memory=0.0MB
+[96/97]
+starting measures_fastmob_pandas_mean_area_volume
+finished measures_fastmob_pandas_mean_area_volume: ok avg=128.3604s memory=2037.7MB
+[97/97]
+starting measures_fastmob_polars_mean_area_volume
+finished measures_fastmob_polars_mean_area_volume: ok avg=47.4379s memory=2193.8MB
+Wrote benchmarks/measures/results/py313_intel_xeon_silver_4316_40c_geolife4M/measures_benchmarks.json
