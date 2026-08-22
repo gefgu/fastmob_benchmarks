@@ -1,0 +1,26 @@
+operation,input_output,comparison_library,comparison_time_memory,fastmob_pandas_time_memory,fastmob_polars_time_memory,speedup
+filter,Trajectory -> Filtered trajectory,n/a,n/a,1.3728 / 0.5,0.4747 / 2735.5,n/a
+compress,Trajectory -> Compressed trajectory,n/a,n/a,0.6379 / 1.0,0.3966 / 1471.7,n/a
+stay_locations,Trajectory -> Staypoints,n/a,n/a,0.8035 / 0.0,0.5022 / 2870.1,n/a
+cluster,Staypoints/trajectory -> Cluster labels,n/a,n/a,9.1051 / 2378.8,0.8049 / 4322.3,n/a
+simplify_douglas_peucker,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a
+simplify_top_down_time_ratio,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a
+simplify_min_distance,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a
+simplify_min_time_delta,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a
+simplify_max_distance,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a
+outlier_hampel,Trajectory -> Outlier-filtered trajectory,n/a,n/a,n/a,n/a,n/a
+outlier_greedy,Trajectory -> Outlier-filtered trajectory,n/a,n/a,n/a,n/a,n/a
+outlier_smart_greedy,Trajectory -> Outlier-filtered trajectory,n/a,n/a,n/a,n/a,n/a
+outlier_zheng,Trajectory -> Outlier-filtered trajectory,n/a,n/a,n/a,n/a,n/a
+segment_angle_change,Trajectory -> Segments,n/a,n/a,n/a,n/a,n/a
+segment_observation_gap,Trajectory -> Segments,n/a,n/a,n/a,n/a,n/a
+segment_speed,Trajectory -> Segments,n/a,n/a,n/a,n/a,n/a
+segment_stop,Trajectory -> Segments,n/a,n/a,n/a,n/a,n/a
+segment_value_change,Trajectory -> Segments,n/a,n/a,n/a,n/a,n/a
+segment_temporal,Trajectory -> Segments,n/a,n/a,n/a,n/a,n/a
+interpolate_linear,Trajectory -> Gap-filled trajectory,n/a,n/a,n/a,n/a,n/a
+smooth_kalman,Trajectory -> Smoothed trajectory,n/a,n/a,n/a,n/a,n/a
+distance_dtw,Two trajectories -> Distance (km),n/a,n/a,n/a,n/a,n/a
+distance_frechet,Two trajectories -> Distance (km),n/a,n/a,n/a,n/a,n/a
+distance_hausdorff,Two trajectories -> Distance (km),n/a,n/a,n/a,n/a,n/a
+distance_lcss,"Two trajectories -> Similarity [0, 1]",n/a,n/a,n/a,n/a,n/a

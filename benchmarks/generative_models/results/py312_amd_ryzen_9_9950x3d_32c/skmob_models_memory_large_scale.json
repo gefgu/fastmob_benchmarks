@@ -1,0 +1,222 @@
+{
+  "metadata": {
+    "cpu_cores": 32,
+    "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "cpu_vendor": "amd",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 1,
+    "library": "skmob",
+    "memory_method": "memray_peak_heap",
+    "metrics": [
+      "density_epr_1000a",
+      "epr_10000a",
+      "epr_1000a",
+      "geosim_100a",
+      "geosim_20a",
+      "spatial_epr_1000a",
+      "sts_epr_100a",
+      "sts_epr_20a"
+    ],
+    "n_agents": null,
+    "n_locations": null,
+    "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+    "profile": "memory",
+    "python_version": "3.11.15 (main, Jun 11 2026, 04:03:40) [Clang 22.1.3 ]",
+    "reference_dir": "/home/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models_large_scale",
+    "timestamp_utc": "2026-08-22T06:39:14.649351+00:00"
+  },
+  "results": [
+    {
+      "label": "1k",
+      "locations": 1000,
+      "metrics": {
+        "density_epr_1000a": {
+          "average_peak_memory_mb": 345.8164300918579,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 345.8164300918579,
+          "minimum_peak_memory_mb": 345.8164300918579,
+          "peak_memory_mb": [
+            345.8164300918579
+          ],
+          "status": "ok"
+        },
+        "epr_10000a": {
+          "average_peak_memory_mb": 3434.0948696136475,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 3434.0948696136475,
+          "minimum_peak_memory_mb": 3434.0948696136475,
+          "peak_memory_mb": [
+            3434.0948696136475
+          ],
+          "status": "ok"
+        },
+        "epr_1000a": {
+          "average_peak_memory_mb": 408.93476963043213,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 408.93476963043213,
+          "minimum_peak_memory_mb": 408.93476963043213,
+          "peak_memory_mb": [
+            408.93476963043213
+          ],
+          "status": "ok"
+        },
+        "geosim_100a": {
+          "average_peak_memory_mb": 1.04864501953125,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 1.04864501953125,
+          "minimum_peak_memory_mb": 1.04864501953125,
+          "peak_memory_mb": [
+            1.04864501953125
+          ],
+          "status": "ok"
+        },
+        "geosim_20a": {
+          "average_peak_memory_mb": 0.21874046325683594,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 0.21874046325683594,
+          "minimum_peak_memory_mb": 0.21874046325683594,
+          "peak_memory_mb": [
+            0.21874046325683594
+          ],
+          "status": "ok"
+        },
+        "spatial_epr_1000a": {
+          "average_peak_memory_mb": 339.81641483306885,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 339.81641483306885,
+          "minimum_peak_memory_mb": 339.81641483306885,
+          "peak_memory_mb": [
+            339.81641483306885
+          ],
+          "status": "ok"
+        },
+        "sts_epr_100a": {
+          "average_peak_memory_mb": 13.148002624511719,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 13.148002624511719,
+          "minimum_peak_memory_mb": 13.148002624511719,
+          "peak_memory_mb": [
+            13.148002624511719
+          ],
+          "status": "ok"
+        },
+        "sts_epr_20a": {
+          "average_peak_memory_mb": 13.682517051696777,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 13.682517051696777,
+          "minimum_peak_memory_mb": 13.682517051696777,
+          "peak_memory_mb": [
+            13.682517051696777
+          ],
+          "status": "ok"
+        }
+      },
+      "size": 1000
+    },
+    {
+      "label": "10k",
+      "locations": 10000,
+      "metrics": {
+        "density_epr_1000a": {
+          "average_peak_memory_mb": 5678.946732521057,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 5678.946732521057,
+          "minimum_peak_memory_mb": 5678.946732521057,
+          "peak_memory_mb": [
+            5678.946732521057
+          ],
+          "status": "ok"
+        },
+        "epr_10000a": {
+          "average_peak_memory_mb": 11054.753881454468,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 11054.753881454468,
+          "minimum_peak_memory_mb": 11054.753881454468,
+          "peak_memory_mb": [
+            11054.753881454468
+          ],
+          "status": "ok"
+        },
+        "epr_1000a": {
+          "average_peak_memory_mb": 5789.322624206543,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 5789.322624206543,
+          "minimum_peak_memory_mb": 5789.322624206543,
+          "peak_memory_mb": [
+            5789.322624206543
+          ],
+          "status": "ok"
+        },
+        "geosim_100a": {
+          "average_peak_memory_mb": 8.20068359375,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 8.20068359375,
+          "minimum_peak_memory_mb": 8.20068359375,
+          "peak_memory_mb": [
+            8.20068359375
+          ],
+          "status": "ok"
+        },
+        "geosim_20a": {
+          "average_peak_memory_mb": 1.9822921752929688,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 1.9822921752929688,
+          "minimum_peak_memory_mb": 1.9822921752929688,
+          "peak_memory_mb": [
+            1.9822921752929688
+          ],
+          "status": "ok"
+        },
+        "spatial_epr_1000a": {
+          "average_peak_memory_mb": 6090.942727088928,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 6090.942727088928,
+          "minimum_peak_memory_mb": 6090.942727088928,
+          "peak_memory_mb": [
+            6090.942727088928
+          ],
+          "status": "ok"
+        },
+        "sts_epr_100a": {
+          "average_peak_memory_mb": 23.603949546813965,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 23.603949546813965,
+          "minimum_peak_memory_mb": 23.603949546813965,
+          "peak_memory_mb": [
+            23.603949546813965
+          ],
+          "status": "ok"
+        },
+        "sts_epr_20a": {
+          "average_peak_memory_mb": 13.148002624511719,
+          "current_memory_mb": [],
+          "iterations_completed": 1,
+          "maximum_peak_memory_mb": 13.148002624511719,
+          "minimum_peak_memory_mb": 13.148002624511719,
+          "peak_memory_mb": [
+            13.148002624511719
+          ],
+          "status": "ok"
+        }
+      },
+      "size": 10000
+    }
+  ]
+}

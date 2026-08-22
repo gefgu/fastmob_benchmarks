@@ -1,0 +1,60 @@
+{
+  "metadata": {
+    "cpu_cores": 32,
+    "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "cpu_vendor": "amd",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 3,
+    "library": "skmob",
+    "metrics": [
+      "spatial_epr_10000a"
+    ],
+    "n_agents": null,
+    "n_locations": null,
+    "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+    "profile": "speed",
+    "python_version": "3.11.15 (main, Jun 11 2026, 04:03:40) [Clang 22.1.3 ]",
+    "reference_dir": "/home/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models_large_scale",
+    "timestamp_utc": "2026-08-21T17:29:22.279361+00:00"
+  },
+  "results": [
+    {
+      "label": "1k",
+      "locations": 1000,
+      "metrics": {
+        "spatial_epr_10000a": {
+          "average_seconds": 176.4888841593638,
+          "iterations_completed": 3,
+          "minimum_seconds": 172.43421979201958,
+          "status": "ok",
+          "times_seconds": [
+            176.6874133150559,
+            180.34501937101595,
+            172.43421979201958
+          ]
+        }
+      },
+      "size": 1000
+    },
+    {
+      "label": "10k",
+      "locations": 10000,
+      "metrics": {
+        "spatial_epr_10000a": {
+          "average_seconds": 552.2092161804127,
+          "iterations_completed": 3,
+          "minimum_seconds": 445.8320869889576,
+          "status": "ok",
+          "times_seconds": [
+            764.1993929021992,
+            445.8320869889576,
+            446.5961686500814
+          ]
+        }
+      },
+      "size": 10000
+    }
+  ]
+}

@@ -824,3 +824,175 @@ rerunning just that one piece (fastmob-only, both orders, 16 ops) into the
   table number since the best-of-both-backends approach picks pandas' much
   smaller value for that attack either way. Worth a closer look if privacy
   memory numbers keep moving around in future reruns.
+
+## Ryzen 9950X3D full run (2026-08-21/22) — fresh machine, first Ryzen numbers
+
+User asked to fill the Ryzen column: "run first skmob concurrently, then
+fastmob functions sequentially... remember to compile the fastmob library."
+This machine (`fastmob_benchmarks` checkout) had **nothing** pre-built —
+no `data/`, no per-library venvs (`scikitmobility/.venv` etc. absent), no
+fastmob `.so`. Everything below was built from scratch this session before
+any measurement ran.
+
+**Build**: `maturin develop --release` from `../fastmob/fastmob-py/` first
+produced a broken install (`PyInit_fastmob` symbol missing, `ImportError:
+dynamic module does not define module export function`) — the repo's own
+`pyproject.toml` at `../fastmob/pyproject.toml` sets `[tool.maturin]
+module-name = "fastmob._core"` + `manifest-path = "fastmob-py/Cargo.toml"`,
+so `maturin develop` must be run from the **repo root**, not `fastmob-py/`
+directly (matches `../fastmob/CLAUDE.md`'s own documented build command).
+Re-running from the root fixed it (fast — cargo's release build cache from
+the first, wrong-directory attempt was fully reused, only relink+repackage
+needed, ~3s). Fat-LTO not separately re-verified this pass (relied on the
+existing `[profile.release]` default, same as prior Xeon full-refresh).
+
+**Datasets**: none existed on disk (`data/brightkite_sorted_*.csv` and
+`data/geolife_sorted_*.csv` are gitignored-and-regenerable by design; see
+CLAUDE.md). Brightkite: no raw source available either (`/mnt/raid5/...`
+not mounted here) — regenerated from `../fastmob/benchmarks/cache/
+individual_loc-brightkite_totalCheckins.txt.gz_pandas_sorted.parquet`
+(fastmob's own already-sorted benchmark cache, 4,747,287 rows, `.head(4M)`).
+GeoLife: regenerated from `../fastmob/tests/shared/data/Geolife Trajectories
+1.3/Data` (full 182 users, 24,876,978 rows — matches the phase-2 full-scale
+row count exactly, confirming the same source data). **New this pass**:
+genuinely-shuffled counterparts (`.sample(frac=1.0, random_state=42)`,
+matching the established convention) were generated for **both** datasets
+and used for **every** suite's Indexed row — extending CLAUDE.md's "Indexed
+vs Presorted must vary the actual data order" fix beyond Measures
+Individual/Brightkite (the only place it was previously applied) to
+Preprocessing and to GeoLife everywhere. This is possible now specifically
+because `cfee422` ("Remove public presorted flags") means essentially every
+fastmob op auto-detects sortedness from the data itself rather than a caller
+kwarg, so genuinely-different on-disk order is *sufficient* to produce a fair
+Indexed/Presorted split for every library, including preprocessing's `filter`
+(the one op that kept an explicit `is_sorted` flag) and GeoLife throughout.
+Also generated `geolife_full_locid_{sorted,unsorted}.csv` (grid-rounded
+synthetic `location_id`, `LOCATION_ID_PRECISION=3`, same convention as the
+2026-08-14 phase-1 run) since Measures requires a real `location_id` column
+that Preprocessing's harness synthesizes internally but Measures' does not.
+
+**Two real environment bugs hit and fixed** (both in the freshly-built
+`scikitmobility/.venv`, not in fastmob or this repo's harnesses):
+1. `h3==3.7.7` (pinned in `scikitmobility/requirements.txt` for skmob's own
+   `tilers.py`, which uses the old v3 API) is incompatible with
+   `../fastmob/benchmarks/privacy/speed_suite.py`'s own canonicalization
+   step, which calls the v4 API (`h3.cell_to_latlng`/`h3.latlng_to_cell`)
+   directly — crashed privacy's very first skmob case. Upgraded to
+   `h3>=4.0` (4.5.0 resolved); confirmed the v4 top-level API works for
+   fastmob's canonicalization *and* that `skmob.tessellation.tilers` still
+   imports cleanly (its own v3-named calls are inside functions, not
+   exercised by anything the privacy/measures/preprocessing suites
+   actually call, so this was safe without needing h3's legacy
+   `h3.api.numpy_int` compatibility shim, which h3-py 4.5.0 turns out not
+   to provide anyway — confirmed `hasattr(h3legacy, 'h3_to_geo_boundary')`
+   is `False` there).
+2. `pyarrow` was entirely absent from `scikitmobility/.venv` (not in
+   `requirements.txt` at all) — broke the generative-models memory
+   gap-fill (`ImportError: Unable to find a usable engine; tried using:
+   'pyarrow', 'fastparquet'`) since the suite's reference fixtures are
+   parquet. Installed `pyarrow` (25.0.1 resolved) fresh.
+3. `memray` was also absent from `scikitmobility/.venv` — every skmob
+   privacy memory-profile attack failed with `No module named 'memray'`
+   (silently recorded as a per-attack `error` in the JSON output, not a
+   process crash, so this one was easy to miss on a first read). Installed
+   `memray` (1.20.0) and reran just the memory profile (speed profile,
+   already complete, was reused via the harness's own
+   `if result_path.is_file(): continue` check).
+
+**Privacy `memory`/`sorted`/skmob: reproducible non-completion, marked
+n/a, not chased further.** After the memray fix, `memory/raw` completed
+cleanly (all 8 attacks, ~51 min total — memray's per-allocation tracking
+overhead makes memory profiling much slower than speed profiling, expected).
+`memory/sorted` did not: first attempt ran 3+ hours with **zero** attacks
+completing (confirmed via `/proc/<pid>/fd` — the memray trace tempfile
+handle hadn't rotated to a new attack in over 2 hours) before being killed.
+A second attempt under a hard `timeout 1800` cap also produced zero
+completed attacks in the full 30 minutes. This is a genuine, reproducible
+anomaly specific to (skmob, memray, sorted-order input) for this dataset on
+this machine — not a fluke, not general system slowness (the `raw`-order
+run of the exact same 8 attacks was fine). Not root-caused (no `py-spy` on
+this machine to get a stack trace while it was live) — flagged as a
+follow-up if privacy memory numbers need revisiting. Marked `n/a` in
+`paper_table.tex` (`$^{\P}$`) rather than silently reusing the Xeon-era
+number for that cell.
+
+**Models (n=5): `generative_models/run_table_benchmarks.py`'s own
+"gap-filling" design reuses old Core i7 data for most of the SPEED
+profile — not what "fill with this machine's data" means.** Its own module
+docstring says as much ("Gravity/Radiation/EPR-family/.../speed+memory:
+reused from fastmob's own `benchmarks/results/py312_intel_core_i7_10700_
+16c/*.json` wherever that CPU already measured the exact cell... gaps are
+filled fresh"). Concretely, of this suite's 5 metrics, only `density_epr_
+10000a`/`spatial_epr_10000a` speed (fastmob only) and all 5 metrics'
+memory at ≤5,000 scale get freshly measured by that script on a new
+machine — `gravity_flows`/`radiation_flows`/`epr_10000a` speed (both
+libraries) and `density_epr_10000a`/`spatial_epr_10000a` speed (skmob) are
+never re-measured at all, and gravity/radiation memory was never measured
+at the table's actual 10,000-location scale either (`location_memory_gap`
+only covers `[1000, 5000]`). Wrote a small supplementary driver
+(`run_models_speed_gap.py`, scratchpad) that calls `speed_models_large_
+scale.py` directly, one metric per call, **each into its own uniquely-named
+`--output-dir`** — sidestepping `build_output_path`'s documented
+shared-filename-overwrite bug (see the 2026-08-16 section above) entirely
+rather than working around it with the fragile "one at a time, copy
+immediately" pattern from that session. Filled: speed for all 5 metrics
+(both libraries) and memory for gravity/radiation at 10,000 locations
+(both libraries). skmob's `density_epr_10000a`/`spatial_epr_10000a` speed
+— which `GEN_INVOCATIONS` in this repo's own script explicitly excludes
+with a comment claiming they "do not complete on skmob at all... confirmed
+by a full 3600s timeout" — completed fine here in ~15-20 min each; Ryzen's
+per-core speed plus this run not being contended by anything else at the
+time is the likely explanation, not a correction to that comment's original
+(evidently machine/session-specific) finding. skmob's memory profile for
+those same two metrics was **not** attempted (the exclusion comment reads
+as a considered choice for skmob's trajectory-memory suite broadly, and
+memory profiling is typically slower than speed for the same op per the
+privacy anomaly above) — that memory cell is folded into the n=5 aggregate
+as fastmob-only where skmob memory is simply absent from the source JSON,
+consistent with how `models_n5`'s existing aggregation already handles
+partial coverage elsewhere in this file.
+
+**Phasing actually used** (documented since it's an intentional,
+reasoned deviation from a literal reading of "skmob concurrent, then
+fastmob sequential" applied to *everything*): Privacy and Generative
+Models were each run first, as one atomic, already-internally-sequential
+invocation of their own `run_table_benchmarks.py` (both interleave
+fastmob+skmob calls themselves, in a fixed order, with no per-library
+filter flag available) — nothing else touched fastmob while these ran, so
+CLAUDE.md's actual hard constraint (never more than one fastmob process at
+a time, system-wide) still held throughout; they just aren't part of the
+big skmob-concurrent phase for Preprocessing/Measures. One exception,
+caught and accepted rather than re-run: the privacy `memory`/`sorted` skmob
+retries (launched manually, after the main pipeline had already moved past
+privacy) overlapped in real time with Phase A's fastmob work for a period —
+skmob-vs-fastmob CPU contention, not fastmob-vs-fastmob, so it doesn't
+violate the actual rule, but it's a source of timing noise on whichever
+side was mid-measurement at that moment. Preprocessing + Measures
+(brightkite4M and geolife_full, both orders — 8 skmob invocations, then 8
+fastmob invocations) followed the literal two-phase design: Phase B
+launched all 8 skmob invocations concurrently via `subprocess.Popen` (no
+shared checkpoint files, since checkpoint names are keyed by dataset+order
+already), waited for all; Phase A then ran the 8 fastmob invocations one
+at a time via blocking `subprocess.run`, in sequence, only starting after
+Phase B fully drained. Total wall time: privacy+models ~2h50m, Phase B
+~5h45m (GeoLife's `real_entropy`/`random_location_entropy` at full scale
+dominate, as in every prior run of this table), Phase A ~3h10m (fastmob's
+own `real_entropy` at full-GeoLife scale is the only fastmob op that comes
+close to its own timeout, hitting it on the `pandas` backend both orders
+while `polars` finished or also timed out depending on run — see
+`ryzen_results.json`'s `missing` lists for the exact per-cell picture).
+
+**GeoLife `real_entropy`/`random_location_entropy` timeouts**: same
+pattern as every prior full-GeoLife run of this table — `real_entropy`
+(individual, both libraries at times) and `random_location_entropy`/
+`uncorrelated_location_entropy` (collective, skmob) are the slowest ops at
+24.9M-row scale by a wide margin and intermittently exceed even a 5400s
+(90 min) per-case timeout on this machine. Excluded from the relevant `n`
+counts exactly as in the Xeon runs (Measures Individual stays `n=16`, not
+17, on both datasets; Measures Collective is `n=4`, not 6, on GeoLife only)
+— see `$^{\dagger}$` in `paper_table.tex`, now generalized to cover both
+Xeon and Ryzen since both machines hit the identical exclusion.
+
+Raw per-operation Ryzen numbers (mirroring `xeon_results.json`'s shape) are
+in `ryzen_results.json` alongside this file; the per-function breakdown
+table is in `paper_table_functions.md`.

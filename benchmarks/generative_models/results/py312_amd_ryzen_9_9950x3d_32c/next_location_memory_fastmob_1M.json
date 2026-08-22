@@ -1,0 +1,4 @@
+{
+  "reason": "FileNotFoundError: [Errno 2] No such file or directory: '/home/gustavo/fastmob_benchmarks/data/brightkite_users_yjmob1M.csv'",
+  "status": "error"
+}

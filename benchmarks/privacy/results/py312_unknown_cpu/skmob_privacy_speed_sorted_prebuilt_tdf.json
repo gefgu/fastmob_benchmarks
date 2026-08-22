@@ -1,0 +1,135 @@
+{
+  "metadata": {
+    "backend": null,
+    "cpu_cores": 32,
+    "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "cpu_vendor": "amd",
+    "dataset_path": "/home/gustavo/fastmob_benchmarks/benchmarks/privacy/results/py312_unknown_cpu/inputs/privacy_toy.csv",
+    "h3_resolution": 12,
+    "input_cache_path": "/home/gustavo/fastmob/benchmarks/cache/privacy_privacy_toy.csv_pandas_repeat30_sorted.parquet",
+    "input_cache_status": "reused",
+    "input_order": "sorted",
+    "input_type": "skmob.TrajDataFrame",
+    "iterations": 5,
+    "library": "skmob",
+    "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+    "profile": "speed",
+    "python_version": "3.11.15 (main, Jun 11 2026, 04:03:40) [Clang 22.1.3 ]",
+    "repeat_dataset": 30,
+    "sleep_seconds": 0.5,
+    "suite": "privacy",
+    "timestamp_utc": "2026-08-21T18:34:12.534525+00:00",
+    "timing_mode": "prebuilt_tdf"
+  },
+  "results": [
+    {
+      "metrics": {
+        "home_work": {
+          "average_seconds": 21.259121151128785,
+          "iterations_completed": 5,
+          "minimum_seconds": 21.152325513074175,
+          "status": "ok",
+          "times_seconds": [
+            21.210671190870926,
+            21.152325513074175,
+            21.480178798781708,
+            21.212044514948502,
+            21.24038573796861
+          ]
+        },
+        "location_frequency_kl2": {
+          "average_seconds": 106.7396797074005,
+          "iterations_completed": 5,
+          "minimum_seconds": 106.53078129189089,
+          "status": "ok",
+          "times_seconds": [
+            106.74934409605339,
+            106.80814792797901,
+            106.53078129189089,
+            106.8396111279726,
+            106.77051409310661
+          ]
+        },
+        "location_kl2": {
+          "average_seconds": 294.9862190258224,
+          "iterations_completed": 5,
+          "minimum_seconds": 287.9477218820248,
+          "status": "ok",
+          "times_seconds": [
+            298.2326603180263,
+            297.81361144199036,
+            295.92982907709666,
+            295.00727240997367,
+            287.9477218820248
+          ]
+        },
+        "location_probability_kl2": {
+          "average_seconds": 99.73251475035212,
+          "iterations_completed": 5,
+          "minimum_seconds": 99.33760906686075,
+          "status": "ok",
+          "times_seconds": [
+            99.64355204300955,
+            99.33760906686075,
+            99.92224492202513,
+            99.91953537985682,
+            99.8396323400084
+          ]
+        },
+        "location_proportion_kl2": {
+          "average_seconds": 126.660674751224,
+          "iterations_completed": 5,
+          "minimum_seconds": 126.22617215197533,
+          "status": "ok",
+          "times_seconds": [
+            126.84336701408029,
+            126.22617215197533,
+            126.78240952198394,
+            126.53498001210392,
+            126.91644505597651
+          ]
+        },
+        "location_sequence_kl2": {
+          "average_seconds": 38.289827045984566,
+          "iterations_completed": 5,
+          "minimum_seconds": 38.09546468988992,
+          "status": "ok",
+          "times_seconds": [
+            38.296164117986336,
+            38.3121038749814,
+            38.09546468988992,
+            38.3334311528597,
+            38.411971394205466
+          ]
+        },
+        "location_time_kl2": {
+          "average_seconds": 282.681605793396,
+          "iterations_completed": 5,
+          "minimum_seconds": 279.49663048703223,
+          "status": "ok",
+          "times_seconds": [
+            279.49663048703223,
+            281.5445565278642,
+            285.01424476504326,
+            284.5542216859758,
+            282.7983755010646
+          ]
+        },
+        "unique_location_kl2": {
+          "average_seconds": 71.59325817897916,
+          "iterations_completed": 5,
+          "minimum_seconds": 70.59729442093521,
+          "status": "ok",
+          "times_seconds": [
+            70.70457669813186,
+            70.70221112901345,
+            70.59729442093521,
+            73.15152727696113,
+            72.81068136985414
+          ]
+        }
+      },
+      "rows": 690
+    }
+  ]
+}

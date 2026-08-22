@@ -1,0 +1,22 @@
+{
+  "average_seconds": 0.11369342372442286,
+  "backend": "pandas",
+  "gross_max_rss_mb": 1564.34765625,
+  "iterations_completed": 3,
+  "library": "fastmob",
+  "load_baseline_rss_mb": 1562.8125,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 0.11229029297828674,
+  "name": "homes_per_location",
+  "operation_memory_mb": 1.53515625,
+  "operation_rss_delta_mb": 1.53515625,
+  "reason": null,
+  "rows": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    0.11278177215717733,
+    0.11229029297828674,
+    0.11600820603780448
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "average_seconds": 0.1931003216498842,
+  "backend": "pandas",
+  "gross_max_rss_mb": 1022.62890625,
+  "iterations_completed": 3,
+  "library": "fastmob",
+  "load_baseline_rss_mb": 985.87109375,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 0.1914578068535775,
+  "name": "home_location",
+  "operation_memory_mb": 36.7578125,
+  "operation_rss_delta_mb": 36.7578125,
+  "reason": null,
+  "rows": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    0.19590425002388656,
+    0.1914578068535775,
+    0.1919389080721885
+  ]
+}

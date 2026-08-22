@@ -1,0 +1,22 @@
+{
+  "average_seconds": 10.9277748419748,
+  "backend": null,
+  "gross_max_rss_mb": 1051.1640625,
+  "iterations_completed": 3,
+  "library": "skmob",
+  "load_baseline_rss_mb": 917.50390625,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 10.852292406139895,
+  "name": "jump_lengths",
+  "operation_memory_mb": 133.66015625,
+  "operation_rss_delta_mb": 133.66015625,
+  "reason": null,
+  "rows": 3999885,
+  "status": "ok",
+  "times_seconds": [
+    11.032358210999519,
+    10.852292406139895,
+    10.898673908784986
+  ]
+}
