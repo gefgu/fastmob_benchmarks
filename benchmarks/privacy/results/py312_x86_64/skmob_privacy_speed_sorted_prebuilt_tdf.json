@@ -1,0 +1,135 @@
+{
+  "metadata": {
+    "backend": null,
+    "cpu_cores": 16,
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_vendor": "intel",
+    "dataset_path": "/home/gustavo/fastmob/scikit-mobility/examples/privacy_toy.csv",
+    "h3_resolution": 12,
+    "input_cache_path": "/home/gustavo/fastmob/benchmarks/cache/privacy_privacy_toy.csv_pandas_repeat30_sorted.parquet",
+    "input_cache_status": "reused",
+    "input_order": "sorted",
+    "input_type": "skmob.TrajDataFrame",
+    "iterations": 5,
+    "library": "skmob",
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "profile": "speed",
+    "python_version": "3.10.12 (main, Jun 22 2026, 18:55:27) [GCC 11.4.0]",
+    "repeat_dataset": 30,
+    "sleep_seconds": 0.5,
+    "suite": "privacy",
+    "timestamp_utc": "2026-08-23T13:29:04.643179+00:00",
+    "timing_mode": "prebuilt_tdf"
+  },
+  "results": [
+    {
+      "metrics": {
+        "home_work": {
+          "average_seconds": 127.18836656333879,
+          "iterations_completed": 5,
+          "minimum_seconds": 125.93890294013545,
+          "status": "ok",
+          "times_seconds": [
+            125.93890294013545,
+            128.466502266936,
+            126.71003846963868,
+            128.09467946877703,
+            126.73170967120677
+          ]
+        },
+        "location_frequency_kl2": {
+          "average_seconds": 582.6507097490132,
+          "iterations_completed": 5,
+          "minimum_seconds": 577.3056143741123,
+          "status": "ok",
+          "times_seconds": [
+            582.8392168171704,
+            577.3056143741123,
+            584.338975945022,
+            584.2175557161681,
+            584.5521858925931
+          ]
+        },
+        "location_kl2": {
+          "average_seconds": 1717.4257224003784,
+          "iterations_completed": 5,
+          "minimum_seconds": 1700.7186337988824,
+          "status": "ok",
+          "times_seconds": [
+            1760.3315457091667,
+            1701.0680950861424,
+            1714.4521932108328,
+            1710.558144196868,
+            1700.7186337988824
+          ]
+        },
+        "location_probability_kl2": {
+          "average_seconds": 453.02758192960175,
+          "iterations_completed": 5,
+          "minimum_seconds": 449.280065625906,
+          "status": "ok",
+          "times_seconds": [
+            449.280065625906,
+            455.2562201861292,
+            454.924908624962,
+            451.66255241818726,
+            454.0141627928242
+          ]
+        },
+        "location_proportion_kl2": {
+          "average_seconds": 668.1928584264591,
+          "iterations_completed": 5,
+          "minimum_seconds": 666.9933997849002,
+          "status": "ok",
+          "times_seconds": [
+            668.339223800227,
+            667.9933581459336,
+            668.0439029950649,
+            669.5944074061699,
+            666.9933997849002
+          ]
+        },
+        "location_sequence_kl2": {
+          "average_seconds": 308.3955109266564,
+          "iterations_completed": 5,
+          "minimum_seconds": 304.76442454662174,
+          "status": "ok",
+          "times_seconds": [
+            304.76442454662174,
+            305.84597036987543,
+            307.85634961817414,
+            314.2657392770052,
+            309.2450708216056
+          ]
+        },
+        "location_time_kl2": {
+          "average_seconds": 1756.8296515996567,
+          "iterations_completed": 5,
+          "minimum_seconds": 1751.688212160021,
+          "status": "ok",
+          "times_seconds": [
+            1767.7718768389896,
+            1752.904883946292,
+            1751.688212160021,
+            1757.366904713679,
+            1754.4163803393021
+          ]
+        },
+        "unique_location_kl2": {
+          "average_seconds": 455.8010308404453,
+          "iterations_completed": 5,
+          "minimum_seconds": 451.7581662070006,
+          "status": "ok",
+          "times_seconds": [
+            457.548396833241,
+            451.7581662070006,
+            457.03696331195533,
+            455.5538191390224,
+            457.10780871100724
+          ]
+        }
+      },
+      "rows": 690
+    }
+  ]
+}

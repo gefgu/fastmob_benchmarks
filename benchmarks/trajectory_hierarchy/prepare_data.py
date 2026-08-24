@@ -31,7 +31,7 @@ import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GEOLIFE_SOURCE_DIR = Path(
-    "/mnt/raid5/gustavo/fastmob/tests/shared/data/Geolife Trajectories 1.3/Data"
+    "/home/gustavo/fastmob/tests/shared/data/Geolife Trajectories 1.3/Data"
 )
 DATA_DIR = REPO_ROOT / "data"
 

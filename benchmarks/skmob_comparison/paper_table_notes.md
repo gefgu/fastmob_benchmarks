@@ -996,3 +996,331 @@ Xeon and Ryzen since both machines hit the identical exclusion.
 Raw per-operation Ryzen numbers (mirroring `xeon_results.json`'s shape) are
 in `ryzen_results.json` alongside this file; the per-function breakdown
 table is in `paper_table_functions.md`.
+
+## Core i7-10700 session (2026-08-22/23): filling the Core i7 column for real
+
+The Core i7 column had never had a reproducible source (prior sessions'
+notes above flag it as "likely transcribed from a run done elsewhere,"
+Core i7/Ryzen "left untouched -- no hardware to run them on"). This
+session ran on a machine (hostname `admin`) that turned out to be exactly
+that CPU (`Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz`, 16 threads,
+matching the table caption's "Intel Core i7-10700 (8C/16T)" exactly) --
+confirmed via `lscpu`, not assumed. User confirmed: fill the Core i7
+column for real, full scope matching Xeon (Brightkite-4M + GeoLife-full,
+all 4 suites), known-hard ops (`cluster`, the two entropy measures)
+attempted but not chased if they fail the same way as on Xeon.
+
+### Infrastructure gaps found and fixed before any measurement
+
+This machine had none of the infrastructure the Xeon/Ryzen sessions
+built up:
+
+1. **No `data/` directory at all** (gitignored, "reproducible via
+   `prepare_data.py`" per `.gitignore`'s own comments). Both
+   `benchmarks/jump_lengths/prepare_data.py` (Brightkite) and
+   `benchmarks/trajectory_hierarchy/prepare_data.py` (GeoLife) had
+   hardcoded `/mnt/raid5/gustavo/...` source paths from whichever machine
+   they were last run on -- not mounted here. Raw source data existed
+   locally at `/home/gustavo/fastmob/tests/shared/data/` (Brightkite
+   `loc-brightkite_totalCheckins.txt.gz`, GeoLife `Geolife Trajectories
+   1.3/Data/` with all 182 users) -- fixed both scripts' hardcoded
+   constants to point there instead, then ran them:
+   `data/brightkite_sorted_{1k,10k,100k,1M,4M}.csv` and
+   `data/geolife_sorted_full.csv` (24,876,978 rows, 182 users). Also
+   generated `data/brightkite_unsorted_4M.csv` via
+   `df.sample(frac=1.0, random_state=42)` per CLAUDE.md's Indexed/Presorted
+   convention, for the fair Brightkite measures methodology.
+2. **fastmob not installed in its own venv on this machine.** Needed a
+   fresh `maturin develop --release` build -- see the build bug below.
+3. **No skmob venv wired up for this repo's harnesses.** `../fastmob/.venv-skmob`
+   exists, but `benchmarks/{preprocessing,measures}/run_table_benchmarks.py`'s
+   `venv_python()` only checks `REPO_ROOT/"scikitmobility"/".venv"` (a
+   fixed relative path, not an env var, for the skmob case specifically --
+   unlike the fastmob case which does check `FASTMOB_BENCH_VENV`). Fixed
+   by symlinking `benchmarks/../scikitmobility/.venv -> ../fastmob/.venv-skmob`
+   once, rather than patching every invocation.
+4. **`benchmarks/measures/run_table_benchmarks.py` had been refactored to
+   Brightkite-only** since the Xeon/Ryzen work (its own docstring: "Uses
+   Brightkite (not GeoLife)"), losing the synthetic-`location_id`
+   generation GeoLife needs (GeoLife's prepared CSV has no `location_id`
+   column; Brightkite's does natively). Per the user's explicit choice
+   (asked directly rather than assumed), restored GeoLife support: added
+   the same grid-rounding synthesis `../preprocessing/run_table_benchmarks.py`
+   already does (`LOCATION_ID_PRECISION = 3`) to
+   `load_brightkite_pandas`/`load_brightkite_polars`, auto-triggered
+   whenever the loaded frame lacks a `location_id` column. Verified the
+   underlying `MeasureSpec` catalog hadn't actually drifted -- still
+   exactly 17 individual + 6 collective ops with `skmob_module_path` set,
+   matching the historical n=16 (real_entropy excluded, as always) / n=6
+   the paper table expects, just with far more comparison-library
+   breadth added around it (humobi, movingpandas, ptrail, trackintel,
+   tracktable, transbigdata, pymove) that this table doesn't use --
+   scoped every invocation to `--case-libraries fastmob skmob` and an
+   explicit `--names` list of just the 16+6 ops needed, skipping the
+   extra fastmob-only ops (`work_location`, `trajectory_entropy`,
+   `diversity`, etc.) and known-hazardous ones (`mean_area_volume`,
+   `trajectory_entropy` -- both flagged as slow/hang-prone in the Xeon
+   phase-4 notes above) that aren't part of this table's scope anyway.
+
+### Real bugs found and fixed mid-run
+
+1. **`maturin develop --release` run from the wrong directory produced a
+   broken, unimportable fastmob build.** Ran it from `fastmob-py/`
+   (matching casual intuition -- "that's the package being built") instead
+   of the repo root, which bypassed the root `pyproject.toml`'s
+   `[tool.maturin]` config (`module-name = "fastmob._core"`,
+   `python-source = "."`, `manifest-path = "fastmob-py/Cargo.toml"`).
+   Result: `ImportError: dynamic module does not define module export
+   function (PyInit_fastmob)` -- the Rust side's `#[pymodule] fn _core`
+   never matched what a directory-local build without the module-name
+   override would look for. Compounded by a **stale non-editable
+   `site-packages/fastmob` copy** (an artifact of the first broken build)
+   shadowing the correct editable install even after rebuilding correctly.
+   Fixed by rebuilding from the repo root (`cd /home/gustavo/fastmob &&
+   maturin develop --release --uv`) and removing the stale
+   `site-packages/fastmob` dir + `fastmob_py-*.dist-info`. Verified with
+   a real smoke test (`fastmob.preprocessing.filter()`,
+   `fastmob.measures.individual.jump_lengths()`), not just a bare
+   `import fastmob` -- the import alone would have looked fine on the
+   *first* broken build too if the symbol had merely been misnamed
+   rather than missing.
+2. **`measures/run_table_benchmarks.py`'s `Case.label` has no dataset
+   component** (only `library`/`name`/`order` -- see `checkpoint_name`).
+   Running the Brightkite-4M and GeoLife-full skmob passes concurrently
+   into the *same* default output dir (both jobs launched without an
+   explicit `--output-dir`) caused their checkpoints to silently
+   overwrite each other. Caught by spot-checking
+   `measures_skmob_home_location.json` mid-run: it showed `rows: 3999891`
+   (clearly Brightkite's row count) right after the GeoLife pass had
+   logged "reused ... ok" for that same op -- i.e. GeoLife had silently
+   inherited Brightkite's timing. Preprocessing was never at risk (its
+   `Case.label` already includes `case_size_label(size)`, e.g. `_4M` vs
+   `_full`). Fixed by killing the affected measures processes (not
+   preprocessing, which was untouched and left running), wiping the
+   corrupted measures checkpoint dir, and relaunching every measures
+   invocation (skmob and later fastmob) with an explicit, dataset-scoped
+   `--output-dir` (`results/py312_intel_core_i7_10700_16c_brightkite4M`
+   / `..._geolife_full`, mirroring the Xeon session's own
+   `_geolife4M`/`_geolife_full`/`_indexed_vs_presorted` directory-per-
+   variant convention). About an hour of Brightkite measures compute was
+   lost to this and re-run from scratch.
+3. **The above fix's `--output-dir` was itself a relative path evaluated
+   against the wrong cwd** -- passed as `"results/py312_..."` intending
+   `benchmarks/measures/results/py312_...`, but the orchestrator's
+   `subprocess.Popen(..., cwd=REPO)` meant it actually resolved to
+   `fastmob_benchmarks/results/py312_...` (repo root, not
+   `benchmarks/measures/results/`). Not a correctness bug (no collision,
+   values were still plausible: Brightkite ~4M rows, GeoLife ~24.9M
+   rows) -- Phase A's fastmob measures calls landed in the same
+   consistently-wrong location. Left running rather than restarting
+   (cheap to fix after the fact); moved both directories into
+   `benchmarks/measures/results/` once the whole measures phase
+   completed, matching the rest of the repo's convention.
+4. **Privacy's skmob comparison failed outright**:
+   `AttributeError: module 'h3' has no attribute 'cell_to_latlng'` in
+   `../fastmob/benchmarks/privacy/speed_suite.py`'s
+   `canonicalize_privacy_h3_cells` (used to make fastmob's H3-cell
+   equivalence match skmob's exact-coordinate one for a fair comparison).
+   Root cause: h3-py v4 renamed `latlng_to_cell`/`cell_to_latlng` from
+   v3's `geo_to_h3`/`h3_to_geo`; the fastmob venv here has v4, but the
+   skmob venv has v3.7.7 pinned (scikit-mobility's own dependency, not
+   something this repo controls). All 8 fastmob-side privacy
+   speed+memory results (pandas/polars x raw/sorted) had already
+   succeeded before the skmob side crashed, since fastmob's venv has v4.
+   Fixed with a version-compatible fallback in that one function
+   (`hasattr(h3, "latlng_to_cell")` dispatch) in the sibling `../fastmob`
+   repo -- a real, durable fix, not scoped to this session. Re-ran
+   `benchmarks/privacy/run_table_benchmarks.py --repeat-dataset 30`
+   afterward; it correctly reused the 8 already-successful fastmob
+   results (checkpoint-reuse via `if result_path.is_file(): continue`)
+   and only re-ran the skmob side.
+5. **Models suite's orchestrator copy step has a filename mismatch** (not
+   fixed, doesn't need to be -- documented so it isn't mistaken for lost
+   data next time). It expects `{lib}_models_{profile}.json` but
+   `speed_models_large_scale.py` actually writes
+   `{lib}_models_{profile}_location_large_scale.json` (location mode:
+   `gravity_flows`/`radiation_flows`) or
+   `{lib}_models_{profile}_large_scale.json` (trajectory mode: the
+   EPR-family). Produces a benign `WARNING no output for ...` log line
+   for all 20 combos, but the underlying data was written correctly
+   every time to each combo's own `recovered/{lib}_{metric}_{profile}/`
+   subdir -- just under the real filename. Final aggregation globbed for
+   `*large_scale.json` in each subdir directly instead of relying on the
+   orchestrator's intended (but broken) renamed copies.
+
+### Shared-machine contention -- read this before trusting absolute times
+
+**This machine was not idle during the run.** `uptime` showed
+`load average: 25, 27, 25` on a 16-thread box throughout, with another
+user (`jemal`)'s two unrelated Python jobs pinned at 550-650% CPU
+continuously (one running ~250h, the other ~1810h at time of
+observation -- long-lived, not a transient spike). CPU frequency stayed
+at ~3.7GHz and package temp ~62°C throughout (checked via `sensors`) --
+this is scheduling contention, not thermal throttling. Confirmed via a
+direct comparison: `speed_models_large_scale.py`'s skmob `epr_10000a`
+speed run took ~2h22m here vs. ~20min on the (also busy, but not
+externally shared) Xeon machine in the phase-2/3 sessions above -- roughly
+7x slower than the historical baseline, and the i7-10700's per-core
+clock (2.9GHz base / 4.8GHz turbo) is if anything *higher* than the Xeon
+Silver 4316's (2.3GHz base / 3.4GHz turbo), so this slowdown is
+attributable to contention, not weaker silicon. The user was informed of
+this mid-run and explicitly chose to let the run finish and note the
+caveat rather than stop and wait for the machine to free up.
+
+**Practical effect on the numbers below**: absolute wall-clock times
+(and thus the underlying skmob/fastmob averages in
+`paper_table_functions.md`'s Core i7 section) are inflated relative to
+what a clean, idle run of this hardware would show. The **speedup
+ratios** are less distorted than raw times, since both libraries
+competed for the same contended CPU within any given case -- but not
+perfectly clean, because fastmob's polars backend multi-threads
+internally (this repo's own CLAUDE.md already flags fastmob-vs-fastmob
+contention sensitivity for exactly this reason) while skmob's workloads
+here are effectively single-threaded Python loops; under contention,
+fastmob's multi-threaded work has more opportunity to be *starved*
+across several contended cores than skmob's single-thread does, which
+would if anything understate fastmob's true speedup relative to a clean
+run -- i.e. any bias from contention plausibly makes the reported Core i7
+numbers *conservative*, not inflated, but this is reasoning from
+mechanism, not a controlled A/B, so treat it as a hypothesis rather than
+a correction factor. If this table's Core i7 numbers are ever
+suspicious, or if a cleaner comparison is wanted, re-running on this
+same machine at a time when `jemal`'s jobs aren't active (or on
+different, genuinely idle hardware) is the fix -- not adjusting these
+numbers after the fact.
+
+### New finding not present in the Xeon/Ryzen columns
+
+**Measures Coll./Brightkite-4M is $n=5$, not 6, on Core i7 only**:
+`uncorrelated_location_entropy` exceeded the 3600s (1h) skmob comparison
+timeout on this machine (both Indexed and Presorted) -- it completed
+comfortably on Xeon (`315.578s`/`280.6x` avg per the phase-4 data above)
+and evidently on Ryzen too (full n=6 reported there). Its sibling op,
+`random_location_entropy`, *did* complete here (`677.8s`/`683.8s` avg,
+similar order of magnitude to Xeon's `159.969s` -- slower, consistent
+with the contention above, but not by the same margin that pushed
+`uncorrelated_location_entropy` over the 1h line). Plausibly just this
+specific op's cost landed close enough to the timeout boundary that
+Core i7's contention-driven slowdown was enough to tip it over, while
+Xeon/Ryzen (uncontended) had more margin. Not chased further per the
+user's "attempt but don't chase" instruction -- marked with a new
+$^{\#}$ footnote in `paper_table.tex`, kept distinct from the existing
+$^{\dagger}$ (GeoLife's pre-existing $n=4$, all three machines) since
+this one is Core i7-specific and about a different row (Brightkite, not
+GeoLife).
+
+### Everything else matched Xeon/Ryzen precedent exactly
+
+- **Preprocessing/GeoLife `cluster`**: OOM'd against skmob here too
+  (`gross_max_rss_mb` ~98GB, vs. Xeon's ~104GB) -- this machine has less
+  headroom (125GB total, ~93GB free at session start) but the failure
+  mode is identical. $n=3$, not 4, matching the existing $^{\ddagger}$
+  footnote (now updated to say "on all three machines").
+- **Measures Coll./GeoLife**: both `random_location_entropy` and
+  `uncorrelated_location_entropy` timed out against skmob, matching
+  Xeon/Ryzen's existing $^{\dagger}$ footnote exactly (now "on all
+  three machines"). fastmob's own values for these two ops (50s/76s
+  pandas, 5.5s/16s polars) are real and captured in
+  `paper_table_functions.md` even though no skmob comparison exists for
+  them here.
+
+### Aggregation and where the numbers live
+
+`paper_table.tex`'s Core i7 column (Preprocessing, Measures Ind.,
+Measures Coll., Models, and Privacy) is now fully filled from real
+measurements using the same mean-of-(comparison_time/fastmob_time)
+methodology described near the top of this file. The Core i7
+per-function detail (all suites) is in `paper_table_functions.md`'s new
+"Core i7-10700" section.
+
+**Privacy closed out (2026-08-24) using speed data only, not memory.**
+skmob's speed-profile passes for Privacy (raw + sorted, 8 attacks each)
+finished hours before the memory-profile passes did -- `location_kl2`
+alone averages ~1714s/iteration here (vs. Xeon's 868.851s, roughly 2x
+slower, consistent with the contention caveat but far less extreme than
+the ~7x seen on the Models suite's EPR-family runs, so contention's
+impact is clearly workload-dependent, not a fixed multiplier). Realized
+partway through the memory-profile wait that `paper_table.tex`'s
+Privacy row only needs the **speedup** numbers -- its Mem. Reduc. column
+is the same shared, not-per-machine column every other row in this
+session deliberately left untouched -- so there was no reason to keep
+blocking the whole column on memray passes that, at the observed rate
+(the memory/raw pass alone ran past 6 hours, well beyond the ~4.5h the
+speed/raw pass took), could plausibly have run for the better part of a
+day. Filled `paper_table.tex`'s Privacy/Core i7 cells and
+`paper_table_functions.md`'s Privacy speedup columns from the complete
+speed data ($n=8$, no timeouts, matching Xeon/Ryzen exactly); marked
+the per-attack memory reduction columns in `paper_table_functions.md`
+as "pending" rather than fabricating or omitting them silently -- if the
+two remaining skmob memory JSONs (`skmob_privacy_memory_prebuilt_tdf.json`,
+`skmob_privacy_memory_sorted_prebuilt_tdf.json`) ever land in
+`benchmarks/privacy/results/py312_x86_64/`, that table can be finished
+from the already-present fastmob memory files with no new fastmob work
+needed. The manual skmob rerun process was left running in the
+background rather than killed (harmless to leave alone; killing it
+would only lose partial progress for no benefit now that the table
+doesn't depend on it).
+
+**The Core i7 column is now complete.**
+
+## Known methodology weakness: Preprocessing/Measures memory reduction can artifact to exactly 100% or 0% -- prefer Memray there
+
+Flagged post-hoc while explaining the table to the user (2026-08-24), worth
+fixing on whichever machine runs this suite next.
+
+**The bug**: `preprocessing`/`measures`'s memory metric
+(`gnu_time_max_rss_minus_load_only_baseline`, see both harnesses'
+`build_payload`) computes "operation memory" as `gross_max_rss -
+load_baseline_rss`, where `gross` and `load_baseline` are peak RSS from
+**two separately launched subprocesses** (one runs load+operation, the
+other runs load-only). At large scale this subtraction is noisy enough
+to produce nonsense: the load-only subprocess can legitimately measure a
+*higher* peak RSS than the full-run subprocess (different process, same
+workload, different page-cache/allocator state), which floors the delta
+to 0 and reports the operation as "free" -- a spurious 100% reduction,
+not a real finding. Symmetrically, if the load-only baseline happens to
+measure *lower* than normal, the delta balloons and can exceed skmob's
+own total operation cost, clamping the reduction to 0% -- also spurious.
+
+**Concrete example** (Core i7, GeoLife-full preprocessing, `filter`):
+
+| | gross RSS | load-only baseline | delta ("operation memory") |
+|---|---|---|---|
+| skmob | 8821.5 MB | 6084.4 MB | 2737.1 MB |
+| fastmob pandas | 5267.8 MB | 5363.9 MB | **0 MB** (baseline ≥ gross, floored) -> reports as 100% reduction |
+| fastmob polars | 5223.0 MB | 1924.1 MB | **3298.9 MB** (exceeds skmob's own 2737.1 MB) -> clamped to 0% reduction |
+
+Same underlying cause, opposite-looking symptom -- neither number reflects
+pandas' or polars' real memory footprint for `filter` on this input.
+This is exactly why the GeoLife preprocessing row in `paper_table.tex`
+shows a suspicious-looking `100% / 0%` split for both Presorted and
+Indexed: all 3 comparable ops (`filter`, `compress`, `stay_locations`)
+hit this same artifact in the same direction, which is itself a
+tell -- a real per-op memory difference wouldn't be this uniform.
+
+**Contrast with Memray** (`privacy` and `generative_models` already use
+it -- `memory_method: memray_peak_heap`, peak heap sampled *inside* the
+one process actually doing the work, no cross-process subtraction):
+none of the Models suite's 5 entries this session clamped to exactly
+100% or 0%, every one landed on a plausible, smooth fraction:
+
+| Metric | fastmob peak | skmob peak | reduction |
+|---|---|---|---|
+| `gravity_flows` | 21638.6 MB | 22525.2 MB | 3.94% |
+| `radiation_flows` | 4577.5 MB | 16287.3 MB | 71.90% |
+| `epr_10000a` | 343.6 MB | 11602.5 MB | 97.04% |
+| `density_epr_10000a` | 343.4 MB | 11604.2 MB | 97.04% |
+| `spatial_epr_10000a` | 343.6 MB | 11613.5 MB | 97.04% |
+
+**Recommendation for whoever next runs `preprocessing`/`measures` memory
+profiling on a fresh machine**: switch those two harnesses' memory
+measurement to Memray peak-heap (matching `privacy`/`generative_models`'
+already-proven approach) instead of the two-subprocess `/usr/bin/time`
+delta, at least for large-scale cases (GeoLife-full and similar). This
+is a harness change in `benchmarks/preprocessing/run_table_benchmarks.py`
+and `benchmarks/measures/run_table_benchmarks.py` (both currently vendor
+their own `run_timed_child`/`measure_case` using `/usr/bin/time -v`,
+not Memray) -- not done as part of this session, since it's a
+methodology fix to the shared harness rather than something scoped to
+filling in the Core i7 column, but flagged here so it isn't
+rediscovered from scratch next time a memory number looks implausible.

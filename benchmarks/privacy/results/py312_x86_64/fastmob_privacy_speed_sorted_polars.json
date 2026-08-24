@@ -1,0 +1,135 @@
+{
+  "metadata": {
+    "backend": "polars",
+    "cpu_cores": 16,
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_vendor": "intel",
+    "dataset_path": "/home/gustavo/fastmob/scikit-mobility/examples/privacy_toy.csv",
+    "h3_resolution": 12,
+    "input_cache_path": "/home/gustavo/fastmob/benchmarks/cache/privacy_privacy_toy.csv_polars_repeat30_sorted.parquet",
+    "input_cache_status": "created",
+    "input_order": "sorted",
+    "input_type": "polars.DataFrame",
+    "iterations": 5,
+    "library": "fastmob",
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "profile": "speed",
+    "python_version": "3.12.12 (main, Oct 14 2025, 21:25:31) [Clang 20.1.4 ]",
+    "repeat_dataset": 30,
+    "sleep_seconds": 0.5,
+    "suite": "privacy",
+    "timestamp_utc": "2026-08-23T03:12:44.533290+00:00",
+    "timing_mode": "measure_only"
+  },
+  "results": [
+    {
+      "metrics": {
+        "home_work": {
+          "average_seconds": 0.03361538425087929,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.023127430118620396,
+          "status": "ok",
+          "times_seconds": [
+            0.023127430118620396,
+            0.030113662127405405,
+            0.03177539398893714,
+            0.03613058989867568,
+            0.04692984512075782
+          ]
+        },
+        "location_frequency_kl2": {
+          "average_seconds": 0.018498518411070107,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.00599554693326354,
+          "status": "ok",
+          "times_seconds": [
+            0.02826744457706809,
+            0.03526590205729008,
+            0.00599554693326354,
+            0.009111602324992418,
+            0.013852096162736416
+          ]
+        },
+        "location_kl2": {
+          "average_seconds": 0.03438676195219159,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.02438604785129428,
+          "status": "ok",
+          "times_seconds": [
+            0.04270899295806885,
+            0.03596052899956703,
+            0.03665187023580074,
+            0.02438604785129428,
+            0.032226369716227055
+          ]
+        },
+        "location_probability_kl2": {
+          "average_seconds": 0.024907771684229373,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.005796628072857857,
+          "status": "ok",
+          "times_seconds": [
+            0.020319259725511074,
+            0.04392416030168533,
+            0.03461023420095444,
+            0.01988857612013817,
+            0.005796628072857857
+          ]
+        },
+        "location_proportion_kl2": {
+          "average_seconds": 0.034207556117326024,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.025085891131311655,
+          "status": "ok",
+          "times_seconds": [
+            0.036137453746050596,
+            0.02693486586213112,
+            0.04288668464869261,
+            0.025085891131311655,
+            0.03999288519844413
+          ]
+        },
+        "location_sequence_kl2": {
+          "average_seconds": 0.022355865500867367,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.004738673102110624,
+          "status": "ok",
+          "times_seconds": [
+            0.03520637238398194,
+            0.009092774707823992,
+            0.004738673102110624,
+            0.02906494028866291,
+            0.033676567021757364
+          ]
+        },
+        "location_time_kl2": {
+          "average_seconds": 0.031322645302861926,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.018788622692227364,
+          "status": "ok",
+          "times_seconds": [
+            0.04064517701044679,
+            0.018788622692227364,
+            0.027275208849459887,
+            0.034640573896467686,
+            0.03526364406570792
+          ]
+        },
+        "unique_location_kl2": {
+          "average_seconds": 0.02533131567761302,
+          "iterations_completed": 5,
+          "minimum_seconds": 0.008901773951947689,
+          "status": "ok",
+          "times_seconds": [
+            0.02343423804268241,
+            0.030305352993309498,
+            0.04093474010005593,
+            0.008901773951947689,
+            0.02308047330006957
+          ]
+        }
+      },
+      "rows": 690
+    }
+  ]
+}

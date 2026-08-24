@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "cpu_cores": 16,
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 3,
+    "library": "fastmob",
+    "metrics": [
+      "density_epr_10000a"
+    ],
+    "n_agents": null,
+    "n_locations": null,
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "profile": "speed",
+    "python_version": "3.12.12 (main, Oct 14 2025, 21:25:31) [Clang 20.1.4 ]",
+    "reference_dir": "/home/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models_large_scale",
+    "timestamp_utc": "2026-08-23T09:49:29.513302+00:00"
+  },
+  "results": [
+    {
+      "label": "10k",
+      "locations": 10000,
+      "metrics": {
+        "density_epr_10000a": {
+          "average_seconds": 22.471121294268716,
+          "iterations_completed": 3,
+          "minimum_seconds": 22.15720289479941,
+          "status": "ok",
+          "times_seconds": [
+            22.348056740127504,
+            22.15720289479941,
+            22.908104247879237
+          ]
+        }
+      },
+      "size": 10000
+    }
+  ]
+}

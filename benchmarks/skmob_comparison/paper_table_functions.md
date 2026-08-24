@@ -437,4 +437,226 @@ No pandas/polars split — this suite has a single fastmob code path per metric.
 | `radiation_flows` | 172.597 | 1.167 | 147.9x | 71.9% |
 | `epr_10000a` | 444.050 | 4.075 | 109.0x | 96.9% |
 | `density_epr_10000a` | 444.222 | 3.709 | 119.8x | n/a |
-| `spatial_epr_10000a` | 440.084 | 4.035 | 109.1x | n/a |
+| `spatial_epr_10000a` | 440.084 | 4.035 | 109.1x | n/a |# Core i7-10700
+
+**Methodology note**: this machine is shared with another user's unrelated, continuously-running CPU-bound jobs (see "Core i7 session" below for details) -- all numbers here were measured under that contention, not on an idle machine like the Xeon/Ryzen runs. Treat absolute times as inflated versus a clean run; relative fastmob-vs-skmob speedups are less affected since both libraries competed for the same contended CPU, but see the caveat below for why this isn't a perfectly clean wash.
+
+## Preprocessing
+
+### Brightkite (4M records) — Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `filter` | 213.3837 | 0.6634 | 0.5024 | 321.7x | 424.7x | 99.9% | 23.6% |
+| `compress` | 338.6663 | 0.3995 | 0.4699 | 847.6x | 720.7x | 100.0% | 55.3% |
+| `stay_locations` | 427.4943 | 0.5111 | 0.4605 | 836.4x | 928.4x | 95.8% | 49.6% |
+| `cluster` | 296.6725 | 4.5750 | 0.7039 | 64.8x | 421.5x | 47.8% | 34.9% |
+
+### Brightkite (4M records) — Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `filter` | 213.3837 | 0.4229 | 0.3693 | 504.5x | 577.9x | 100.0% | 37.5% |
+| `compress` | 338.6663 | 0.5611 | 0.3460 | 603.6x | 978.7x | 100.0% | 56.3% |
+| `stay_locations` | 427.4943 | 0.4330 | 0.4692 | 987.2x | 911.1x | 94.5% | 47.0% |
+| `cluster` | 296.6725 | 4.4660 | 0.7024 | 66.4x | 422.3x | 47.8% | 31.7% |
+
+### GeoLife (full) — Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `filter` | 470.6498 | 3.6523 | 1.7719 | 128.9x | 265.6x | 100.0% | 0.0% |
+| `compress` | 338.7317 | 2.0305 | 1.3267 | 166.8x | 255.3x | 100.0% | 0.0% |
+| `stay_locations` | 359.4713 | 2.3142 | 1.6137 | 155.3x | 222.8x | 100.0% | 0.0% |
+| `cluster` | error | 24.4756 | 3.1572 | n/a | n/a | n/a | n/a |
+
+### GeoLife (full) — Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `filter` | 470.6498 | 3.1889 | 1.6531 | 147.6x | 284.7x | 100.0% | 0.0% |
+| `compress` | 338.7317 | 1.9672 | 1.1350 | 172.2x | 298.4x | 100.0% | 0.0% |
+| `stay_locations` | 359.4713 | 2.2199 | 1.8076 | 161.9x | 198.9x | 100.0% | 0.0% |
+| `cluster` | error | 24.5932 | 3.2976 | n/a | n/a | n/a | n/a |
+
+## Measures — Individual
+
+### Brightkite (4M records, fair Indexed/Presorted) — Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `distance_straight_line` | 86.9169 | 0.5346 | 0.4890 | 162.6x | 177.7x | 100.0% | 83.1% |
+| `home_location` | 153.8704 | 0.5993 | 0.4106 | 256.8x | 374.8x | 95.2% | 72.4% |
+| `jump_lengths` | 85.0931 | 0.5128 | 0.4334 | 165.9x | 196.3x | 99.7% | 71.0% |
+| `k_radius_of_gyration` | 269.4986 | 0.6637 | 0.3737 | 406.0x | 721.1x | 97.0% | 70.0% |
+| `radius_of_gyration` | 63.4485 | 0.7389 | 0.5242 | 85.9x | 121.0x | 99.2% | 76.7% |
+| `max_distance_from_home` | 344.3131 | 0.6610 | 0.5899 | 520.9x | 583.7x | 96.1% | 73.1% |
+| `maximum_distance` | 85.4719 | 0.4611 | 0.5219 | 185.4x | 163.8x | 100.0% | 81.8% |
+| `number_of_locations` | 59.1865 | 0.4427 | 0.5449 | 133.7x | 108.6x | 100.0% | 85.4% |
+| `number_of_visits` | 19.4469 | 0.3722 | 0.4058 | 52.2x | 47.9x | 99.4% | 81.5% |
+| `waiting_times` | 52.7200 | 0.5364 | 0.6485 | 98.3x | 81.3x | 86.6% | 61.5% |
+| `random_entropy` | 58.5156 | 0.2105 | 0.2573 | 278.0x | 227.4x | 100.0% | 100.0% |
+| `uncorrelated_entropy` | 74.6574 | 0.2066 | 0.2518 | 361.4x | 296.6x | 100.0% | 100.0% |
+| `location_frequency` | 270.2561 | 0.5136 | 0.4014 | 526.2x | 673.3x | 99.4% | 80.8% |
+| `frequency_rank` | 162.4460 | 0.4292 | 0.4604 | 378.5x | 352.8x | 100.0% | 78.6% |
+| `recency_rank` | 128.4635 | 0.6188 | 0.4493 | 207.6x | 285.9x | 98.9% | 73.9% |
+| `individual_mobility_network` | 103.5412 | 0.7389 | 0.5991 | 140.1x | 172.8x | 53.0% | 68.3% |
+
+### Brightkite (4M records, fair Indexed/Presorted) — Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `distance_straight_line` | 80.8226 | 0.1316 | 0.1499 | 614.1x | 539.0x | 100.0% | 99.9% |
+| `home_location` | 153.8874 | 0.2249 | 0.1039 | 684.2x | 1481.3x | 100.0% | 100.0% |
+| `jump_lengths` | 79.1749 | 0.1874 | 0.1349 | 422.5x | 586.8x | 100.0% | 100.0% |
+| `k_radius_of_gyration` | 270.3866 | 0.1956 | 0.1836 | 1382.4x | 1472.4x | 95.2% | 100.0% |
+| `radius_of_gyration` | 63.4354 | 0.1004 | 0.0875 | 632.1x | 724.7x | 100.0% | 100.0% |
+| `max_distance_from_home` | 338.2724 | 0.3684 | 0.2049 | 918.3x | 1650.8x | 100.0% | 100.0% |
+| `maximum_distance` | 80.1019 | 0.1119 | 0.1190 | 715.9x | 673.0x | 100.0% | 100.0% |
+| `number_of_locations` | 57.7531 | 0.1421 | 0.0842 | 406.4x | 686.2x | 100.0% | 100.0% |
+| `number_of_visits` | 18.8697 | 0.0973 | 0.0703 | 193.9x | 268.4x | 100.0% | 99.9% |
+| `waiting_times` | 48.4853 | 0.1900 | 0.1855 | 255.2x | 261.3x | 100.0% | 96.4% |
+| `random_entropy` | 57.5114 | 0.1708 | 0.2043 | 336.7x | 281.5x | 100.0% | 99.9% |
+| `uncorrelated_entropy` | 71.6591 | 0.1715 | 0.1717 | 417.9x | 417.3x | 99.9% | 100.0% |
+| `location_frequency` | 270.8730 | 0.1019 | 0.2063 | 2658.3x | 1312.8x | 100.0% | 100.0% |
+| `frequency_rank` | 162.3577 | 0.1800 | 0.1462 | 902.2x | 1110.5x | 100.0% | 100.0% |
+| `recency_rank` | 126.4531 | 0.1859 | 0.2222 | 680.2x | 569.2x | 100.0% | 100.0% |
+| `individual_mobility_network` | 98.3953 | 0.4819 | 0.1345 | 204.2x | 731.7x | 67.8% | 83.7% |
+
+### GeoLife (full, data-invariant order) — Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `distance_straight_line` | 129.8323 | 0.6926 | 0.4625 | 187.5x | 280.7x | 100.0% | 0.0% |
+| `home_location` | 14.1681 | 1.4146 | 0.5491 | 10.0x | 25.8x | 100.0% | 0.0% |
+| `jump_lengths` | 128.0754 | 0.6188 | 0.3183 | 207.0x | 402.4x | 100.0% | 0.0% |
+| `k_radius_of_gyration` | 33.8369 | 2.9134 | 2.5975 | 11.6x | 13.0x | 99.9% | 0.0% |
+| `radius_of_gyration` | 123.5952 | 0.6228 | 0.4271 | 198.5x | 289.4x | 99.9% | 0.0% |
+| `max_distance_from_home` | 112.7366 | 1.6625 | 0.7851 | 67.8x | 143.6x | 100.0% | 0.0% |
+| `maximum_distance` | 130.9930 | 0.6270 | 0.4050 | 208.9x | 323.5x | 99.9% | 0.0% |
+| `number_of_locations` | 393.2243 | 0.6619 | 0.5325 | 594.1x | 738.5x | 100.0% | 54.6% |
+| `number_of_visits` | 4.8571 | 0.3174 | 0.2346 | 15.3x | 20.7x | 99.9% | 0.0% |
+| `waiting_times` | 9.6248 | 0.5749 | 0.4395 | 16.7x | 21.9x | 100.0% | 0.0% |
+| `random_entropy` | 381.5909 | 1.1764 | 1.0251 | 324.4x | 372.3x | 100.0% | 41.9% |
+| `uncorrelated_entropy` | 397.3395 | 1.1558 | 1.0504 | 343.8x | 378.3x | 100.0% | 28.5% |
+| `location_frequency` | 34.6654 | 2.6085 | 2.1825 | 13.3x | 15.9x | 100.0% | 0.0% |
+| `frequency_rank` | 22.7050 | 2.3958 | 1.9160 | 9.5x | 11.9x | 100.0% | 0.0% |
+| `recency_rank` | 20.1777 | 2.0335 | 1.4497 | 9.9x | 13.9x | 100.0% | 0.0% |
+| `individual_mobility_network` | 240.4078 | 4.2318 | 2.1398 | 56.8x | 112.3x | 22.6% | 0.0% |
+
+### GeoLife (full, data-invariant order) — Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `distance_straight_line` | 129.8323 | 0.6398 | 0.4442 | 202.9x | 292.3x | 70.9% | 0.0% |
+| `home_location` | 14.1681 | 1.3377 | 0.5849 | 10.6x | 24.2x | 69.5% | 0.0% |
+| `jump_lengths` | 128.0754 | 0.6285 | 0.4102 | 203.8x | 312.2x | 100.0% | 0.0% |
+| `k_radius_of_gyration` | 33.8369 | 2.6610 | 2.6114 | 12.7x | 13.0x | 99.9% | 0.0% |
+| `radius_of_gyration` | 123.5952 | 0.6044 | 0.3374 | 204.5x | 366.3x | 100.0% | 0.0% |
+| `max_distance_from_home` | 112.7366 | 1.6772 | 0.7451 | 67.2x | 151.3x | 73.5% | 0.0% |
+| `maximum_distance` | 130.9930 | 0.5477 | 0.4462 | 239.2x | 293.6x | 100.0% | 0.0% |
+| `number_of_locations` | 393.2243 | 0.7732 | 0.6249 | 508.6x | 629.3x | 100.0% | 53.1% |
+| `number_of_visits` | 4.8571 | 0.4212 | 0.1942 | 11.5x | 25.0x | 99.8% | 0.0% |
+| `waiting_times` | 9.6248 | 0.5381 | 0.4340 | 17.9x | 22.2x | 100.0% | 0.0% |
+| `random_entropy` | 381.5909 | 0.9782 | 0.9632 | 390.1x | 396.2x | 100.0% | 42.3% |
+| `uncorrelated_entropy` | 397.3395 | 1.3421 | 1.0795 | 296.1x | 368.1x | 100.0% | 30.0% |
+| `location_frequency` | 34.6654 | 2.5987 | 2.3903 | 13.3x | 14.5x | 89.6% | 0.0% |
+| `frequency_rank` | 22.7050 | 2.4293 | 1.8648 | 9.3x | 12.2x | 100.0% | 0.0% |
+| `recency_rank` | 20.1777 | 1.8896 | 1.4100 | 10.7x | 14.3x | 100.0% | 0.0% |
+| `individual_mobility_network` | 240.4078 | 4.4987 | 2.2101 | 53.4x | 108.8x | 11.6% | 0.0% |
+
+## Measures — Collective
+
+### Brightkite (4M records) — Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `mean_square_displacement` | 63.0628 | 0.2751 | 0.3116 | 229.3x | 202.4x | 100.0% | 100.0% |
+| `visits_per_location` | 1.7333 | 2.7313 | 0.1901 | 0.6x | 9.1x | 100.0% | 69.6% |
+| `homes_per_location` | 155.2554 | 0.2109 | 0.1420 | 736.0x | 1093.6x | 100.0% | 100.0% |
+| `visits_per_time_unit` | 2.5933 | 0.9136 | 0.1511 | 2.8x | 17.2x | 97.2% | 100.0% |
+| `random_location_entropy` | 677.8490 | 1.8308 | 0.3484 | 370.3x | 1945.7x | 100.0% | 62.5% |
+| `uncorrelated_location_entropy` | timeout | 2.3476 | 0.7825 | n/a | n/a | n/a | n/a |
+
+*skmob timed out on: `uncorrelated_location_entropy` (excluded from `paper_table.tex`'s n for this row -- n=5, not 6, Core i7-only).*
+
+### Brightkite (4M records) — Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `mean_square_displacement` | 60.2929 | 0.3820 | 0.3131 | 157.8x | 192.6x | 100.0% | 100.0% |
+| `visits_per_location` | 1.1784 | 1.2826 | 0.2067 | 0.9x | 5.7x | 99.9% | 74.1% |
+| `homes_per_location` | 156.2062 | 0.3091 | 0.2295 | 505.4x | 680.6x | 100.0% | 100.0% |
+| `visits_per_time_unit` | 1.4464 | 0.5569 | 0.1036 | 2.6x | 14.0x | 100.0% | 99.8% |
+| `random_location_entropy` | 683.8201 | 1.4525 | 0.4153 | 470.8x | 1646.6x | 100.0% | 65.7% |
+| `uncorrelated_location_entropy` | timeout | 2.1308 | 0.8931 | n/a | n/a | n/a | n/a |
+
+*skmob timed out on: `uncorrelated_location_entropy` (excluded from `paper_table.tex`'s n for this row -- n=5, not 6, Core i7-only).*
+
+### GeoLife (full) — Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `mean_square_displacement` | 4.1461 | 1.3701 | 1.0816 | 3.0x | 3.8x | 100.0% | 97.3% |
+| `visits_per_location` | 27.8415 | 7.1521 | 0.5575 | 3.9x | 49.9x | 100.0% | 100.0% |
+| `homes_per_location` | 13.8749 | 1.4987 | 0.9123 | 9.3x | 15.2x | 99.7% | 100.0% |
+| `visits_per_time_unit` | 3.8731 | 3.4684 | 0.5438 | 1.1x | 7.1x | n/a | n/a |
+| `random_location_entropy` | timeout | 50.0309 | 5.5532 | n/a | n/a | n/a | n/a |
+| `uncorrelated_location_entropy` | timeout | 75.9989 | 16.0552 | n/a | n/a | n/a | n/a |
+
+*skmob timed out on: `random_location_entropy`, `uncorrelated_location_entropy` (excluded from `paper_table.tex`'s n for this row).*
+
+### GeoLife (full) — Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `mean_square_displacement` | 4.1461 | 1.4680 | 1.0060 | 2.8x | 4.1x | 74.6% | 100.0% |
+| `visits_per_location` | 27.8415 | 7.2964 | 0.6375 | 3.8x | 43.7x | 100.0% | 99.5% |
+| `homes_per_location` | 13.8749 | 1.3204 | 0.8794 | 10.5x | 15.8x | 99.7% | 96.2% |
+| `visits_per_time_unit` | 3.8731 | 3.3705 | 0.5265 | 1.1x | 7.4x | n/a | n/a |
+| `random_location_entropy` | timeout | 50.1785 | 5.5723 | n/a | n/a | n/a | n/a |
+| `uncorrelated_location_entropy` | timeout | 76.8197 | 15.9606 | n/a | n/a | n/a | n/a |
+
+*skmob timed out on: `random_location_entropy`, `uncorrelated_location_entropy` (excluded from `paper_table.tex`'s n for this row).*
+
+## Generative Models (10k locations/agents)
+
+No pandas/polars split -- this suite has a single fastmob code path per metric.
+
+| Function | skmob avg (s) | fastmob avg (s) | Speedup | Mem. reduction |
+|---|---|---|---|---|
+| `gravity_flows` | 274.714 | 26.709 | 10.3x | 3.9% |
+| `radiation_flows` | 585.824 | 4.086 | 143.4x | 71.9% |
+| `epr_10000a` | 2130.996 | 22.346 | 95.4x | 97.0% |
+| `density_epr_10000a` | 2113.191 | 22.471 | 94.0x | 97.0% |
+| `spatial_epr_10000a` | 2117.242 | 24.260 | 87.3x | 97.0% |
+
+## Privacy (Toy, 690 rows)
+
+### Indexed
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `location_kl2` | 1714.0091 | 0.0321 | 0.0244 | 53390.2x | 70263.2x | pending | pending |
+| `location_sequence_kl2` | 307.4111 | 0.0331 | 0.0136 | 9276.9x | 22669.4x | pending | pending |
+| `location_time_kl2` | 1751.8424 | 0.0244 | 0.0340 | 71919.3x | 51598.1x | pending | pending |
+| `unique_location_kl2` | 471.6781 | 0.0295 | 0.0288 | 15967.5x | 16371.2x | pending | pending |
+| `location_frequency_kl2` | 585.1720 | 0.0248 | 0.0336 | 23576.5x | 17429.2x | pending | pending |
+| `location_probability_kl2` | 454.3640 | 0.0178 | 0.0319 | 25507.2x | 14223.8x | pending | pending |
+| `location_proportion_kl2` | 668.9090 | 0.0385 | 0.0232 | 17380.0x | 28813.1x | pending | pending |
+| `home_work` | 126.9461 | 0.0225 | 0.0178 | 5646.8x | 7112.4x | pending | pending |
+
+### Presorted
+
+| Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
+|---|---|---|---|---|---|---|---|
+| `location_kl2` | 1717.4257 | 0.0227 | 0.0344 | 75691.8x | 49944.4x | pending | pending |
+| `location_sequence_kl2` | 308.3955 | 0.0188 | 0.0224 | 16376.8x | 13794.8x | pending | pending |
+| `location_time_kl2` | 1756.8297 | 0.0373 | 0.0313 | 47080.0x | 56088.2x | pending | pending |
+| `unique_location_kl2` | 455.8010 | 0.0416 | 0.0253 | 10945.4x | 17993.6x | pending | pending |
+| `location_frequency_kl2` | 582.6507 | 0.0274 | 0.0185 | 21241.4x | 31497.2x | pending | pending |
+| `location_probability_kl2` | 453.0276 | 0.0125 | 0.0249 | 36154.1x | 18188.2x | pending | pending |
+| `location_proportion_kl2` | 668.1929 | 0.0334 | 0.0342 | 20010.7x | 19533.5x | pending | pending |
+| `home_work` | 127.1884 | 0.0175 | 0.0336 | 7280.1x | 3783.6x | pending | pending |
+
+Memory reduction columns are "pending": skmob's memray memory-profile passes (raw + sorted) were still running -- taking many hours longer than the speed passes due to the documented shared-machine contention -- when this table was finalized. The speedup numbers above are final and already reflected in `paper_table.tex`; memory reduction for Privacy/Core i7 specifically was intentionally left incomplete rather than delaying the rest of the table further, since `paper_table.tex`'s own Mem. Reduc. column is not per-machine and was not touched for this row (or any row) this session regardless. If someone wants this filled in later: the two remaining files (`skmob_privacy_memory_prebuilt_tdf.json`, `skmob_privacy_memory_sorted_prebuilt_tdf.json`) just need to land in `benchmarks/privacy/results/py312_x86_64/` -- the fastmob-side memory files are already there.

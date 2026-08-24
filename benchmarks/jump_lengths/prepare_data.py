@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SOURCE_GZ = Path("/mnt/raid5/gustavo/skmob2/tests/shared/data/loc-brightkite_totalCheckins.txt.gz")
+SOURCE_GZ = Path("/home/gustavo/fastmob/tests/shared/data/loc-brightkite_totalCheckins.txt.gz")
 RAW_DIR = REPO_ROOT / "data" / "raw"
 RAW_GZ = RAW_DIR / "loc-brightkite_totalCheckins.txt.gz"
 DATA_DIR = REPO_ROOT / "data"

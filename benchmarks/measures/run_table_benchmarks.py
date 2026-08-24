@@ -302,19 +302,40 @@ class SkippedMetric(Exception):
 
 BRIGHTKITE_COLUMNS = ["user", "check-in_time", "latitude", "longitude", "location_id"]
 
+# GeoLife's prepared CSVs (see ../trajectory_hierarchy/prepare_data.py) carry
+# only user/check-in_time/latitude/longitude -- no location_id, since GeoLife
+# is dense continuous GPS rather than check-ins at named venues. Synthesize
+# one via coarse grid-rounding so every downstream function here (which all
+# assume a location_id column exists, Brightkite-style) works unmodified.
+# Mirrors ../preprocessing/run_table_benchmarks.py's
+# add_synthetic_location_id_{pandas,polars} (same precision, so a location_id
+# derived here and one derived there agree on the same GeoLife input).
+LOCATION_ID_PRECISION = 3
+
 
 def load_brightkite_pandas(data_path: Path, size: int) -> Any:
     import pandas as pd
 
     df = pd.read_csv(data_path, nrows=size)
     df["check-in_time"] = pd.to_datetime(df["check-in_time"], errors="coerce")
+    if "location_id" not in df.columns:
+        df["location_id"] = (
+            df["latitude"].round(LOCATION_ID_PRECISION).astype(str) + "_" + df["longitude"].round(LOCATION_ID_PRECISION).astype(str)
+        )
     return df
 
 
 def load_brightkite_polars(data_path: Path, size: int) -> Any:
     import polars as pl
 
-    return pl.read_csv(data_path, n_rows=size, try_parse_dates=True)
+    df = pl.read_csv(data_path, n_rows=size, try_parse_dates=True)
+    if "location_id" not in df.columns:
+        df = df.with_columns(
+            (pl.col("latitude").round(LOCATION_ID_PRECISION).cast(pl.Utf8) + "_" + pl.col("longitude").round(LOCATION_ID_PRECISION).cast(pl.Utf8)).alias(
+                "location_id"
+            )
+        )
+    return df
 
 
 def make_visit_input(df: Any, *, with_purpose: bool = True) -> Any:

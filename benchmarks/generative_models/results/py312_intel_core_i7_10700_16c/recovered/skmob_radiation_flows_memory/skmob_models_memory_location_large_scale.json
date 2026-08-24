@@ -1,0 +1,46 @@
+{
+  "metadata": {
+    "cpu_cores": 16,
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_vendor": "intel",
+    "input_type": "cached_skmob_model_reference",
+    "iterations": 3,
+    "library": "skmob",
+    "memory_method": "memray_peak_heap",
+    "metrics": [
+      "radiation_flows"
+    ],
+    "n_agents": null,
+    "n_locations": null,
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "profile": "memory",
+    "python_version": "3.10.12 (main, Jun 22 2026, 18:55:27) [GCC 11.4.0]",
+    "reference_dir": "/home/gustavo/fastmob_benchmarks/benchmarks/generative_models/reference_data/models",
+    "sleep_seconds": 0.5,
+    "suite": "models_location_large_scale",
+    "timestamp_utc": "2026-08-23T05:11:59.332414+00:00"
+  },
+  "results": [
+    {
+      "benchmark_group": "location_models",
+      "label": "10000 locations",
+      "metrics": {
+        "radiation_flows": {
+          "average_peak_memory_mb": 16287.264904022217,
+          "current_memory_mb": [],
+          "iterations_completed": 3,
+          "maximum_peak_memory_mb": 16308.228637695312,
+          "minimum_peak_memory_mb": 16274.283037185669,
+          "peak_memory_mb": [
+            16308.228637695312,
+            16279.283037185669,
+            16274.283037185669
+          ],
+          "status": "ok"
+        }
+      },
+      "n_agents": null,
+      "n_locations": 10000
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "metadata": {
+    "backend": "pandas",
+    "cpu_cores": 16,
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_vendor": "intel",
+    "dataset_path": "/home/gustavo/fastmob/scikit-mobility/examples/privacy_toy.csv",
+    "h3_resolution": 12,
+    "input_cache_path": "/home/gustavo/fastmob/benchmarks/cache/privacy_privacy_toy.csv_pandas_repeat30_sorted.parquet",
+    "input_cache_status": "reused",
+    "input_order": "sorted",
+    "input_type": "pandas.DataFrame",
+    "iterations": 5,
+    "library": "fastmob",
+    "memory_method": "memray_peak_heap",
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "profile": "memory",
+    "python_version": "3.12.12 (main, Oct 14 2025, 21:25:31) [Clang 20.1.4 ]",
+    "repeat_dataset": 30,
+    "sleep_seconds": 0.5,
+    "suite": "privacy",
+    "timestamp_utc": "2026-08-23T03:11:54.869213+00:00",
+    "timing_mode": "measure_only"
+  },
+  "results": [
+    {
+      "metrics": {
+        "home_work": {
+          "average_peak_memory_mb": 0.11867332458496094,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.11867332458496094,
+          "minimum_peak_memory_mb": 0.11867332458496094,
+          "peak_memory_mb": [
+            0.11867332458496094,
+            0.11867332458496094,
+            0.11867332458496094,
+            0.11867332458496094,
+            0.11867332458496094
+          ],
+          "status": "ok"
+        },
+        "location_frequency_kl2": {
+          "average_peak_memory_mb": 0.12486076354980469,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.12486076354980469,
+          "minimum_peak_memory_mb": 0.12486076354980469,
+          "peak_memory_mb": [
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469
+          ],
+          "status": "ok"
+        },
+        "location_kl2": {
+          "average_peak_memory_mb": 0.41499767303466795,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 1.5483694076538086,
+          "minimum_peak_memory_mb": 0.1316547393798828,
+          "peak_memory_mb": [
+            1.5483694076538086,
+            0.1316547393798828,
+            0.1316547393798828,
+            0.1316547393798828,
+            0.1316547393798828
+          ],
+          "status": "ok"
+        },
+        "location_probability_kl2": {
+          "average_peak_memory_mb": 0.1251506805419922,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.1263103485107422,
+          "minimum_peak_memory_mb": 0.12486076354980469,
+          "peak_memory_mb": [
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.1263103485107422,
+            0.12486076354980469
+          ],
+          "status": "ok"
+        },
+        "location_proportion_kl2": {
+          "average_peak_memory_mb": 0.12486076354980469,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.12486076354980469,
+          "minimum_peak_memory_mb": 0.12486076354980469,
+          "peak_memory_mb": [
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469
+          ],
+          "status": "ok"
+        },
+        "location_sequence_kl2": {
+          "average_peak_memory_mb": 0.13213081359863282,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.1321430206298828,
+          "minimum_peak_memory_mb": 0.1321277618408203,
+          "peak_memory_mb": [
+            0.1321430206298828,
+            0.1321277618408203,
+            0.1321277618408203,
+            0.1321277618408203,
+            0.1321277618408203
+          ],
+          "status": "ok"
+        },
+        "location_time_kl2": {
+          "average_peak_memory_mb": 0.13801345825195313,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.13830184936523438,
+          "minimum_peak_memory_mb": 0.1379413604736328,
+          "peak_memory_mb": [
+            0.13830184936523438,
+            0.1379413604736328,
+            0.1379413604736328,
+            0.1379413604736328,
+            0.1379413604736328
+          ],
+          "status": "ok"
+        },
+        "unique_location_kl2": {
+          "average_peak_memory_mb": 0.12486076354980469,
+          "current_memory_mb": [],
+          "iterations_completed": 5,
+          "maximum_peak_memory_mb": 0.12486076354980469,
+          "minimum_peak_memory_mb": 0.12486076354980469,
+          "peak_memory_mb": [
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469,
+            0.12486076354980469
+          ],
+          "status": "ok"
+        }
+      },
+      "rows": 690
+    }
+  ]
+}

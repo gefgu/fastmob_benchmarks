@@ -1,0 +1,49 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Performance Comparison: \textit{Fastkit-Mobility} vs. \textit{Scikit-Mobility} across Evaluation Suites. Results report the Mean $\pm$ Standard Deviation across 5 independent runs to capture variance. Speed-ups and memory reductions are formatted as (Pandas / Polars) where applicable. Evaluations were performed on a 4M-record dataset (or a 690-row toy dataset for Privacy) and the real-world GeoLife dataset. Benchmarks span three architectures: Intel Core i7-10700 (8C/16T), Intel Xeon Silver 4316 (20C/40T), and Ryzen 9 9950X3D (16C/32T).}
+\label{tab:performance_comparison_scaled_cleaned}
+\begin{tabular}{lll ccc c}
+\toprule
+\multirow{2}{*}{\textbf{Suite}} & \multirow{2}{*}{\textbf{Dataset}} & \multirow{2}{*}{\textbf{Mode}} & \multicolumn{3}{c}{\textbf{Speed-up (Mean $\pm$ SD) [Pandas / Polars]}} & \multirow{2}{*}{\textbf{Mem. Reduc. ($\pm$ SD) [Pandas / Polars]}} \\
+\cmidrule(lr){4-6}
+& & & \textbf{Core i7} & \textbf{Xeon} & \textbf{Ryzen} & \\
+\midrule
+
+% --- PREPROCESSING ---
+\multirow{4}{*}{\shortstack[l]{Preprocessing \\ (n=4)}} & \multirow{2}{*}{4M-record} & Presorted & 540$\pm$378$\times$ / 723$\pm$266$\times$ & 438$\pm$422$\times$ / 659$\pm$211$\times$ & 298$\pm$216$\times$ / 521$\pm$92$\times$ & 85$\pm$27\% / 35$\pm$21\% \\
+& & Indexed & 518$\pm$389$\times$ / 624$\pm$247$\times$ & 435$\pm$421$\times$ / 551$\pm$115$\times$ & 199$\pm$148$\times$ / 346$\pm$117$\times$ & 85$\pm$27\% / 31$\pm$21\% \\
+\cmidrule(lr){2-7}
+& \multirow{2}{*}{GeoLife} & Presorted & 161$\pm$12$\times$ / 261$\pm$54$\times$ & 165$\pm$50$\times$ / 306$\pm$10$\times$ & 112$\pm$12$\times$ / 219$\pm$56$\times$ & 100$\pm$00\% / 0$\pm$00\% \\
+& & Indexed & 150$\pm$19$\times$ / 248$\pm$22$\times$ & 165$\pm$58$\times$ / 303$\pm$20$\times$ & 77$\pm$11$\times$ / 118$\pm$48$\times$ & 100$\pm$00\% / 0$\pm$00\% \\
+\midrule
+
+% --- MEASURES (INDIVIDUAL) ---
+\multirow{4}{*}{\shortstack[l]{Measures Ind. \\ (n=16)}} & \multirow{2}{*}{4M-record} & Presorted & 714$\pm$604$\times$ / 798$\pm$461$\times$ & 504$\pm$307$\times$ / 745$\pm$456$\times$ & 220$\pm$122$\times$ / 299$\pm$169$\times$ & 94$\pm$25\% / 84$\pm$20\% \\
+& & Indexed & 247$\pm$150$\times$ / 287$\pm$208$\times$ & 143$\pm$77$\times$ / 173$\pm$95$\times$ & 136$\pm$83$\times$ / 160$\pm$97$\times$ & 81$\pm$28\% / 42$\pm$31\% \\
+\cmidrule(lr){2-7}
+& \multirow{2}{*}{GeoLife} & Presorted & 141$\pm$157$\times$ / 190$\pm$191$\times$ & 188$\pm$225$\times$ / 273$\pm$300$\times$ & 145$\pm$191$\times$ / 167$\pm$199$\times$ & 51$\pm$49\% / 48$\pm$48\% \\
+& & Indexed & 142$\pm$168$\times$ / 198$\pm$211$\times$ & 192$\pm$237$\times$ / 282$\pm$312$\times$ & 85$\pm$142$\times$ / 92$\pm$147$\times$ & 33$\pm$48\% / 25$\pm$39\% \\
+\midrule
+
+% --- MEASURES (COLLECTIVE) ---
+\multirow{4}{*}{\shortstack[l]{Measures Coll. \\ (n=6)}} & \multirow{2}{*}{4M-record} & Presorted & 228$\pm$247$\times$ / 508$\pm$693$\times$ & 150$\pm$133$\times$ / 636$\pm$719$\times$ & 95$\pm$81$\times$ / 279$\pm$277$\times$ & 100$\pm$00\% / 47$\pm$52\% \\
+& & Indexed & 268$\pm$305$\times$ / 654$\pm$850$\times$ & 146$\pm$132$\times$ / 650$\pm$749$\times$ & 86$\pm$71$\times$ / 276$\pm$261$\times$ & 100$\pm$00\% / 38$\pm$49\% \\
+\cmidrule(lr){2-7}
+& \multirow{2}{*}{GeoLife} & Presorted & 5$\pm$04$\times$ / 18$\pm$18$\times$ & 5$\pm$04$\times$ / 56$\pm$76$\times$ & 3$\pm$02$\times$ / 18$\pm$16$\times$ & 100$\pm$00\% / 49$\pm$69\% \\
+& & Indexed & 4$\pm$03$\times$ / 19$\pm$21$\times$ & 5$\pm$04$\times$ / 56$\pm$74$\times$ & 5$\pm$03$\times$ / 41$\pm$34$\times$ & 100$\pm$01\% / 100$\pm$00\% \\
+\midrule
+
+% --- PRIVACY ---
+\shortstack[l]{Privacy \\ (n=8)} & Toy (690) & Indexed & 27833$\pm$23012$\times$ / 28560$\pm$21523$\times$ & 23413$\pm$20441$\times$ / 31086$\pm$25729$\times$ & 47404$\pm$35970$\times$ / 54541$\pm$37358$\times$ & 4$\pm$04\% / 4$\pm$04\% \\
+\midrule
+
+% --- MODELS ---
+\shortstack[l]{Models (n=5)} & \multicolumn{2}{l}{10k locations/agents} & 86$\pm$48$\times$ & 135$\pm$72$\times$ & 99$\pm$52$\times$ & 56$\pm$50\% \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Preprocessing/GeoLife is $n=3$, not 4, on all three machines: \texttt{cluster} exceeded available memory against scikit-mobility at this scale. Measures Coll./GeoLife is $n=4$, not 6, on all three machines: \texttt{random\_location\_entropy} and \texttt{uncorrelated\_location\_entropy} exceeded the scikit-mobility comparison timeout at this scale. Measures Coll./4M-record is $n=5$, not 6, on Core i7 only: \texttt{uncorrelated\_location\_entropy} exceeded the scikit-mobility comparison timeout on this machine. Models memory reduction is $n=3$, not 5, on Ryzen: scikit-mobility's memory profiler did not complete for \texttt{density\_epr\_10000a}/\texttt{spatial\_epr\_10000a} on this machine.}
+\end{minipage}
+\end{table*}
