@@ -1324,3 +1324,18 @@ not Memray) -- not done as part of this session, since it's a
 methodology fix to the shared harness rather than something scoped to
 filling in the Core i7 column, but flagged here so it isn't
 rediscovered from scratch next time a memory number looks implausible.
+
+**Update (2026-08-24, later): Privacy's skmob memory-profile passes
+finished in the background** (the process left running per the note
+above) shortly after the column was declared complete. Backfilled
+`paper_table_functions.md`'s Privacy/Core i7 memory reduction columns
+(previously marked "pending") from the real Memray data -- `n=8` both
+orders, same skmob-peak-vs-better-of-fastmob-backend methodology as
+Xeon/Ryzen. One attack, `location_kl2`, reproduces the same unexplained
+memory-spike anomaly already flagged in the 2026-08-20 Xeon notes above
+(fastmob's own peak heap for that one attack measured ~205MB instead of
+the ~0.13MB every other attack shows, dwarfing skmob's ~0.4MB and
+clamping its reduction to 0%) -- happened on both backends this time
+(Indexed) vs. polars-only on Xeon, still not root-caused.
+`paper_table.tex`'s own Mem. Reduc. column remains untouched (not
+per-machine, out of scope this session, as decided for every other row).

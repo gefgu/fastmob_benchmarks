@@ -637,26 +637,26 @@ No pandas/polars split -- this suite has a single fastmob code path per metric.
 
 | Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
 |---|---|---|---|---|---|---|---|
-| `location_kl2` | 1714.0091 | 0.0321 | 0.0244 | 53390.2x | 70263.2x | pending | pending |
-| `location_sequence_kl2` | 307.4111 | 0.0331 | 0.0136 | 9276.9x | 22669.4x | pending | pending |
-| `location_time_kl2` | 1751.8424 | 0.0244 | 0.0340 | 71919.3x | 51598.1x | pending | pending |
-| `unique_location_kl2` | 471.6781 | 0.0295 | 0.0288 | 15967.5x | 16371.2x | pending | pending |
-| `location_frequency_kl2` | 585.1720 | 0.0248 | 0.0336 | 23576.5x | 17429.2x | pending | pending |
-| `location_probability_kl2` | 454.3640 | 0.0178 | 0.0319 | 25507.2x | 14223.8x | pending | pending |
-| `location_proportion_kl2` | 668.9090 | 0.0385 | 0.0232 | 17380.0x | 28813.1x | pending | pending |
-| `home_work` | 126.9461 | 0.0225 | 0.0178 | 5646.8x | 7112.4x | pending | pending |
+| `location_kl2` | 1714.0091 | 0.0321 | 0.0244 | 53390.2x | 70263.2x | 0.0% | 0.0% |
+| `location_sequence_kl2` | 307.4111 | 0.0331 | 0.0136 | 9276.9x | 22669.4x | 19.9% | 19.9% |
+| `location_time_kl2` | 1751.8424 | 0.0244 | 0.0340 | 71919.3x | 51598.1x | 28.4% | 28.4% |
+| `unique_location_kl2` | 471.6781 | 0.0295 | 0.0288 | 15967.5x | 16371.2x | 19.1% | 19.1% |
+| `location_frequency_kl2` | 585.1720 | 0.0248 | 0.0336 | 23576.5x | 17429.2x | 19.3% | 19.3% |
+| `location_probability_kl2` | 454.3640 | 0.0178 | 0.0319 | 25507.2x | 14223.8x | 12.8% | 12.8% |
+| `location_proportion_kl2` | 668.9090 | 0.0385 | 0.0232 | 17380.0x | 28813.1x | 19.1% | 19.1% |
+| `home_work` | 126.9461 | 0.0225 | 0.0178 | 5646.8x | 7112.4x | 20.7% | 20.7% |
 
 ### Presorted
 
 | Function | skmob avg (s) | fastmob pandas avg (s) | fastmob polars avg (s) | Speedup pandas | Speedup polars | Mem. reduction pandas | Mem. reduction polars |
 |---|---|---|---|---|---|---|---|
-| `location_kl2` | 1717.4257 | 0.0227 | 0.0344 | 75691.8x | 49944.4x | pending | pending |
-| `location_sequence_kl2` | 308.3955 | 0.0188 | 0.0224 | 16376.8x | 13794.8x | pending | pending |
-| `location_time_kl2` | 1756.8297 | 0.0373 | 0.0313 | 47080.0x | 56088.2x | pending | pending |
-| `unique_location_kl2` | 455.8010 | 0.0416 | 0.0253 | 10945.4x | 17993.6x | pending | pending |
-| `location_frequency_kl2` | 582.6507 | 0.0274 | 0.0185 | 21241.4x | 31497.2x | pending | pending |
-| `location_probability_kl2` | 453.0276 | 0.0125 | 0.0249 | 36154.1x | 18188.2x | pending | pending |
-| `location_proportion_kl2` | 668.1929 | 0.0334 | 0.0342 | 20010.7x | 19533.5x | pending | pending |
-| `home_work` | 127.1884 | 0.0175 | 0.0336 | 7280.1x | 3783.6x | pending | pending |
+| `location_kl2` | 1717.4257 | 0.0227 | 0.0344 | 75691.8x | 49944.4x | 0.0% | 0.0% |
+| `location_sequence_kl2` | 308.3955 | 0.0188 | 0.0224 | 16376.8x | 13794.8x | 19.9% | 19.9% |
+| `location_time_kl2` | 1756.8297 | 0.0373 | 0.0313 | 47080.0x | 56088.2x | 28.4% | 28.4% |
+| `unique_location_kl2` | 455.8010 | 0.0416 | 0.0253 | 10945.4x | 17993.6x | 19.1% | 19.1% |
+| `location_frequency_kl2` | 582.6507 | 0.0274 | 0.0185 | 21241.4x | 31497.2x | 19.3% | 19.3% |
+| `location_probability_kl2` | 453.0276 | 0.0125 | 0.0249 | 36154.1x | 18188.2x | 12.8% | 12.8% |
+| `location_proportion_kl2` | 668.1929 | 0.0334 | 0.0342 | 20010.7x | 19533.5x | 19.1% | 19.1% |
+| `home_work` | 127.1884 | 0.0175 | 0.0336 | 7280.1x | 3783.6x | 20.7% | 20.7% |
 
-Memory reduction columns are "pending": skmob's memray memory-profile passes (raw + sorted) were still running -- taking many hours longer than the speed passes due to the documented shared-machine contention -- when this table was finalized. The speedup numbers above are final and already reflected in `paper_table.tex`; memory reduction for Privacy/Core i7 specifically was intentionally left incomplete rather than delaying the rest of the table further, since `paper_table.tex`'s own Mem. Reduc. column is not per-machine and was not touched for this row (or any row) this session regardless. If someone wants this filled in later: the two remaining files (`skmob_privacy_memory_prebuilt_tdf.json`, `skmob_privacy_memory_sorted_prebuilt_tdf.json`) just need to land in `benchmarks/privacy/results/py312_x86_64/` -- the fastmob-side memory files are already there.
+Memory reduction mirrors the Xeon/Ryzen methodology above: skmob's Memray peak-heap vs. the *better* of fastmob pandas/polars, same value shown in both memory columns. `location_kl2` shows 0% (clamped) on both orders because fastmob's own peak heap for that attack was anomalously large (~205MB pandas, ~205-209MB polars, vs. skmob's ~0.4MB) -- this reproduces the same one-off `location_kl2` spike already flagged as unexplained in the 2026-08-20 methodology notes above (there it hit polars only, on the Xeon run; here it hit both backends on Indexed and polars only on Presorted). Still not chased down -- flagged again for whoever next investigates privacy memory numbers.
