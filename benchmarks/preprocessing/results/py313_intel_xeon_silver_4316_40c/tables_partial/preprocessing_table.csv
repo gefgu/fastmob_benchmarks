@@ -1,7 +1,7 @@
 operation,input_output,comparison_library,comparison_time_memory,fastmob_pandas_time_memory,fastmob_polars_time_memory,speedup
-filter,Trajectory -> Filtered trajectory,n/a,n/a,2.9281 / 0.5,0.9503 / 3205.2,n/a
-compress,Trajectory -> Compressed trajectory,n/a,n/a,1.5314 / 0.2,0.7018 / 1571.4,n/a
-stay_locations,Trajectory -> Staypoints,n/a,n/a,2.0594 / 201.4,0.8111 / 3065.7,n/a
+filter,Trajectory -> Filtered trajectory,n/a,n/a,2.5489 / 0.0,0.9267 / 3322.4,n/a
+compress,Trajectory -> Compressed trajectory,n/a,n/a,0.8443 / 0.0,0.6947 / 1464.2,n/a
+stay_locations,Trajectory -> Staypoints,n/a,n/a,1.2771 / 108.7,0.7761 / 2575.6,n/a
 cluster,Staypoints/trajectory -> Cluster labels,n/a,n/a,n/a,n/a,n/a
 simplify_douglas_peucker,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a
 simplify_top_down_time_ratio,Trajectory -> Simplified trajectory,n/a,n/a,n/a,n/a,n/a

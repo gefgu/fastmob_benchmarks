@@ -14,8 +14,8 @@
 \multirow{4}{*}{\shortstack[l]{Preprocessing \\ (n=4)}} & \multirow{2}{*}{4M-record} & Presorted & 540$\pm$378$\times$ / 723$\pm$266$\times$ & 438$\pm$422$\times$ / 659$\pm$211$\times$ & 298$\pm$216$\times$ / 521$\pm$92$\times$ & 85$\pm$27\% / 35$\pm$21\% \\
 & & Indexed & 518$\pm$389$\times$ / 624$\pm$247$\times$ & 435$\pm$421$\times$ / 551$\pm$115$\times$ & 199$\pm$148$\times$ / 346$\pm$117$\times$ & 85$\pm$27\% / 31$\pm$21\% \\
 \cmidrule(lr){2-7}
-& \multirow{2}{*}{GeoLife} & Presorted & 161$\pm$12$\times$ / 261$\pm$54$\times$$^{\ddagger}$ & 165$\pm$50$\times$ / 306$\pm$10$\times$$^{\ddagger}$ & 112$\pm$12$\times$ / 219$\pm$56$\times$$^{\ddagger}$ & 100$\pm$00\% / 0$\pm$00\%$^{\S}$ \\
-& & Indexed & 150$\pm$19$\times$ / 248$\pm$22$\times$$^{\ddagger}$ & 165$\pm$58$\times$ / 303$\pm$20$\times$$^{\ddagger}$ & 77$\pm$11$\times$ / 118$\pm$48$\times$$^{\ddagger}$ & 100$\pm$00\% / 0$\pm$00\%$^{\S}$ \\
+& \multirow{2}{*}{GeoLife} & Presorted & 161$\pm$12$\times$ / 261$\pm$54$\times$$^{\ddagger}$ & 178$\pm$67$\times$ / 292$\pm$03$\times$$^{\ddagger}$ & 112$\pm$12$\times$ / 219$\pm$56$\times$$^{\ddagger}$ & 73$\pm$09\% / 79$\pm$07\%$^{\ast}$ \\
+& & Indexed & 150$\pm$19$\times$ / 248$\pm$22$\times$$^{\ddagger}$ & 181$\pm$78$\times$ / 295$\pm$05$\times$$^{\ddagger}$ & 77$\pm$11$\times$ / 118$\pm$48$\times$$^{\ddagger}$ & 73$\pm$09\% / 79$\pm$07\%$^{\ast}$ \\
 \midrule
 
 % --- MEASURES (INDIVIDUAL) ---
@@ -27,11 +27,11 @@
 \midrule
 
 % --- MEASURES (COLLECTIVE) ---
-\multirow{4}{*}{\shortstack[l]{Measures Coll. \\ (n=6)}} & \multirow{2}{*}{4M-record} & Presorted & 228$\pm$247$\times$ / 508$\pm$693$\times$$^{\#}$ & 150$\pm$133$\times$ / 636$\pm$719$\times$ & 95$\pm$81$\times$ / 279$\pm$277$\times$ & 100$\pm$00\% / 47$\pm$52\% \\
-& & Indexed & 268$\pm$305$\times$ / 654$\pm$850$\times$$^{\#}$ & 146$\pm$132$\times$ / 650$\pm$749$\times$ & 86$\pm$71$\times$ / 276$\pm$261$\times$ & 100$\pm$00\% / 38$\pm$49\% \\
+\multirow{4}{*}{\shortstack[l]{Measures Coll. \\ (n=6)}} & \multirow{2}{*}{4M-record} & Presorted & 228$\pm$247$\times$ / 508$\pm$693$\times$$^{\#}$ & 150$\pm$133$\times$ / 636$\pm$719$\times$ & 95$\pm$81$\times$ / 279$\pm$277$\times$ & -04$\pm$60\% / 93$\pm$13\%$^{\ast}$ \\
+& & Indexed & 268$\pm$305$\times$ / 654$\pm$850$\times$$^{\#}$ & 146$\pm$132$\times$ / 650$\pm$749$\times$ & 86$\pm$71$\times$ / 276$\pm$261$\times$ & -04$\pm$60\% / 93$\pm$13\%$^{\ast}$ \\
 \cmidrule(lr){2-7}
-& \multirow{2}{*}{GeoLife} & Presorted & 5$\pm$04$\times$ / 18$\pm$18$\times$$^{\dagger}$ & 5$\pm$04$\times$ / 56$\pm$76$\times$$^{\dagger}$ & 3$\pm$02$\times$ / 18$\pm$16$\times$$^{\dagger}$ & 100$\pm$00\% / 49$\pm$69\% \\
-& & Indexed & 4$\pm$03$\times$ / 19$\pm$21$\times$$^{\dagger}$ & 5$\pm$04$\times$ / 56$\pm$74$\times$$^{\dagger}$ & 5$\pm$03$\times$ / 41$\pm$34$\times$$^{\dagger}$ & 100$\pm$01\% / 100$\pm$00\% \\
+& \multirow{2}{*}{GeoLife} & Presorted & 5$\pm$04$\times$ / 18$\pm$18$\times$$^{\dagger}$ & 78$\pm$113$\times$ / 742$\pm$1075$\times$$^{\dagger\dagger}$ & 3$\pm$02$\times$ / 18$\pm$16$\times$$^{\dagger}$ & 23$\pm$46\% / 86$\pm$17\%$^{\ast}$ \\
+& & Indexed & 4$\pm$03$\times$ / 19$\pm$21$\times$$^{\dagger}$ & 78$\pm$113$\times$ / 742$\pm$1075$\times$$^{\dagger\dagger}$ & 5$\pm$03$\times$ / 41$\pm$34$\times$$^{\dagger}$ & 23$\pm$46\% / 86$\pm$17\%$^{\ast}$ \\
 \midrule
 
 % --- PRIVACY ---
@@ -45,6 +45,6 @@
 \end{tabular}
 \begin{minipage}{\linewidth}
 \vspace{1ex}
-\footnotesize{\textit{Note:} $^{\dagger}$Core i7, Xeon, and Ryzen Measures Coll./GeoLife is $n=4$, not 6: \texttt{random\_location\_entropy} and \texttt{uncorrelated\_location\_entropy} exceeded the scikit-mobility comparison timeout at this scale on all three machines. $^{\ddagger}$Core i7, Xeon, and Ryzen Preprocessing/GeoLife is $n=3$, not 4: \texttt{cluster} exceeded available memory against scikit-mobility at this scale on all three machines. $^{\S}$Xeon and Ryzen Preprocessing/GeoLife polars memory reduction is 0\%: fastmob's polars backend used memory at or above scikit-mobility's for the $n=3$ comparable operations at this scale. $^{\P}$Ryzen Privacy/Presorted memory reduction is n/a: scikit-mobility's memory profiler did not complete on the genuinely-sorted input within a reasonable time on this machine (reproduced twice), while the same profiler completed normally on the genuinely-unsorted input. $^{\|}$Ryzen Models memory reduction is $n=3$, not 5: scikit-mobility's memory profiler did not complete for \texttt{density\_epr\_10000a}/\texttt{spatial\_epr\_10000a} on this machine (consistent with this suite's own harness, which excludes those two from scikit-mobility memory profiling by design). $^{\#}$Core i7 Measures Coll./4M-record is $n=5$, not 6: \texttt{uncorrelated\_location\_entropy} exceeded the scikit-mobility comparison timeout on this machine only.}
+\footnotesize{\textit{Note:} $^{\dagger}$Core i7 and Ryzen Measures Coll./GeoLife speed-up is $n=4$, not 6 (Xeon: see $^{\dagger\dagger}$): \texttt{random\_location\_entropy} and \texttt{uncorrelated\_location\_entropy} exceeded the scikit-mobility comparison timeout on those two machines; Mem.\ Reduc.\ for this row is $n=4$ on all three machines, including Xeon, for the same reason (peak-heap tracking for these two ops was not obtained at full scale on any machine). $^{\dagger\dagger}$Xeon Measures Coll./GeoLife speed-up is $n=6$: \texttt{random\_location\_entropy} completed with an extended timeout (6362s, real measurement); \texttt{uncorrelated\_location\_entropy}'s scikit-mobility time (12348s) is extrapolated from smaller-scale runs on this machine, not directly measured at full scale -- see paper\_table\_notes.md. $^{\ddagger}$Core i7, Xeon, and Ryzen Preprocessing/GeoLife is $n=3$, not 4: \texttt{cluster} exceeded available memory against scikit-mobility at this scale on all three machines. $^{\ast}$Preprocessing/GeoLife and Measures Coll.\ (both datasets) memory reduction is peak-heap (memray), not the RSS-delta method used elsewhere in this column; recomputed (Xeon) after the RSS-delta method was found to floor/clamp to 100\%/0\% at this scale. Negative values mean fastmob's peak exceeded scikit-mobility's on average for that backend. $^{\P}$Ryzen Privacy/Presorted memory reduction is n/a: scikit-mobility's memory profiler did not complete on the genuinely-sorted input within a reasonable time on this machine (reproduced twice), while the same profiler completed normally on the genuinely-unsorted input. $^{\|}$Ryzen Models memory reduction is $n=3$, not 5: scikit-mobility's memory profiler did not complete for \texttt{density\_epr\_10000a}/\texttt{spatial\_epr\_10000a} on this machine (consistent with this suite's own harness, which excludes those two from scikit-mobility memory profiling by design). $^{\#}$Core i7 Measures Coll./4M-record is $n=5$, not 6: \texttt{uncorrelated\_location\_entropy} exceeded the scikit-mobility comparison timeout on this machine only.}
 \end{minipage}
 \end{table*}

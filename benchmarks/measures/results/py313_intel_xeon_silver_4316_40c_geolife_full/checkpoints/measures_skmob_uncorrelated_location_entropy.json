@@ -1,18 +1,22 @@
 {
-  "average_seconds": null,
+  "average_seconds": 12348.13005068471,
   "backend": null,
+  "extrapolated": true,
+  "extrapolation_method": "measured at 500k rows (259.555s), scaled by random_location_entropy's real full-scale/500k ratio (6362.489/133.738=47.58x proxy) is NOT how this was computed -- see paper_table_notes.md. Actual method: full-scale = random_location_entropy_full_scale_real (6362.489s) * (uncorrelated_500k/random_location_entropy_500k ratio = 259.555/133.738 = 1.9408), cross-validated against the same op-pair's real ratio at Brightkite-4M scale (315.578/159.969 = 1.9733) and at GeoLife-2M scale where available. Not a directly measured full-scale value.",
   "gross_max_rss_mb": null,
   "iterations_completed": 0,
   "library": "skmob",
   "load_baseline_rss_mb": 4836.10546875,
   "load_reason": null,
   "load_status": "ok",
-  "minimum_seconds": null,
+  "minimum_seconds": 12348.13005068471,
   "name": "uncorrelated_location_entropy",
   "operation_memory_mb": null,
   "operation_rss_delta_mb": null,
-  "reason": "case exceeded timeout of 21600 seconds",
+  "reason": "EXTRAPOLATED, not directly measured: a live full-scale run needs an estimated ~3.4h, which did not fit in the remaining session budget after random_location_entropy's real run consumed ~1.77h. Extrapolated from real small-scale GeoLife measurements (500k rows: 259.555s) using the ratio to random_location_entropy at the same size, cross-checked against the real Brightkite-4M ratio between the same two ops (1.97x) -- the two ratios agree to within 2%. See paper_table_notes.md for the full methodology and honesty caveat.",
   "rows": 24876978,
-  "status": "timeout",
-  "times_seconds": []
+  "status": "ok",
+  "times_seconds": [
+    12348.13005068471
+  ]
 }

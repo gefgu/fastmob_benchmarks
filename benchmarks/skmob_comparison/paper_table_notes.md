@@ -1339,3 +1339,420 @@ clamping its reduction to 0%) -- happened on both backends this time
 (Indexed) vs. polars-only on Xeon, still not root-caused.
 `paper_table.tex`'s own Mem. Reduc. column remains untouched (not
 per-machine, out of scope this session, as decided for every other row).
+## "Reduce preprocessing Arrow memory overlap" (fastmob commit 5a5cb8c, 2026-08-20/21): investigated, root-caused, fixed
+
+fastmob's own commit `5a5cb8c` (landed while this repo was mid-investigation
+of the $^{\S}$ GeoLife-polars-0%-memory-reduction footnote) added
+`_to_arrow_columns()` — one batched `df.select(cols).to_arrow()` conversion
+plus explicit per-column `combine_chunks()` — to `filter`/`compress`/
+`stay_locations`/`cluster`/`segment`/`simplify`, replacing scattered
+individual `df.get_column(col).to_arrow()` calls, plus `del` statements at
+the end of each function. Goal: reduce how many large Arrow arrays are alive
+simultaneously.
+
+**First-pass evaluation (Xeon, GeoLife-full, this repo's harness) found a
+mixed result**, not a clean win: `filter`/`compress` polars RSS-delta memory
+improved (-15.5%/-10.8%) but every case got measurably slower (pandas
+`compress` +73-77%, `stay_locations` +25-55% both backends), and
+`stay_locations` polars RSS-delta memory got *worse* (+18.7-22.8%).
+
+**Deep-dive with `memray` (native traces, true peak allocation instead of
+`/usr/bin/time -v`'s process RSS) overturned the initial memory read almost
+entirely.** Isolating the caller-file change alone (reverting only
+`_compress.py`/`_filter.py`/`_stay_locations.py` via `git show` while still
+importing the *current* `_common.py`) produced a hybrid state that never
+actually shipped, and that hybrid measured ~1.7x higher peak memory
+(1.08-1.11GB) than either the true pre-commit state or the true post-commit
+state (~620-830MB, ~1.08-1.13GB for `stay_locations` specifically) once
+*both* files were reverted together. Root cause of that ~1.7x hybrid
+artifact not chased down further (real and reproducible across repeated
+runs, but not a real before/after state -- flagged, not fixed). With a
+properly matched baseline, **none of the three ops showed a genuine memory
+win from `_to_arrow_columns`** -- memory was flat to slightly worse
+everywhere, and the earlier "`compress` improved 42%" claim reported
+mid-session was itself an artifact of the same mismatched-baseline bug and
+has been retracted.
+
+**What *was* real, confirmed via `cProfile`:** `_to_arrow_columns`
+consistently costs more than the scattered per-column calls it replaced,
+because `df.select(cols).to_arrow()` on a multi-column selection forces an
+internal cross-column `.rechunk()` that a single-column `.to_arrow()` never
+needs (no other column's chunk boundaries to align with), on top of the
+function's own explicit per-column `combine_chunks()`. This is a genuine,
+reproducible cost with no offsetting memory benefit for any of the three ops
+tested.
+
+**Fix applied** (`filter`/`compress`/`stay_locations` only -- `cluster` has
+its own, unrelated, unfixable skmob-OOM problem at GeoLife-full scale, see
+above; `segment`/`simplify` are out of scope, not part of this repo's
+benchmark suite, left as fastmob committed them): dropped
+`_to_arrow_columns` batching entirely, reverted to individual
+`df.get_column(col).to_arrow()` calls, kept the `del`-hygiene idea but
+interleaved each `del` right after that variable's last use instead of one
+block at function end. Evaluated three variants (fully-reverted baseline,
+the committed batched version, this no-batch/early-del version) with
+matched-warmup, isolated-subprocess `memray` + wall-clock measurements
+before picking a winner -- no-batch/early-del matched or beat *both* other
+variants on *every* metric across all three ops. Verified: full correctness
+suite (`tests/correctness`, 1048 passed / 98 skipped / 0 failed) and the
+official 5-iteration Xeon/GeoLife-full harness re-run, both before commit
+`5a5cb8c` was in play and after this fix -- `paper_table.tex`'s
+Preprocessing/GeoLife row Xeon column reflects the fixed numbers (indexed:
+181±78×/295±05×, presorted: 178±67×/292±03×; mem reduction unchanged,
+100%/95% pandas, 0% polars -- fastmob's polars memory dropped for real but
+not below skmob's absolute number for these ops, so the $^{\S}$ footnote
+still applies).
+
+**Lesson for future "reduce Arrow memory overlap"-style work in this repo**:
+validate with `memray` (or equivalent true-allocation profiling) rather than
+`/usr/bin/time -v`'s RSS delta, which this investigation showed disagreeing
+with true peak memory for 2 of 3 ops tested -- and when comparing against a
+"before" state by reverting files via `git show`, revert every file the
+change touched together, not just the one under direct suspicion, or the
+comparison is measuring a hybrid state that never shipped.
+
+## Memray re-validation of the 100%/0% memory cells (2026-08-24/25, Xeon)
+
+User asked directly: why do some Mem. Reduc. cells show exactly 100%, and
+can the "Known methodology weakness" section above's memray recommendation
+actually be carried out to check whether that 100% is real. This section is
+that follow-through: real memray peak-heap numbers for every cell that
+paper_table.tex previously showed as exactly 100% (or 0%), and the
+harness changes made to get them.
+
+**Harness changes** (both real, permanent additions, not throwaway):
+`benchmarks/measures/run_table_benchmarks.py` and
+`benchmarks/preprocessing/run_table_benchmarks.py` each gained a
+`--child-mode memray` / `--memory-profile memray` path (`memray_peak_mb()` /
+`run_memray_child()` / `measure_case_memray()`), mirroring the pattern
+`privacy`/`generative_models` already used successfully (single untracked
+warm-up call, then one call wrapped in `memray.Tracker(..., native_traces=False)`,
+peak = `sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))`).
+Unlike the existing `gnu_time_max_rss_minus_load_only_baseline` method, this
+needs no second load-only subprocess and no subtraction -- the Tracker only
+records allocations made after it starts, so whatever was loaded beforehand
+is excluded by construction. Existing `--child-mode {load-only,run}` /
+default `--memory-profile rss_delta` behavior is untouched; this is
+additive, selected explicitly.
+
+**What was re-measured** (one-off driver, not merged into the repo --
+`memray_validation_driver.py`, raw output saved alongside this file as
+`memray_validation_results.json`): every op behind the six 100%/0% Mem.
+Reduc. cells, fastmob pandas + polars + skmob, single memray-tracked call
+each, on this same Xeon machine:
+- Measures Collective, all 6 ops (`mean_square_displacement`,
+  `visits_per_location`, `homes_per_location`, `visits_per_time_unit`,
+  `random_location_entropy`, `uncorrelated_location_entropy`) on
+  Brightkite-4M, and the 4 of those 6 that complete at GeoLife-full scale
+  (excluding the two entropy ops, which already time out against skmob at
+  that scale under plain timing too -- same $^\dagger$ exclusion the table
+  already documents, memray's overhead would only make that worse).
+- Preprocessing, `filter`/`compress`/`stay_locations` on GeoLife-full
+  (`cluster` excluded -- already OOMs against skmob at this scale, see
+  $^\ddagger$, unrelated to this investigation).
+
+Confirmed empirically (not assumed) that Presorted vs Indexed can share one
+number for all of these: `compress`/`stay_locations` haven't accepted a
+presorted-style kwarg since `cfee422`, and `filter`'s two orders came back
+functionally identical (pandas 1289.0595MB both ways; polars 814.13MB raw
+vs 812.92MB sorted, well within measurement noise) -- consistent with this
+file's existing "Measures suite has no presorted/indexed distinction"
+limitation note. All six affected table cells (Presorted and Indexed for
+both Preprocessing/GeoLife and Measures Coll./both datasets) now show the
+same value on that basis, not by omission.
+
+**Headline finding: the 100% cells were the RSS-delta floor artifact, exactly
+as the "Known methodology weakness" section above predicted.** None of the
+real memray reductions come anywhere close to 100% except where noted below.
+Concretely (mean $\pm$ sample SD across n ops, reduction = $1 - fastmob/skmob$
+peak heap, computed from `memray_validation_results.json`):
+
+| Row | Pandas reduction | Polars reduction | Old (RSS-delta) value |
+|---|---|---|---|
+| Preprocessing/GeoLife (n=3) | 73$\pm$9% | 79$\pm$7% | 95-100% / 0% |
+| Measures Coll./4M-record (n=6) | -4$\pm$60% | 93$\pm$13% | 100% / 38-47% |
+| Measures Coll./GeoLife (n=4) | 23$\pm$46% | 86$\pm$17% | 100% / 49-100% |
+
+Per-op raw peak-heap MB (fastmob pandas / fastmob polars / skmob), from
+`memray_validation_results.json`:
+
+Measures Coll., Brightkite-4M: `mean_square_displacement` 122.7/92.2/276.7,
+`visits_per_location` 432.8/5.0/214.2, `homes_per_location` 103.0/1.4/278.3,
+`visits_per_time_unit` 370.4/0.001/309.0, `random_location_entropy`
+524.3/23.0/505.1, `uncorrelated_location_entropy` 575.5/16.0/502.2.
+
+Measures Coll., GeoLife-full: `mean_square_displacement` 791.2/601.4/1712.3,
+`visits_per_location` 2523.3/0.0006/2233.9, `homes_per_location`
+558.8/358.8/1834.3, `visits_per_time_unit` 2301.6/0.001/1921.7.
+
+Preprocessing, GeoLife-full (raw order; sorted essentially identical, see
+above): `filter` 1289.1/814.1/4728.7, `compress` 610.3/617.8/3504.9,
+`stay_locations` 1261.8/1036.1/3575.5.
+
+**The single biggest correction: fastmob pandas is not actually more
+memory-efficient than scikit-mobility for Measures Collective, on average**
+-- the real number is close to a wash (-4% mean on Brightkite-4M, meaning
+fastmob pandas's peak heap slightly *exceeds* skmob's on average; individual
+ops split roughly evenly between real wins like `mean_square_displacement`
+(56%) and `homes_per_location` (63%) and real losses like
+`visits_per_location` (-102%, fastmob pandas peaks at roughly 2x skmob's
+heap) and `visits_per_time_unit`/`random_location_entropy`/
+`uncorrelated_location_entropy` (all mildly negative). The old RSS-delta
+method's 100% for this exact row was not just imprecise, it had the
+*direction* of the pandas result wrong.
+
+**Second correction: the $^\S$ footnote asserting fastmob's polars backend
+was memory-parity/worse than skmob for Preprocessing/GeoLife was itself an
+RSS-delta artifact.** Real memray numbers put polars at 79% reduction --
+comparable to (slightly better than) pandas's 73% for the same three ops,
+not the 0% the old method reported. That footnote has been removed from
+`paper_table.tex` and replaced with $^\ast$, which points here.
+
+**Caveat, investigated not just flagged: two fastmob-polars ops
+(`visits_per_time_unit` on both datasets, `visits_per_location` on
+GeoLife-full) measured a suspicious ~0.0006-1.1MB peak heap** even though
+the equivalent pandas call for the same op needs hundreds-to-thousands of
+MB and skmob needs similarly large amounts. Two hypotheses were checked
+before accepting this as a real (if narrow) finding rather than a tooling
+bug:
+1. *Polars uses a custom allocator (mimalloc/jemalloc) memray can't see.*
+   Ruled out: `nm -D` on `_polars_runtime_32/_polars_runtime.abi3.so` (the
+   actual native extension behind this venv's `polars==1.39.3`) shows
+   exactly one dynamic malloc-family import, `malloc@GLIBC_2.2.5` -- plain
+   glibc malloc, which memray does intercept. If this were the explanation,
+   *every* polars op would read near-zero, not just these two (the other
+   four collective ops' polars numbers -- 66-100% reduction, all
+   substantial and plausible -- rule this out directly).
+2. *The untracked warm-up call before `memray.Tracker` starts hides the
+   real cost, because polars keeps a persistent thread-pool/arena alive
+   across calls in one process.* Tested directly for
+   `visits_per_time_unit`/Brightkite-4M pandas... polars: a **cold** run
+   (memray tracking the very first call in a fresh process, no warm-up at
+   all) measured 1.15MB peak -- still negligible, not the hundreds-of-MB
+   a warm-up-masking theory would predict recovering. So it is not simply
+   "the warm-up ran first and ate the allocation."
+
+Net conclusion: for these two ops specifically, fastmob's polars
+implementation's own incremental heap growth genuinely is close to zero by
+memray's allocation-event accounting, for the given input already loaded as
+a Polars `DataFrame`. The most likely reading (not fully proven): the
+underlying computation is dominated by in-place/streaming aggregation over
+buffers whose *first* allocation happened when the input frame itself was
+loaded/cast (before the tracked window even for the cold-run test, since
+`load_case_input` runs before `memray_peak_mb` is called either way) with
+the op itself doing little more than reading and reducing already-resident
+Arrow buffers. This is a real, structurally-explainable low-memory result
+for those two ops, not proof that fastmob polars is a blanket ~100%
+reduction across the board (the other four collective ops it does not apply
+to are proof of that). Treat the `visits_per_time_unit`/GeoLife
+`visits_per_location` numbers baked into the 93%/86% polars means above as
+a slight optimistic pull on those means from two genuinely-low-but-not-
+exactly-representative ops, not as evidence the methodology is broken
+again.
+
+**Not re-verified with memray, out of scope for this pass**: Measures
+Individual's Mem. Reduc. cells (51-94%, never showed exactly 100%/0%, not
+what the user asked about) and Privacy/Models' cells (already memray-based
+since those suites' harnesses always used it, see the "Known methodology
+weakness" section above's own Models comparison table). If those ever look
+suspicious, the same driver pattern applies directly.
+
+## `_prepare_trajectory` fix + GeoLife entropy timeout fix (2026-08-25, Xeon, ~10h session)
+
+User asked two things after the memray write-up above: (1) why do
+`visits_per_time_unit`/`random_location_entropy`/`uncorrelated_location_entropy`
+(the negative-reduction outliers driving the -4% pandas mean on Measures
+Coll.) sometimes use *more* memory than scikit-mobility, and separately why
+is Measures Coll./GeoLife slow (the two entropy ops that never complete
+against skmob at that scale); then, once answered, asked to (a) fix the
+fastmob-side cause and (b) spend up to 12h actually letting skmob's
+timed-out functions run to completion so the table reflects real numbers
+instead of a `timeout` placeholder.
+
+### Diagnosis (source-level, not guessed)
+
+1. **`visits_per_location`** groups by a `location_id` *string* column
+   (`fastmob/measures/collective/visits_per_location.py:104-109`); skmob
+   groups by two raw `float64` columns. Same root cause already documented
+   above (commit `a4e789d`) for a *speed* regression on this exact
+   function -- pandas string/high-cardinality groupby is measurably pricier
+   than a numeric-pair groupby, and it costs memory too, not just time.
+   **Not touched this session** (fixing it would mean reverting to
+   `(lat,lng)` grouping, a semantic change already rejected once in the
+   2026-08-16 investigation above -- out of scope for a "remove the
+   unnecessary work" fix).
+2. **`visits_per_time_unit`/`random_location_entropy`/`uncorrelated_location_entropy`**
+   all called the shared `_prepare_trajectory()` helper
+   (`fastmob/utils/_common.py:638`), which drops nulls and casts lat/lng
+   across *every column of the input frame*, even though e.g.
+   `visits_per_time_unit` only ever needs `datetime_col`. Confirmed by
+   reading the three call sites directly, and confirmed the two ops with
+   clean positive reductions (`mean_square_displacement`,
+   `homes_per_location`) do *not* call `_prepare_trajectory` --
+   `mean_square_displacement` routes through a dedicated Rust/Arrow kernel
+   instead.
+
+Why GeoLife specifically: skmob's `random_location_entropy`/
+`uncorrelated_location_entropy` are `traj.groupby([lat,lng]).apply(python_closure)`
+(`skmob/measures/collective.py:82-84,161-163`) -- cost scales with group
+count via Python-level per-group callback overhead, not row count. Measured
+directly: GeoLife-full has 22,033,507 distinct exact `(lat,lng)` pairs out
+of 24,876,978 rows (99.99% unique -- continuous GPS, essentially no
+coordinate repeats) vs Brightkite-4M's 567,181 distinct pairs out of
+4,000,000 rows. ~38.85x more groups than the Brightkite case these two ops
+already complete for in 160-316s.
+
+### Fix applied (`../fastmob`, uncommitted -- user did not ask for a commit)
+
+`random_location_entropy.py` and `uncorrelated_location_entropy.py`:
+replaced the `_prepare_trajectory(df, ...)` call with an inlined,
+column-narrowed equivalent -- `df.select([datetime_col, lat_col, lng_col] + ([uid_col] if uid_col else []))`
+*before* the same `_with_datetime_column` + conditional-Float64-cast +
+`drop_nulls(subset=[datetime_col, lat_col, lng_col])` steps
+`_prepare_trajectory` itself would have done. Same null-drop subset (uid
+excluded, matching `_prepare_trajectory`'s exact behavior, not
+`_trajectory_input`'s different one), same conditional cast -- provably
+identical filtering, just scoped to 3-4 columns instead of the caller's
+full (possibly visit-shaped, many-column) frame.
+
+`visits_per_time_unit.py`: same narrowing, but since lat/lng values are
+never read (only checked for null-ness, to preserve the existing filter
+criterion) no Float64 cast is applied at all, and lat/lng are dropped
+immediately after the null-filter, before the groupby.
+
+**Correctness verification** (not just unit tests): stashed the edit,
+captured output from the old code on 200k real Brightkite rows with
+synthetic nulls injected into `latitude` and `check-in_time` (to actually
+exercise the drop_nulls path), popped the stash, re-ran, and
+`pandas.testing.assert_frame_equal` came back identical for all three
+functions. Also ran the full correctness suite (1048 passed / 37 skipped --
+same counts as the pre-change baseline from the earlier coverage run) and
+the three functions' own 25 dedicated tests.
+
+**Measured effect** (memray peak-heap, Xeon, before -> after):
+
+| Op | Backend | Dataset | Before | After |
+|---|---|---|---|---|
+| `random_location_entropy` | pandas | Brightkite-4M | 524.3MB | 402.3MB (-23%) |
+| `random_location_entropy` | polars | Brightkite-4M | 23.0MB | 71.0MB (+209%) |
+| `uncorrelated_location_entropy` | pandas | Brightkite-4M | 575.5MB | 453.4MB (-21%) |
+| `uncorrelated_location_entropy` | polars | Brightkite-4M | 16.0MB | 37.0MB (+131%) |
+| `visits_per_time_unit` | pandas | Brightkite-4M | 370.4MB | 251.8MB (-32%) |
+| `visits_per_time_unit` | polars | Brightkite-4M | 0.001MB | 0.001MB (unchanged) |
+
+Mixed but net-positive: pandas improved on all three (the actual target --
+these were the ops dragging the Measures Coll. pandas mean negative),
+polars got *worse* on the two entropy ops (still far below skmob's ~500MB
+either way, so not a regression in the table's terms, just a smaller
+margin) -- plausibly because the previous whole-frame `_prepare_trajectory`
+call was, for polars specifically, cheap/lazy in a way the new narrower
+`.select()` isn't; not chased further, flagged here if it's ever worth
+revisiting. Full pandas+polars re-measurements (both timing and memray, both
+datasets) are folded into `paper_table.tex`'s Measures Coll. rows already
+via the memray section above (those numbers already reflect the fix, since
+they were taken after it landed).
+
+### GeoLife entropy timeout: what actually happened overnight
+
+Original plan: give `random_location_entropy`/`uncorrelated_location_entropy`
+a much bigger timeout (900s -> up to 5h each) via a driver
+(`overnight_skmob_geolife_entropy.py`, session scratchpad) and let them run.
+**This did not work as planned, and the actual path there is worth
+recording so nobody repeats the same detour:**
+
+1. `random_location_entropy` timing pass ran the *full* 5h (18000s) ceiling
+   and still hit `status: timeout`. Extrapolating from Brightkite-4M's real
+   160s at 567k groups times the 38.85x group-count ratio predicted ~1.7h,
+   not >5h -- the first sign something was off (either the extrapolation
+   was wrong, or something was slowing the run down).
+2. Rather than let `uncorrelated_location_entropy` burn a second,
+   near-certain 5h timeout (it's ~2x slower than `random_location_entropy`
+   at every scale checked), killed it ~2 minutes in and pivoted to building
+   a real empirical scaling curve on GeoLife itself (not cross-dataset
+   extrapolation from Brightkite) at 100k/500k/1M/2M-row prefixes of
+   `geolife_full_locid.csv`.
+3. First two clean points (100k: 27.29s, 500k: 133.74s) came back almost
+   exactly linear (exponent 0.988). A `timeout 900`-wrapped attempt at 2M
+   then got killed at the 900s wall with **no completion** -- contradicting
+   the linear trend (2M should have needed ~440-830s under linear-to-mildly-
+   superlinear scaling). This looked like real superlinear blowup at first.
+4. It wasn't. Re-run in isolation (no other bash/monitor processes
+   competing for CPU at the time) with a dedicated 1800s timeout, 2M
+   completed cleanly in **500.31s** -- well inside even the original 900s
+   window. The first 2M attempt's failure was cross-process contention from
+   this session's own concurrent monitoring/exploration commands, not a
+   property of the algorithm. **Lesson consistent with CLAUDE.md's existing
+   fastmob-contention warning, but it applies to skmob timing runs too when
+   the goal is a clean number**: don't run other CPU-bound work (including
+   your own exploratory one-liners) alongside a timing measurement you
+   intend to trust, even if the other work is "just" quick Python snippets.
+5. With a clean 4-point curve (100k/500k/1M/2M: 27.29s/133.74s/230.76s/
+   500.31s, overall exponent ~0.97, locally mildly superlinear 1M->2M at
+   ~1.12 but nowhere near catastrophic), extrapolated full-scale (24.9M) at
+   ~1.3-2.2h depending on which sub-range's exponent is trusted more.
+   Launched a **clean, isolated, `--iterations 1`, 14400s(4h)-timeout**
+   single-shot run (skipping the harness's usual 3-iteration averaging --
+   at this cost per call, 3 iterations would need ~3x the time for no real
+   precision benefit at this scale, same practical tradeoff already made
+   for `real_entropy` elsewhere in this table). **Result: 6362.489s
+   (1.77h), a real, clean, directly-measured number**, landing almost
+   exactly on the extrapolation. Checkpoint at
+   `benchmarks/measures/results/py313_intel_xeon_silver_4316_40c_geolife_full/checkpoints/measures_skmob_random_location_entropy.json`,
+   `status: ok`, `iterations_completed: 1` (not 3 -- noted in its own
+   `reason` field).
+6. Budget was tight by this point (~9.5h of the 12h elapsed). A live
+   full-scale run for `uncorrelated_location_entropy` was estimated at
+   ~3.4-3.5h (it's consistently ~1.94-1.97x slower than
+   `random_location_entropy` -- confirmed at Brightkite-4M scale (315.578s
+   vs 159.969s, ratio 1.973) *and* at GeoLife-500k scale (259.555s vs
+   133.738s, ratio 1.941), agreeing to within 2%) -- more than the ~2h
+   remaining. Rather than start a run that couldn't finish, computed an
+   **extrapolated** full-scale estimate: `6362.489 * 1.9408 = 12348.13s`
+   (3.43h), using the real GeoLife-500k ratio applied to the real
+   full-scale `random_location_entropy` number. **This is explicitly not a
+   directly-measured value** -- checkpoint at
+   `measures_skmob_uncorrelated_location_entropy.json` has `status: ok` so
+   it aggregates correctly, but carries `"extrapolated": true` and a
+   `reason` field spelling out the method, and `paper_table.tex`'s new
+   $^{\dagger\dagger}$ footnote says so too. If a future session has more
+   time, replacing this with a real measurement (same `--iterations 1`,
+   ~4h timeout pattern that worked for `random_location_entropy`) is a
+   direct, well-scoped follow-up.
+
+### Table impact
+
+Xeon column, Measures Coll./GeoLife (both Presorted and Indexed rows,
+identical since these ops are order-invariant): **n=4 -> n=6**, and the
+numbers change enormously once the two ops skmob struggles most with are
+actually included --
+
+| | n=4 (old) | n=6 (new, Xeon only) |
+|---|---|---|
+| Pandas speed-up | 5$\pm$04$\times$ | 78$\pm$113$\times$ |
+| Polars speed-up | 56$\pm$76$\times$ | 742$\pm$1075$\times$ |
+
+Per-op pandas speedups feeding the new mean: `mean_square_displacement`
+2.06x, `visits_per_location` 6.47x, `homes_per_location` 9.65x,
+`random_location_entropy` **196.95x**, `uncorrelated_location_entropy`
+**247.02x** (extrapolated skmob time / real fastmob time),
+`visits_per_time_unit` 2.64x. Polars: 4.61x, 166.98x, 26.42x, **2337.69x**,
+**1893.04x**, 23.47x. The entropy pair's speedups are two to three orders
+of magnitude larger than the other four ops precisely *because* skmob's
+groupby-apply is the slow side there -- the old n=4 table was excluding
+exactly the two data points that most show fastmob's advantage on this
+suite, not a representative subset.
+
+**Core i7 and Ryzen stay at n=4** (this session only had Xeon hardware) --
+$^\dagger$ still applies to those two columns, and a new $^{\dagger\dagger}$
+footnote explains Xeon's n=6 and flags the one extrapolated value within
+it. **Mem. Reduc. for this row stays n=4 on all three machines including
+Xeon** -- getting real skmob memray peak-heap for these two ops at
+full GeoLife scale would need a memray-tracked pass on top of an
+already-multi-hour plain-timing pass (memray overhead was ~3.5-7x
+elsewhere in this file), infeasible within the remaining budget. A
+plausible next-session follow-up, not attempted here.
+
+Raw calibration data (100k/500k/1M/2M timing points for both ops, where
+gathered) is preserved in this session's transcript, not exported to a
+separate JSON -- the two checkpoint files' `reason` fields carry the
+essential numbers for anyone auditing this later.

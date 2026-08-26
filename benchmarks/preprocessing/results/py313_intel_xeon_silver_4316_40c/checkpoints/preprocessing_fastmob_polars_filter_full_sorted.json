@@ -1,27 +1,27 @@
 {
-  "average_seconds": 0.998204680159688,
+  "average_seconds": 1.006266471557319,
   "backend": "polars",
-  "gross_max_rss_mb": 5169.76171875,
+  "gross_max_rss_mb": 5284.99609375,
   "iterations_completed": 5,
   "label": "full",
   "library": "fastmob",
-  "load_baseline_rss_mb": 1964.578125,
+  "load_baseline_rss_mb": 1962.5859375,
   "load_reason": null,
   "load_status": "ok",
-  "minimum_seconds": 0.9502690522931516,
+  "minimum_seconds": 0.9266851646825671,
   "operation": "filter",
-  "operation_memory_mb": 3205.18359375,
-  "operation_rss_delta_mb": 3205.18359375,
+  "operation_memory_mb": 3322.41015625,
+  "operation_rss_delta_mb": 3322.41015625,
   "order": "sorted",
   "reason": null,
   "rows": 24876978,
   "size": -1,
   "status": "ok",
   "times_seconds": [
-    1.057837763801217,
-    1.0365873957052827,
-    0.980923721101135,
-    0.9654054678976536,
-    0.9502690522931516
+    1.0376204992644489,
+    0.9266851646825671,
+    0.9941704710945487,
+    1.07844518404454,
+    0.9944110387004912
   ]
 }
