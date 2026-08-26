@@ -104,7 +104,8 @@
     "elapsed_wall_s": 14.256495714187622,
     "library": "fastmob",
     "op": "visits_per_time_unit",
-    "peak_heap_mb": 370.36334228515625,
+    "note": "post-_prepare_trajectory-fix (2026-08-26 remeasurement); pre-fix value was 370.36334228515625",
+    "peak_heap_mb": 251.77112197875977,
     "rows": 4000000,
     "status": "ok",
     "suite": "measures_collective"
@@ -137,7 +138,8 @@
     "elapsed_wall_s": 15.3057382106781,
     "library": "fastmob",
     "op": "random_location_entropy",
-    "peak_heap_mb": 524.3472595214844,
+    "note": "post-_prepare_trajectory-fix (2026-08-26 remeasurement); pre-fix value was 524.3472595214844",
+    "peak_heap_mb": 402.2765197753906,
     "rows": 4000000,
     "status": "ok",
     "suite": "measures_collective"
@@ -148,7 +150,8 @@
     "elapsed_wall_s": 6.808911323547363,
     "library": "fastmob",
     "op": "random_location_entropy",
-    "peak_heap_mb": 23.000152587890625,
+    "note": "post-_prepare_trajectory-fix (2026-08-26 remeasurement); pre-fix value was 23.000152587890625",
+    "peak_heap_mb": 76.00663757324219,
     "rows": 4000000,
     "status": "ok",
     "suite": "measures_collective"
@@ -170,7 +173,8 @@
     "elapsed_wall_s": 14.102489233016968,
     "library": "fastmob",
     "op": "uncorrelated_location_entropy",
-    "peak_heap_mb": 575.4689483642578,
+    "note": "post-_prepare_trajectory-fix (2026-08-26 remeasurement); pre-fix value was 575.4689483642578",
+    "peak_heap_mb": 453.39820861816406,
     "rows": 4000000,
     "status": "ok",
     "suite": "measures_collective"
@@ -181,7 +185,8 @@
     "elapsed_wall_s": 6.256998300552368,
     "library": "fastmob",
     "op": "uncorrelated_location_entropy",
-    "peak_heap_mb": 16.000595092773438,
+    "note": "post-_prepare_trajectory-fix (2026-08-26 remeasurement); pre-fix value was 16.000595092773438",
+    "peak_heap_mb": 23.003318786621094,
     "rows": 4000000,
     "status": "ok",
     "suite": "measures_collective"
@@ -302,7 +307,8 @@
     "elapsed_wall_s": 52.0390682220459,
     "library": "fastmob",
     "op": "visits_per_time_unit",
-    "peak_heap_mb": 2301.59259223938,
+    "note": "post-_prepare_trajectory-fix (2026-08-26 remeasurement); pre-fix value was 2301.59259223938",
+    "peak_heap_mb": 1565.820411682129,
     "rows": 24876978,
     "status": "ok",
     "suite": "measures_collective"
