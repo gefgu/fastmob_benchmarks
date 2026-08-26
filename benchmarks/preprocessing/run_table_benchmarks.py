@@ -822,6 +822,38 @@ def preprocessing_callable(case: Case) -> tuple[Any, dict[str, Any]]:
 # --------------------------------------------------------------------------
 
 
+def memray_peak_mb(func: Callable[[], Any]) -> float:
+    """Peak heap (MB) for a single call, sampled inside this process via memray.
+
+    Unlike the ``gnu_time_max_rss_minus_load_only_baseline`` method (two
+    separate subprocesses, gross RSS minus a load-only baseline RSS), this
+    needs no baseline subtraction at all: memray's Tracker only records
+    allocations made inside the ``with`` block, so whatever was loaded before
+    entering it (input dataframes, imports) is already excluded by
+    construction. See paper_table_notes.md's "Known methodology weakness"
+    section (in ../skmob_comparison/) for why the subtraction approach can
+    artifact to exactly 100% or 0%.
+    """
+    import tempfile
+
+    import memray
+
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
+        memray_path = f.name
+    os.unlink(memray_path)
+    try:
+        with memray.Tracker(memray_path, native_traces=False):
+            func()
+        reader = memray.FileReader(memray_path)
+        peak_bytes = sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))
+        return peak_bytes / (1024 * 1024)
+    finally:
+        try:
+            os.unlink(memray_path)
+        except OSError:
+            pass
+
+
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.operation, args.size, args.backend, args.order)
     try:
@@ -832,6 +864,13 @@ def run_child(args: argparse.Namespace) -> int:
             return 0
 
         func, kwargs = preprocessing_callable(case)
+
+        if args.child_mode == "memray":
+            call_benchmark_func(func, input_value, kwargs)  # untracked warm-up
+            peak_mb = memray_peak_mb(lambda: call_benchmark_func(func, input_value, kwargs))
+            emit_child_result({"status": "ok", "rows": rows, "peak_heap_mb": peak_mb})
+            return 0
+
         times: list[float] = []
         call_benchmark_func(func, input_value, kwargs)
         for _ in range(args.iterations):
@@ -1026,6 +1065,71 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     return result
 
 
+def run_memray_child(case: Case, args: argparse.Namespace) -> dict[str, Any]:
+    """Like run_timed_child, but single-shot in ``--child-mode memray`` --
+    no /usr/bin/time wrapper and no separate load-only subprocess needed
+    (memray's Tracker already excludes pre-tracking allocations by
+    construction, see memray_peak_mb's docstring)."""
+    python = venv_python(case.library, case.backend)
+    if python is None:
+        return {"status": "skipped", "reason": f"venv python not found for {case.library}", "child": {}}
+
+    cmd = [
+        str(python), str(Path(__file__).resolve()),
+        "--child-mode", "memray", "--library", case.library, "--operation", case.operation,
+        "--size", str(case.size), "--data-path", str(args.data_path), "--order", case.order,
+    ]
+    if case.backend:
+        cmd.extend(["--backend", case.backend])
+
+    env = os.environ.copy()
+    venv = str(python.parents[1])
+    env.pop("CONDA_PREFIX", None)
+    env["VIRTUAL_ENV"] = venv
+    env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
+
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    timed_out = False
+    try:
+        stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        os.killpg(proc.pid, signal.SIGKILL)
+        stdout, stderr = proc.communicate()
+
+    child = parse_child_result(stdout)
+    if timed_out:
+        return {
+            "status": "timeout", "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds",
+            "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child,
+        }
+    status = child.get("status", "error" if proc.returncode else "unknown")
+    reason = child.get("reason")
+    if proc.returncode != 0 and status == "unknown":
+        status = "error"
+        reason = stderr.strip()[-2000:]
+    return {"status": status, "reason": reason, "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child}
+
+
+def measure_case_memray(case: Case, args: argparse.Namespace) -> dict[str, Any]:
+    print(f"starting {case.label} (memray)", flush=True)
+    run = run_memray_child(case, args)
+    child = run.get("child", {})
+    run_status = run.get("status")
+    peak_mb = child.get("peak_heap_mb") if run_status == "ok" else None
+    result = {
+        "library": case.library, "backend": case.backend, "operation": case.operation,
+        "order": case.order, "size": case.size, "label": case_size_label(case.size),
+        "rows": child.get("rows"),
+        "status": run_status, "reason": run.get("reason"),
+        "operation_memory_mb": peak_mb, "peak_heap_mb": peak_mb,
+        "memory_method": "memray_peak_heap",
+    }
+    memory_text = f"{peak_mb:.1f}MB" if isinstance(peak_mb, (int, float)) else "n/a"
+    print(f"finished {case.label} (memray): {result['status']} memory={memory_text}", flush=True)
+    return result
+
+
 def comparison_libraries(operation: str) -> list[str]:
     """Which comparison libraries have a real analogue for ``operation``.
 
@@ -1090,7 +1194,7 @@ def run_suite(args: argparse.Namespace) -> int:
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
-            result = measure_case(case, args)
+            result = measure_case_memray(case, args) if args.memory_profile == "memray" else measure_case(case, args)
             atomic_write_json(result, checkpoint_path)
         results.append(result)
         partial_payload = build_payload(args, results)
@@ -1119,7 +1223,7 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
             "data_path": str(args.data_path),
             "sizes": args.sizes,
             "iterations": args.iterations,
-            "memory_method": "gnu_time_max_rss_minus_load_only_baseline",
+            "memory_method": "memray_peak_heap" if args.memory_profile == "memray" else "gnu_time_max_rss_minus_load_only_baseline",
         },
         "results": results,
     }
@@ -1296,7 +1400,13 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--child-mode", choices=["load-only", "run"], default=None)
+    parser.add_argument("--child-mode", choices=["load-only", "run", "memray"], default=None)
+    parser.add_argument(
+        "--memory-profile", choices=["rss_delta", "memray"], default="rss_delta",
+        help="'rss_delta' (default) = existing gnu_time_max_rss_minus_load_only_baseline two-subprocess "
+        "method, known to artifact to exactly 100%%/0%% at large scale (see ../skmob_comparison/"
+        "paper_table_notes.md). 'memray' = single-process peak-heap tracking, no baseline subtraction needed.",
+    )
     parser.add_argument("--library", choices=LIBRARIES, default="fastmob")
     parser.add_argument("--backend", choices=FASTMOB_BACKENDS, default=None)
     parser.add_argument("--operation", default="filter")
