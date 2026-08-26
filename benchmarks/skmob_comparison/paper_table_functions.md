@@ -601,10 +601,18 @@ No pandas/polars split — this suite has a single fastmob code path per metric.
 | `visits_per_location` | 27.8415 | 7.1521 | 0.5575 | 3.9x | 49.9x | 100.0% | 100.0% |
 | `homes_per_location` | 13.8749 | 1.4987 | 0.9123 | 9.3x | 15.2x | 99.7% | 100.0% |
 | `visits_per_time_unit` | 3.8731 | 3.4684 | 0.5438 | 1.1x | 7.1x | n/a | n/a |
-| `random_location_entropy` | timeout | 50.0309 | 5.5532 | n/a | n/a | n/a | n/a |
-| `uncorrelated_location_entropy` | timeout | 75.9989 | 16.0552 | n/a | n/a | n/a | n/a |
+| `random_location_entropy` | ~18880.2 (estimated) | 50.0309 | 5.5532 | 377.4x | 3399.9x | n/a | n/a |
+| `uncorrelated_location_entropy` | ~28565.9 (estimated) | 75.9989 | 16.0552 | 375.9x | 1779.2x | n/a | n/a |
 
-*skmob timed out on: `random_location_entropy`, `uncorrelated_location_entropy` (excluded from `paper_table.tex`'s n for this row).*
+skmob's real full-scale run timed out at 900s/10800s originally; both
+entropy ops' skmob times above are **estimated**, not measured -- a
+power-law extrapolation from a 100k/500k/1M-row GeoLife calibration
+curve on this machine (see `paper_table_notes.md`'s "Core i7 GeoLife
+entropy timeout fix" section). Real single-iteration full-scale
+measurements were still running as of this writing; this table will be
+updated with real `average_seconds` once they complete. Included in
+`paper_table.tex`'s n=6 for this row on that basis (marked with a
+$^{\dagger\dagger\dagger}$ footnote there).
 
 ### GeoLife (full) — Presorted
 
@@ -614,10 +622,13 @@ No pandas/polars split — this suite has a single fastmob code path per metric.
 | `visits_per_location` | 27.8415 | 7.2964 | 0.6375 | 3.8x | 43.7x | 100.0% | 99.5% |
 | `homes_per_location` | 13.8749 | 1.3204 | 0.8794 | 10.5x | 15.8x | 99.7% | 96.2% |
 | `visits_per_time_unit` | 3.8731 | 3.3705 | 0.5265 | 1.1x | 7.4x | n/a | n/a |
-| `random_location_entropy` | timeout | 50.1785 | 5.5723 | n/a | n/a | n/a | n/a |
-| `uncorrelated_location_entropy` | timeout | 76.8197 | 15.9606 | n/a | n/a | n/a | n/a |
+| `random_location_entropy` | ~18880.2 (estimated) | 50.1785 | 5.5723 | 376.2x | 3387.5x | n/a | n/a |
+| `uncorrelated_location_entropy` | ~28565.9 (estimated) | 76.8197 | 15.9606 | 371.9x | 1789.7x | n/a | n/a |
 
-*skmob timed out on: `random_location_entropy`, `uncorrelated_location_entropy` (excluded from `paper_table.tex`'s n for this row).*
+Same estimated-not-measured caveat as the Indexed table above -- GeoLife
+measures use the data-invariant order methodology (same on-disk file
+either way), so these are the same calibration-derived skmob estimates,
+just re-divided by this order's own fastmob times.
 
 ## Generative Models (10k locations/agents)
 
