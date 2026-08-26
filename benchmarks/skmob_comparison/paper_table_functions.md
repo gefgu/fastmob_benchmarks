@@ -390,6 +390,8 @@ No pandas/polars split — this suite has a single fastmob code path per metric.
 | `visits_per_location` | 13.5460 | 7.0236 | 0.2904 | 1.9x | 46.6x | 98.4% | 100.0% |
 | `homes_per_location` | 5.0047 | 0.5215 | 0.2362 | 9.6x | 21.2x | n/a | n/a |
 | `visits_per_time_unit` | 7.0253 | 1.9579 | 0.0803 | 3.6x | 87.5x | 100.0% | 100.0% |
+| `random_location_entropy` | 2314.4849 | 17.7000 | 2.4075 | 130.8x | 961.3x | n/a | n/a |
+| `uncorrelated_location_entropy` | 4456.3302 | 26.1031 | 6.0291 | 170.7x | 739.1x | n/a | n/a |
 
 ### GeoLife (full) — Presorted
 
@@ -399,6 +401,11 @@ No pandas/polars split — this suite has a single fastmob code path per metric.
 | `visits_per_location` | 12.2236 | 2.4541 | 0.3021 | 5.0x | 40.5x | 99.8% | 98.2% |
 | `homes_per_location` | 2.8520 | 0.5402 | 0.2491 | 5.3x | 11.4x | n/a | n/a |
 | `visits_per_time_unit` | 1.6332 | 1.3400 | 0.0920 | 1.2x | 17.8x | 100.0% | 0.0% |
+| `random_location_entropy` | 2367.4826 | 17.1528 | 2.4767 | 138.0x | 955.9x | n/a | n/a |
+| `uncorrelated_location_entropy` | 4493.2427 | 26.4390 | 6.0654 | 170.0x | 740.8x | n/a | n/a |
+
+*`random_location_entropy`/`uncorrelated_location_entropy` measured overnight 2026-08-25/26 with a 25200s timeout and `--iterations 1` (real measurements, not extrapolated), replacing the earlier 5400s-timeout exclusion -- see paper_table_notes.md.*
+
 ## Privacy (Toy, 690 rows)
 
 ### Indexed

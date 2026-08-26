@@ -190,6 +190,26 @@
         "skmob_avg_s": 7.0252559160192805,
         "speedup_pandas": 3.5881494872840607,
         "speedup_polars": 87.50019367014714
+      },
+      {
+        "fastmob_pandas_avg_s": 17.69997576546545,
+        "fastmob_polars_avg_s": 2.4075492206805698,
+        "mem_reduction_pandas_pct": null,
+        "mem_reduction_polars_pct": null,
+        "op": "random_location_entropy",
+        "skmob_avg_s": 2314.4849,
+        "speedup_pandas": 130.76203779418773,
+        "speedup_polars": 961.344790012533
+      },
+      {
+        "fastmob_pandas_avg_s": 26.10314222238958,
+        "fastmob_polars_avg_s": 6.029062399718289,
+        "mem_reduction_pandas_pct": null,
+        "mem_reduction_polars_pct": null,
+        "op": "uncorrelated_location_entropy",
+        "skmob_avg_s": 4456.3302,
+        "speedup_pandas": 170.7200674169277,
+        "speedup_polars": 739.1414957337686
       }
     ],
     "label": "measures_collective_geolife_full_raw",
@@ -197,25 +217,13 @@
     "mem_reduction_pandas_sd": 0.9413742429853774,
     "mem_reduction_polars_mean": 100.0,
     "mem_reduction_polars_sd": 0.0,
-    "missing": [
-      [
-        "random_location_entropy",
-        "timeout",
-        "ok",
-        "ok"
-      ],
-      [
-        "uncorrelated_location_entropy",
-        "timeout",
-        "ok",
-        "ok"
-      ]
-    ],
-    "n": 4,
-    "pandas_mean": 5.052004236164043,
-    "pandas_sd": 3.2942052095085264,
-    "polars_mean": 41.36280952032875,
-    "polars_sd": 34.350423597212284
+    "missing": [],
+    "n": 6,
+    "note": "random_location_entropy/uncorrelated_location_entropy measured overnight 2026-08-25/26 with a 25200s timeout and --iterations 1, replacing the earlier 5400s-timeout n=4 result; see paper_table_notes.md.",
+    "pandas_mean": 53.615020359295265,
+    "pandas_sd": 76.32991006055094,
+    "polars_mean": 310.98958730460276,
+    "polars_sd": 424.4078694788905
   },
   "measures_collective_geolife_full_presorted": {
     "detail": [
@@ -258,6 +266,26 @@
         "skmob_avg_s": 1.6331893282476813,
         "speedup_pandas": 1.2188058214070183,
         "speedup_polars": 17.7558602273939
+      },
+      {
+        "fastmob_pandas_avg_s": 17.152779078654323,
+        "fastmob_polars_avg_s": 2.476719257344181,
+        "mem_reduction_pandas_pct": null,
+        "mem_reduction_polars_pct": null,
+        "op": "random_location_entropy",
+        "skmob_avg_s": 2367.4826,
+        "speedup_pandas": 138.0232666172562,
+        "speedup_polars": 955.8946146115417
+      },
+      {
+        "fastmob_pandas_avg_s": 26.43903525468583,
+        "fastmob_polars_avg_s": 6.065387207083404,
+        "mem_reduction_pandas_pct": null,
+        "mem_reduction_polars_pct": null,
+        "op": "uncorrelated_location_entropy",
+        "skmob_avg_s": 4493.2427,
+        "speedup_pandas": 169.9473016589611,
+        "speedup_polars": 740.800635902125
       }
     ],
     "label": "measures_collective_geolife_full_sorted",
@@ -265,25 +293,13 @@
     "mem_reduction_pandas_sd": 0.1518868501717249,
     "mem_reduction_polars_mean": 49.08883037694014,
     "mem_reduction_polars_sd": 69.42208968010111,
-    "missing": [
-      [
-        "random_location_entropy",
-        "timeout",
-        "ok",
-        "ok"
-      ],
-      [
-        "uncorrelated_location_entropy",
-        "timeout",
-        "ok",
-        "ok"
-      ]
-    ],
-    "n": 4,
-    "pandas_mean": 3.3176547250947284,
-    "pandas_sd": 2.1096219976539885,
-    "polars_mean": 18.273001088859097,
-    "polars_sd": 15.911111760709034
+    "missing": [],
+    "n": 6,
+    "note": "random_location_entropy/uncorrelated_location_entropy measured overnight 2026-08-25/26 with a 25200s timeout and --iterations 1, replacing the earlier 5400s-timeout n=4 result; see paper_table_notes.md.",
+    "pandas_mean": 53.540197862766036,
+    "pandas_sd": 78.47365110936795,
+    "polars_mean": 294.96454247818383,
+    "polars_sd": 434.18675916884285
   },
   "measures_individual_brightkite4M_indexed": {
     "detail": [
