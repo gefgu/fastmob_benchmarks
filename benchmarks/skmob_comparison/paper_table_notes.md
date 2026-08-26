@@ -1799,3 +1799,85 @@ fix's actual effect correctly folded in, fastmob pandas now reduces memory
 on every Measures Collective op except `visits_per_location` (see the
 already-documented, not-fixed-this-session string-groupby cause above), so
 both rows' pandas means are now positive.
+
+### Ryzen GeoLife entropy re-run (2026-08-25/26 overnight) — real n=6, no extrapolation needed
+
+The initial Ryzen full run (documented above, "Ryzen 9950X3D full run") hit
+the same `random_location_entropy`/`uncorrelated_location_entropy` problem
+Xeon did, but with a 5400s case-timeout (not Xeon's original 900s) -- still
+not enough, both ops recorded `status: timeout` at that ceiling on both
+`raw` and `sorted` order, leaving Ryzen's Measures Coll./GeoLife row at
+n=4, same as Core i7 and the same gap `paper_table.tex`'s `$^{\dagger}$`
+footnote already flagged. The user asked for an overnight re-run with a
+much larger timeout specifically to close this gap with real numbers.
+
+Driver: `overnight_ryzen_entropy.py` (session scratchpad), launched
+detached via `nohup`/`disown` at 21:27 so it would survive independent of
+any single tool call, `--case-timeout-seconds 25200` (7h ceiling) and
+`--iterations 1` per op (matching the pattern that worked for Xeon's real
+`random_location_entropy` measurement). Verified no other fastmob/skmob
+benchmark process was running before launch (`ps aux` check), and ran
+nothing else CPU-bound alongside it for the whole ~7.5h duration --
+directly applying the lesson from the Xeon overnight run above (own
+exploratory commands during a trusted timing run caused a spurious
+"hang" there).
+
+**Order-invariance check before deciding how many runs to do:** rather
+than assume Xeon's "these ops are order-invariant" finding transfers to
+this machine, checked it empirically first using data already in hand --
+fastmob's own `raw` vs `sorted` times for both ops (present because only
+skmob had timed out, fastmob had already completed both orders):
+`random_location_entropy` 17.70s (raw) vs 17.15s (sorted) pandas, 2.41s vs
+2.48s polars; `uncorrelated_location_entropy` 26.10s vs 26.44s pandas,
+6.03s vs 6.07s polars -- all four pairs agree within ~3%. This justified a
+two-phase plan: measure `raw` for real first (cheapest path to a safe
+n=6), immediately duplicate into the `sorted` checkpoint slot as a
+fallback (tagged with a `duplicated_from_order` key, not silently
+reused), then spend any remaining night attempting a *real* `sorted`
+measurement into a scratch directory, only swapping it in over the
+duplicate if it actually completed `status: ok` -- so a late-night timeout
+couldn't clobber the already-safe fallback with a worse outcome.
+
+As it happened, budget was generous enough that all four real
+measurements completed cleanly, so the duplicate-fallback path was never
+actually needed in the final data (all four numbers below are directly
+measured):
+
+| Op | Order | skmob avg (s) | Elapsed wall time |
+|---|---|---|---|
+| `random_location_entropy` | raw | 2314.4849 | 21:27:34 → 22:45:17 (1.30h) |
+| `uncorrelated_location_entropy` | raw | 4456.3302 | 22:45:17 → 01:14:30 (2.49h) |
+| `random_location_entropy` | sorted | 2367.4826 | 01:14:30 → 02:32:58 (1.31h) |
+| `uncorrelated_location_entropy` | sorted | 4493.2427 | 02:32:58 → 05:03:12 (2.51h) |
+
+Total run time ~7.6h. Raw vs. sorted agree within ~2-3% for both ops (real
+measurements this time, not just the fastmob-derived proxy above),
+confirming the order-invariance assumption held on this machine too.
+Notably these numbers are dramatically faster than Xeon's for the same
+ops at the same GeoLife scale (Xeon: 6362s / ~12348s-extrapolated vs
+Ryzen: ~2314-2367s / ~4456-4493s) -- consistent with Ryzen's higher
+single-thread clock speed mattering a lot for skmob's groupby-apply-bound
+entropy implementations.
+
+Checkpoints written directly into
+`benchmarks/measures/results/py312_amd_ryzen_9_9950x3d_32c_geolife_full/{raw,sorted}/checkpoints/measures_skmob_{random,uncorrelated}_location_entropy{,_sorted}.json`,
+all `status: ok`, `iterations_completed: 1`. The `sorted` two are the
+*real* measurements (the driver's own log confirms both replaced their
+duplicate placeholders after completing `ok`), not the raw-duplicate
+fallback -- fully independent measurements on both orders, unlike Xeon's
+column where `uncorrelated_location_entropy` is still an extrapolated
+value.
+
+**Table impact:** Ryzen column, Measures Coll./GeoLife (both rows):
+**n=4 → n=6**. New footnote `$^{\S}$` added (distinct from Xeon's
+`$^{\dagger\dagger}$`, since Ryzen's n=6 is fully real, not partly
+extrapolated); `$^{\dagger}$`'s "Core i7 and Ryzen" wording narrowed to
+Core i7 only, with a cross-reference to `$^{\S}$` for Ryzen and the
+"Mem. Reduc. is n=4 on all three machines" clause updated to explicitly
+name Ryzen alongside Xeon (mem-reduc n=4 is unchanged -- peak-heap
+tracking for these two ops still wasn't attempted at full GeoLife scale
+on this machine, timing-only run). Old n=4 → new n=6 pandas/polars
+speed-up means: Presorted 3±02×/18±16× → 54±78×/295±434×; Indexed
+5±03×/41±34× → 54±76×/311±424× (see `ryzen_results.json` and
+`paper_table_functions.md`'s Ryzen/Measures — Collective/GeoLife section
+for full per-op detail).
