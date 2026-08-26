@@ -1324,6 +1324,21 @@ not Memray) -- not done as part of this session, since it's a
 methodology fix to the shared harness rather than something scoped to
 filling in the Core i7 column, but flagged here so it isn't
 rediscovered from scratch next time a memory number looks implausible.
+
+**Update (2026-08-24, later): Privacy's skmob memory-profile passes
+finished in the background** (the process left running per the note
+above) shortly after the column was declared complete. Backfilled
+`paper_table_functions.md`'s Privacy/Core i7 memory reduction columns
+(previously marked "pending") from the real Memray data -- `n=8` both
+orders, same skmob-peak-vs-better-of-fastmob-backend methodology as
+Xeon/Ryzen. One attack, `location_kl2`, reproduces the same unexplained
+memory-spike anomaly already flagged in the 2026-08-20 Xeon notes above
+(fastmob's own peak heap for that one attack measured ~205MB instead of
+the ~0.13MB every other attack shows, dwarfing skmob's ~0.4MB and
+clamping its reduction to 0%) -- happened on both backends this time
+(Indexed) vs. polars-only on Xeon, still not root-caused.
+`paper_table.tex`'s own Mem. Reduc. column remains untouched (not
+per-machine, out of scope this session, as decided for every other row).
 ## "Reduce preprocessing Arrow memory overlap" (fastmob commit 5a5cb8c, 2026-08-20/21): investigated, root-caused, fixed
 
 fastmob's own commit `5a5cb8c` (landed while this repo was mid-investigation
@@ -1799,6 +1814,79 @@ fix's actual effect correctly folded in, fastmob pandas now reduces memory
 on every Measures Collective op except `visits_per_location` (see the
 already-documented, not-fixed-this-session string-groupby cause above), so
 both rows' pandas means are now positive.
+
+## Core i7 GeoLife entropy timeout fix (2026-08-25/26): same problem, this machine's own numbers
+
+Same diagnosis as the Xeon session directly above (not re-derived --
+skmob's `random_location_entropy`/`uncorrelated_location_entropy` cost
+scales with GeoLife-full's ~22M near-unique `(lat,lng)` groups, not row
+count, so the 900s/10800s timeouts used earlier on this machine were
+always going to be too short). Ran the same calibrate-then-measure
+methodology, adapted for this machine's persistent third-party
+contention (another user's jobs, ~load average 22-23 throughout, not
+transient like the exploratory-command contention Xeon hit -- so unlike
+Xeon, a "clean isolated re-run" isn't available here at all; every
+measurement on this machine already includes it).
+
+**Calibration** (100k/500k/1M/2M-row GeoLife prefixes, `--iterations 1`,
+sequential, both ops at each size): 100k/500k/1M all succeeded cleanly;
+2M timed out at 3600s for *both* ops (unlike Xeon, re-running wouldn't
+fix this -- the contention is permanent, not incidental).
+
+| Size | `random_location_entropy` | `uncorrelated_location_entropy` | ratio |
+|---|---|---|---|
+| 100k | 110.62s | 154.39s | 1.396 |
+| 500k | 531.51s | 766.17s | 1.442 |
+| 1M | 917.09s | 1318.82s | 1.438 |
+| 2M | timeout (3600s) | timeout (3600s) | -- |
+
+Two things worth noting against the Xeon numbers: (1) this machine runs
+~4x slower than Xeon's clean numbers at every matching size (e.g.
+100k: 110.62s vs Xeon's 27.29s), consistent with the documented
+contention, and (2) the ratio between the two ops here (~1.40-1.44x) is
+noticeably lower than Xeon's (~1.94-1.97x) -- confirms the decision to
+calibrate both ops directly on this machine rather than reuse Xeon's
+ratio was the right call; reusing it would have produced a
+meaningfully wrong extrapolation for `uncorrelated_location_entropy`.
+
+**Extrapolation** (power-law fit on log(time) vs log(size), 3 valid
+points each): `random_location_entropy` -> 18880.2s (5.24h),
+`uncorrelated_location_entropy` -> 28565.9s (7.93h) at the full
+24,876,978 rows.
+
+**Real full-scale runs**: launched sequentially (`--iterations 1`,
+timeout = min(10h, max(3h, estimate$\times$2.5))), `random_location_entropy`
+first. As of this interim table update, `random_location_entropy`'s
+real run has been going for several hours -- longer than its 5.24h
+estimate but still healthy (~95% CPU, stable ~12GB RSS), well inside
+its 10h timeout, not yet finished. `uncorrelated_location_entropy`'s
+real run hasn't started yet.
+
+**Interim table update (user-requested) using the estimates, not real
+measurements**: rather than wait for the real runs to land before
+touching the table at all, filled `paper_table.tex`/`paper_table_cleaned.tex`'s
+Core i7 Measures Coll./GeoLife row using the two extrapolated skmob
+times above combined with fastmob's own already-measured times for
+these ops (pandas: 50.03s/76.00s, polars: 5.55s/16.06s for
+random/uncorrelated respectively) --
+
+| | $n=4$ (old) | $n=6$ (new, estimated) |
+|---|---|---|
+| Pandas speed-up | 5$\pm$04$\times$ | 128$\pm$192$\times$ |
+| Polars speed-up | 18$\pm$18$\times$ (Presorted) / 19$\pm$21$\times$ (Indexed) | 876$\pm$1423$\times$ |
+
+Marked clearly in `paper_table.tex` with a new $^{\dagger\dagger\dagger}$
+footnote (distinct from Xeon's $^{\dagger\dagger}$, since here *both*
+ops are estimated, not just one) and in `paper_table_cleaned.tex`'s
+prose note. **This is a placeholder pending real numbers** -- once
+both real full-scale runs finish, replace the estimated skmob times
+above with the real `average_seconds` from
+`benchmarks/measures/results/py312_intel_core_i7_10700_16c_geolife_full/checkpoints/measures_skmob_{random,uncorrelated}_location_entropy.json`,
+recompute the row, and update/remove the $^{\dagger\dagger\dagger}$
+footnote accordingly. If only one op finishes for real before the
+session ends, use this machine's own measured ratio (~1.40-1.44x,
+*not* Xeon's ~1.94-1.97x) to extrapolate the other, matching Xeon's
+own fallback pattern but with this machine's real ratio.
 
 ### Ryzen GeoLife entropy re-run (2026-08-25/26 overnight) — real n=6, no extrapolation needed
 

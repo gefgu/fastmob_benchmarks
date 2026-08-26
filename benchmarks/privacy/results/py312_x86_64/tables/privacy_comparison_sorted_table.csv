@@ -1,0 +1,9 @@
+attack,skmob,fastmob_pandas,fastmob_polars,speedup
+location_kl2,1717.4257,0.0227,0.0344,75691.8x
+location_sequence_kl2,308.3955,0.0188,0.0224,16376.8x
+location_time_kl2,1756.8297,0.0373,0.0313,56088.2x
+unique_location_kl2,455.8010,0.0416,0.0253,17993.6x
+location_frequency_kl2,582.6507,0.0274,0.0185,31497.2x
+location_probability_kl2,453.0276,0.0125,0.0249,36154.1x
+location_proportion_kl2,668.1929,0.0334,0.0342,20010.7x
+home_work,127.1884,0.0175,0.0336,7280.1x
