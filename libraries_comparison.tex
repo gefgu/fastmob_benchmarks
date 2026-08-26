@@ -1,0 +1,56 @@
+\begin{table*}[htbp]
+\centering
+\caption{Comparison of movement data libraries adapted from TrackIntel\cite{TrackintelMartin2023}, focusing on documentation, testing, analysis target, and computational performance. ($\checkmark$ / $\sim$ / x : available / partially available / not available, - : data not provided). \textbf{Abbreviations:} \textbf{PL}: Programming language; \textbf{DS}: Documentation score; \textbf{TC}: Test coverage (* / **: not reported but low / high); \textbf{I/C}: individual (I) / collective (C); \textbf{H/A/O}: human (H), animal (A) and/or object (O); \textbf{MT}: Multi-threaded; \textbf{SO}: SIMD Optimized; \textbf{SNA}: Social network analysis; \textbf{RA}: Road-aware; \textbf{TS}: Trajectory statistics (- / + / ++ : none / basic / rich); \textbf{DFB}: Dataframe-backend (pandas, others). In \textit{italic} are the libraries that are going to be directly compared in this work.
+}
+\vspace{0.2cm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l | l | c c c c c c c c c c c}
+\toprule
+\textbf{Package name} & \textbf{Focus} & \textbf{PL} & \textbf{DS} & \textbf{TC} & \textbf{I/C} & \textbf{H/A/O} & \textbf{MT} & \textbf{SO} & \textbf{SNA} & \textbf{RA} & \textbf{TS} & \textbf{DFB} \\
+\midrule
+
+\textit{Trackintel} \cite{TrackintelMartin2023} & Human mobility analysis & P & 6 & 98\% & I & H & $\sim$ & x & x & x & + & - \\
+\hline
+\textit{Scikit-mobility} \cite{ScikitMobility} & Human mobility analysis & P & 5 & ** & I & H & x & x & x & x & ++ & - \\
+\hline
+\textit{Movingpandas} \cite{movingPandas} & Movement data analysis & P & 6 & 96\% & I & H/A/O & x & x & x & x & ++ & - \\
+\hline
+\textit{PyMove} \cite{PyMove1,PyMove2} & Querying and visualizing trajectories & P & 5 & 85\% & I & H/A/O & $\sim$ & x & x & x & + & - \\
+\hline
+MovinPy & Mobility data analysis & P & 3 & 0 & I & H & - & - & - & - & - & - \\
+\hline
+\textit{HuMobi} \cite{HuMobi} & Human mobility prediction & P & 3 & 0 & I & H & $\checkmark$ & $\sim$ & x & x & + & - \\
+\hline
+\textit{PTRAIL} \cite{haidri2022ptrail} & Parallelization and feature extraction & P & 4 & ** & I & H/A/O & $\checkmark$ & x & x & x & ++ & - \\
+\hline
+\textit{TransBigData} \cite{TransBigData}  & Transportation & P & 5 & 90\% & C & H & x & x & x & $\sim$ & - & - \\
+\hline
+mobilityDB \cite{mobilityDB} & Storing and querying & SQL & 6 & 97\% & I & H/A & $\sim$ & x & x & x & + & - \\
+\hline
+Traja \cite{Traja} & Animal trajectories & P & 6 & 76\% & I & A & $\checkmark$ & $\sim$ & x & x & ++ & - \\
+\hline
+\textit{Tracktable} \cite{Tracktable} & Moving object tracking & P/C++ & 2 & ** & I & O & - & - & x & x & ++ & - \\
+\hline
+MEOS & Spatio-temporal data analysis & C++ & 4 & * & I & H/A/O & x & x & x & x & + & - \\
+\hline
+\textit{MoveTK} \cite{movetk2020} & Computational movement analysis & C++ & - & ** & I/C & H/A/O & x & x & x & x & ++ & - \\
+\hline
+adehabitatLT \cite{adehabitatLT} & Animal habitat & R & 4 & ** & I & A & x & x & x & x & ++ & - \\
+\hline
+moveVis \cite{moveVis} & Visualization & R & 6 & 93\% & I & A & x & x & x & x & - & - \\
+\hline
+\textit{stplanr} \cite{stplanr} & Sustainable transport planning & R & 6 & * & C & H & - & x & x & $\checkmark$ & - & - \\
+\hline
+trajectories & Object tracking and interaction & R & 5 & * & I & O/H/A & x & x & x & x & + & - \\
+\hline
+trackeR \cite{trackeR} & Running and cycling data & R & 6 & 52\% & I & H & x & x & x & x & + & - \\
+\hline
+ArcGIS Pro \cite{EsriArcGISPro} & Spatial data & (P) & - & ** & I/C & O/H/A & - & - & x & $\checkmark$ & ++ & - \\
+\hline
+MobGap \cite{kirk2026mobgap} & Wearable-sensor gait/mobility digital biomarkers & (P) & - & - & I & H & - & - & x & x & ++ & - \\
+\hline
+\textbf{Fastkit-Mobility} & High-performance human mobility analysis & Rust/P & 5 & 79\% & I/C & H & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & ++ & agnostic \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

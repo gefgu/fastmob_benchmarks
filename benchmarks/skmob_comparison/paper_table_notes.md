@@ -1324,3 +1324,74 @@ not Memray) -- not done as part of this session, since it's a
 methodology fix to the shared harness rather than something scoped to
 filling in the Core i7 column, but flagged here so it isn't
 rediscovered from scratch next time a memory number looks implausible.
+## "Reduce preprocessing Arrow memory overlap" (fastmob commit 5a5cb8c, 2026-08-20/21): investigated, root-caused, fixed
+
+fastmob's own commit `5a5cb8c` (landed while this repo was mid-investigation
+of the $^{\S}$ GeoLife-polars-0%-memory-reduction footnote) added
+`_to_arrow_columns()` — one batched `df.select(cols).to_arrow()` conversion
+plus explicit per-column `combine_chunks()` — to `filter`/`compress`/
+`stay_locations`/`cluster`/`segment`/`simplify`, replacing scattered
+individual `df.get_column(col).to_arrow()` calls, plus `del` statements at
+the end of each function. Goal: reduce how many large Arrow arrays are alive
+simultaneously.
+
+**First-pass evaluation (Xeon, GeoLife-full, this repo's harness) found a
+mixed result**, not a clean win: `filter`/`compress` polars RSS-delta memory
+improved (-15.5%/-10.8%) but every case got measurably slower (pandas
+`compress` +73-77%, `stay_locations` +25-55% both backends), and
+`stay_locations` polars RSS-delta memory got *worse* (+18.7-22.8%).
+
+**Deep-dive with `memray` (native traces, true peak allocation instead of
+`/usr/bin/time -v`'s process RSS) overturned the initial memory read almost
+entirely.** Isolating the caller-file change alone (reverting only
+`_compress.py`/`_filter.py`/`_stay_locations.py` via `git show` while still
+importing the *current* `_common.py`) produced a hybrid state that never
+actually shipped, and that hybrid measured ~1.7x higher peak memory
+(1.08-1.11GB) than either the true pre-commit state or the true post-commit
+state (~620-830MB, ~1.08-1.13GB for `stay_locations` specifically) once
+*both* files were reverted together. Root cause of that ~1.7x hybrid
+artifact not chased down further (real and reproducible across repeated
+runs, but not a real before/after state -- flagged, not fixed). With a
+properly matched baseline, **none of the three ops showed a genuine memory
+win from `_to_arrow_columns`** -- memory was flat to slightly worse
+everywhere, and the earlier "`compress` improved 42%" claim reported
+mid-session was itself an artifact of the same mismatched-baseline bug and
+has been retracted.
+
+**What *was* real, confirmed via `cProfile`:** `_to_arrow_columns`
+consistently costs more than the scattered per-column calls it replaced,
+because `df.select(cols).to_arrow()` on a multi-column selection forces an
+internal cross-column `.rechunk()` that a single-column `.to_arrow()` never
+needs (no other column's chunk boundaries to align with), on top of the
+function's own explicit per-column `combine_chunks()`. This is a genuine,
+reproducible cost with no offsetting memory benefit for any of the three ops
+tested.
+
+**Fix applied** (`filter`/`compress`/`stay_locations` only -- `cluster` has
+its own, unrelated, unfixable skmob-OOM problem at GeoLife-full scale, see
+above; `segment`/`simplify` are out of scope, not part of this repo's
+benchmark suite, left as fastmob committed them): dropped
+`_to_arrow_columns` batching entirely, reverted to individual
+`df.get_column(col).to_arrow()` calls, kept the `del`-hygiene idea but
+interleaved each `del` right after that variable's last use instead of one
+block at function end. Evaluated three variants (fully-reverted baseline,
+the committed batched version, this no-batch/early-del version) with
+matched-warmup, isolated-subprocess `memray` + wall-clock measurements
+before picking a winner -- no-batch/early-del matched or beat *both* other
+variants on *every* metric across all three ops. Verified: full correctness
+suite (`tests/correctness`, 1048 passed / 98 skipped / 0 failed) and the
+official 5-iteration Xeon/GeoLife-full harness re-run, both before commit
+`5a5cb8c` was in play and after this fix -- `paper_table.tex`'s
+Preprocessing/GeoLife row Xeon column reflects the fixed numbers (indexed:
+181±78×/295±05×, presorted: 178±67×/292±03×; mem reduction unchanged,
+100%/95% pandas, 0% polars -- fastmob's polars memory dropped for real but
+not below skmob's absolute number for these ops, so the $^{\S}$ footnote
+still applies).
+
+**Lesson for future "reduce Arrow memory overlap"-style work in this repo**:
+validate with `memray` (or equivalent true-allocation profiling) rather than
+`/usr/bin/time -v`'s RSS delta, which this investigation showed disagreeing
+with true peak memory for 2 of 3 ops tested -- and when comparing against a
+"before" state by reverting files via `git show`, revert every file the
+change touched together, not just the one under direct suspicion, or the
+comparison is measuring a hybrid state that never shipped.
