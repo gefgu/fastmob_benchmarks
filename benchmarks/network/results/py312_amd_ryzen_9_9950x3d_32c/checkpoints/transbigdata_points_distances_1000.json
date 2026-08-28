@@ -1,0 +1,11 @@
+{
+  "average_peak_memory_mb": 1.3340167999267578,
+  "average_seconds": 5.010223435005173,
+  "minimum_seconds": 5.010223435005173,
+  "n_connected": 911,
+  "n_pairs": 999,
+  "status": "ok",
+  "times_seconds": [
+    5.010223435005173
+  ]
+}

@@ -1,0 +1,31 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for the three mobility-law fits on YJMob-backed inputs.}
+\label{tab:mobility_laws_benchmark}
+\begin{tabular}{llll}
+\toprule
+\textbf{Law} & \textbf{Size} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} \\
+\midrule
+fit\_daily\_location\_lognormal & 100k & 0.0042 / 3.04 & 0.0038 / 3.03 \\
+fit\_daily\_location\_lognormal & 1M & 0.0272 / 33.59 & 0.0247 / 33.59 \\
+fit\_daily\_location\_lognormal & 10M & 0.3493 / 312.06 & 0.3685 / 312.06 \\
+fit\_daily\_location\_lognormal & 100M & 4.5262 / 2929.08 & 4.7411 / 2929.08 \\
+fit\_daily\_location\_lognormal & full & 4.2380 / 3226.36 & 4.4831 / 3275.36 \\
+fit\_values\_to\_truncated\_powerlaw & 100k & 0.0019 / 2.15 & 0.0020 / 2.15 \\
+fit\_values\_to\_truncated\_powerlaw & 1M & 0.0202 / 19.95 & 0.0192 / 19.95 \\
+fit\_values\_to\_truncated\_powerlaw & 10M & 0.3395 / 154.06 & 0.3396 / 154.06 \\
+fit\_values\_to\_truncated\_powerlaw & 100M & 3.9583 / 1921.65 & 3.9600 / 1921.65 \\
+fit\_values\_to\_truncated\_powerlaw & full & 4.2778 / 2024.27 & 4.4410 / 2024.27 \\
+fit\_visitation\_law & 100k & 0.0224 / 12.22 & 0.0145 / 9.18 \\
+fit\_visitation\_law & 1M & 0.1624 / 114.47 & 0.1136 / 83.97 \\
+fit\_visitation\_law & 10M & 2.3069 / 1365.00 & 1.4632 / 1059.96 \\
+fit\_visitation\_law & 100M & 40.8352 / 12475.38 & 29.8528 / 9424.94 \\
+fit\_visitation\_law & full & 47.9072 / 13372.46 & 35.2728 / 9970.37 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Memory is measured via a separate Memray native-trace invocation. Timings are profiler-free operation-only perf\_counter measurements after input construction and any per-law preparation (H3 tessellation for daily\_lognormal, jump-length extraction for truncated\_powerlaw); only the fit call itself is timed.}
+\end{minipage}
+\end{table}

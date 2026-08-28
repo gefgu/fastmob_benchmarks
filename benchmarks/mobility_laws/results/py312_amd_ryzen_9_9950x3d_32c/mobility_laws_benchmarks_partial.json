@@ -1,0 +1,562 @@
+{
+  "metadata": {
+    "cpu_cores": 32,
+    "cpu_model": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "h3_resolution": 9,
+    "iterations": 3,
+    "memory_method": "memray_native_trace_peak",
+    "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+    "python_version": "3.12.13 (main, Jun 11 2026, 04:03:26) [Clang 22.1.3 ]",
+    "sizes": [
+      100000,
+      1000000,
+      10000000,
+      100000000
+    ],
+    "suite": "mobility_laws",
+    "timestamp_utc": "2026-08-27T18:35:10.881666+00:00",
+    "yjmob_data_path": "/home/gustavo/fastmob_benchmarks/data/raw/yjmob_wgs84_simple.parquet"
+  },
+  "results": [
+    {
+      "average_seconds": 0.004354540569086869,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "100k",
+      "law": "daily_lognormal",
+      "minimum_seconds": 0.004186546895653009,
+      "operation_memray_peak_mb": 3.043182373046875,
+      "reason": null,
+      "rows": 100000,
+      "size": 100000,
+      "status": "ok",
+      "times_seconds": [
+        0.004480150993913412,
+        0.004396923817694187,
+        0.004186546895653009
+      ]
+    },
+    {
+      "average_seconds": 0.004186726951350768,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "100k",
+      "law": "daily_lognormal",
+      "minimum_seconds": 0.0038334790151566267,
+      "operation_memray_peak_mb": 3.029094696044922,
+      "reason": null,
+      "rows": 100000,
+      "size": 100000,
+      "status": "ok",
+      "times_seconds": [
+        0.004322683904320002,
+        0.004404017934575677,
+        0.0038334790151566267
+      ]
+    },
+    {
+      "average_seconds": 0.0021851253695786,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "100k",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 0.0018887310288846493,
+      "operation_memray_peak_mb": 2.1450538635253906,
+      "reason": null,
+      "rows": 75031,
+      "size": 100000,
+      "status": "ok",
+      "times_seconds": [
+        0.0021334849298000336,
+        0.002533160150051117,
+        0.0018887310288846493
+      ]
+    },
+    {
+      "average_seconds": 0.0021674754098057747,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "100k",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 0.002017796039581299,
+      "operation_memray_peak_mb": 2.1450538635253906,
+      "reason": null,
+      "rows": 75031,
+      "size": 100000,
+      "status": "ok",
+      "times_seconds": [
+        0.002103246981278062,
+        0.0023813832085579634,
+        0.002017796039581299
+      ]
+    },
+    {
+      "average_seconds": 0.023698162675524753,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "100k",
+      "law": "visitation_law",
+      "minimum_seconds": 0.02240260294638574,
+      "operation_memray_peak_mb": 12.222740173339844,
+      "reason": null,
+      "rows": 100000,
+      "size": 100000,
+      "status": "ok",
+      "times_seconds": [
+        0.025926256086677313,
+        0.02240260294638574,
+        0.0227656289935112
+      ]
+    },
+    {
+      "average_seconds": 0.014776358691354593,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "100k",
+      "law": "visitation_law",
+      "minimum_seconds": 0.014548441162332892,
+      "operation_memray_peak_mb": 9.177143096923828,
+      "reason": null,
+      "rows": 100000,
+      "size": 100000,
+      "status": "ok",
+      "times_seconds": [
+        0.015039249090477824,
+        0.014548441162332892,
+        0.014741385821253061
+      ]
+    },
+    {
+      "average_seconds": 0.0278663943366458,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "1M",
+      "law": "daily_lognormal",
+      "minimum_seconds": 0.027165578911080956,
+      "operation_memray_peak_mb": 33.588035583496094,
+      "reason": null,
+      "rows": 1000000,
+      "size": 1000000,
+      "status": "ok",
+      "times_seconds": [
+        0.02777165500447154,
+        0.02866194909438491,
+        0.027165578911080956
+      ]
+    },
+    {
+      "average_seconds": 0.02588865098853906,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "1M",
+      "law": "daily_lognormal",
+      "minimum_seconds": 0.024730785051360726,
+      "operation_memray_peak_mb": 33.587955474853516,
+      "reason": null,
+      "rows": 1000000,
+      "size": 1000000,
+      "status": "ok",
+      "times_seconds": [
+        0.024730785051360726,
+        0.02582828002050519,
+        0.027106887893751264
+      ]
+    },
+    {
+      "average_seconds": 0.021154662982250255,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "1M",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 0.02016754588112235,
+      "operation_memray_peak_mb": 19.94571304321289,
+      "reason": null,
+      "rows": 782863,
+      "size": 1000000,
+      "status": "ok",
+      "times_seconds": [
+        0.021313142962753773,
+        0.021983300102874637,
+        0.02016754588112235
+      ]
+    },
+    {
+      "average_seconds": 0.020297778615107138,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "1M",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 0.019225433934479952,
+      "operation_memray_peak_mb": 19.94571304321289,
+      "reason": null,
+      "rows": 782863,
+      "size": 1000000,
+      "status": "ok",
+      "times_seconds": [
+        0.019225433934479952,
+        0.020481198793277144,
+        0.02118670311756432
+      ]
+    },
+    {
+      "average_seconds": 0.17221287467206517,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "1M",
+      "law": "visitation_law",
+      "minimum_seconds": 0.16241592285223305,
+      "operation_memray_peak_mb": 114.47090530395508,
+      "reason": null,
+      "rows": 1000000,
+      "size": 1000000,
+      "status": "ok",
+      "times_seconds": [
+        0.18097234214656055,
+        0.17325035901740193,
+        0.16241592285223305
+      ]
+    },
+    {
+      "average_seconds": 0.11669008992612362,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "1M",
+      "law": "visitation_law",
+      "minimum_seconds": 0.11358072678558528,
+      "operation_memray_peak_mb": 83.9662094116211,
+      "reason": null,
+      "rows": 1000000,
+      "size": 1000000,
+      "status": "ok",
+      "times_seconds": [
+        0.11358072678558528,
+        0.11773917987011373,
+        0.11875036312267184
+      ]
+    },
+    {
+      "average_seconds": 0.3556909974043568,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "10M",
+      "law": "daily_lognormal",
+      "minimum_seconds": 0.34932617214508355,
+      "operation_memray_peak_mb": 312.06151580810547,
+      "reason": null,
+      "rows": 10000000,
+      "size": 10000000,
+      "status": "ok",
+      "times_seconds": [
+        0.36493978602811694,
+        0.34932617214508355,
+        0.3528070340398699
+      ]
+    },
+    {
+      "average_seconds": 0.38326566728452843,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "10M",
+      "law": "daily_lognormal",
+      "minimum_seconds": 0.3684775768779218,
+      "operation_memray_peak_mb": 312.06160736083984,
+      "reason": null,
+      "rows": 10000000,
+      "size": 10000000,
+      "status": "ok",
+      "times_seconds": [
+        0.39532981300726533,
+        0.3859896119683981,
+        0.3684775768779218
+      ]
+    },
+    {
+      "average_seconds": 0.3419266795584311,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "10M",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 0.3394831388723105,
+      "operation_memray_peak_mb": 154.0617561340332,
+      "reason": null,
+      "rows": 7869701,
+      "size": 10000000,
+      "status": "ok",
+      "times_seconds": [
+        0.3438434638082981,
+        0.3424534359946847,
+        0.3394831388723105
+      ]
+    },
+    {
+      "average_seconds": 0.34341724154849845,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "10M",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 0.3396473899483681,
+      "operation_memray_peak_mb": 154.0617561340332,
+      "reason": null,
+      "rows": 7869701,
+      "size": 10000000,
+      "status": "ok",
+      "times_seconds": [
+        0.34711531084030867,
+        0.3434890238568187,
+        0.3396473899483681
+      ]
+    },
+    {
+      "average_seconds": 2.3196413779320815,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "10M",
+      "law": "visitation_law",
+      "minimum_seconds": 2.306850725086406,
+      "operation_memray_peak_mb": 1365.0026626586914,
+      "reason": null,
+      "rows": 10000000,
+      "size": 10000000,
+      "status": "ok",
+      "times_seconds": [
+        2.333765969844535,
+        2.306850725086406,
+        2.318307438865304
+      ]
+    },
+    {
+      "average_seconds": 1.4762985797133297,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "10M",
+      "law": "visitation_law",
+      "minimum_seconds": 1.4631688559893519,
+      "operation_memray_peak_mb": 1059.9630813598633,
+      "reason": null,
+      "rows": 10000000,
+      "size": 10000000,
+      "status": "ok",
+      "times_seconds": [
+        1.4829540480859578,
+        1.4827728350646794,
+        1.4631688559893519
+      ]
+    },
+    {
+      "average_seconds": 4.622793563020726,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "100M",
+      "law": "daily_lognormal",
+      "minimum_seconds": 4.5261900399345905,
+      "operation_memray_peak_mb": 2929.0845222473145,
+      "reason": null,
+      "rows": 100000000,
+      "size": 100000000,
+      "status": "ok",
+      "times_seconds": [
+        4.675544202094898,
+        4.66664644703269,
+        4.5261900399345905
+      ]
+    },
+    {
+      "average_seconds": 4.770475630648434,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "100M",
+      "law": "daily_lognormal",
+      "minimum_seconds": 4.7411223580129445,
+      "operation_memray_peak_mb": 2929.084442138672,
+      "reason": null,
+      "rows": 100000000,
+      "size": 100000000,
+      "status": "ok",
+      "times_seconds": [
+        4.814314732095227,
+        4.7411223580129445,
+        4.755989801837131
+      ]
+    },
+    {
+      "average_seconds": 4.003346205378572,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "100M",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 3.958273361902684,
+      "operation_memray_peak_mb": 1921.6537818908691,
+      "reason": null,
+      "rows": 78438169,
+      "size": 100000000,
+      "status": "ok",
+      "times_seconds": [
+        4.087336905067787,
+        3.964428349165246,
+        3.958273361902684
+      ]
+    },
+    {
+      "average_seconds": 4.0028077769093215,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "100M",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 3.9599840159062296,
+      "operation_memray_peak_mb": 1921.6537818908691,
+      "reason": null,
+      "rows": 78438169,
+      "size": 100000000,
+      "status": "ok",
+      "times_seconds": [
+        4.02438627788797,
+        3.9599840159062296,
+        4.024053036933765
+      ]
+    },
+    {
+      "average_seconds": 41.27385798733061,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "100M",
+      "law": "visitation_law",
+      "minimum_seconds": 40.83516240399331,
+      "operation_memray_peak_mb": 12475.377277374268,
+      "reason": null,
+      "rows": 100000000,
+      "size": 100000000,
+      "status": "ok",
+      "times_seconds": [
+        40.83516240399331,
+        41.45705797406845,
+        41.52935358393006
+      ]
+    },
+    {
+      "average_seconds": 29.97568922000937,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "100M",
+      "law": "visitation_law",
+      "minimum_seconds": 29.852788703050464,
+      "operation_memray_peak_mb": 9424.943130493164,
+      "reason": null,
+      "rows": 100000000,
+      "size": 100000000,
+      "status": "ok",
+      "times_seconds": [
+        29.852788703050464,
+        29.899475526064634,
+        30.174803430913016
+      ]
+    },
+    {
+      "average_seconds": 4.282083757299309,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "full",
+      "law": "daily_lognormal",
+      "minimum_seconds": 4.237973993876949,
+      "operation_memray_peak_mb": 3226.3576498031616,
+      "reason": null,
+      "rows": 111535175,
+      "size": -1,
+      "status": "ok",
+      "times_seconds": [
+        4.237973993876949,
+        4.356481917900965,
+        4.251795360120013
+      ]
+    },
+    {
+      "average_seconds": 4.506897601376598,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "full",
+      "law": "daily_lognormal",
+      "minimum_seconds": 4.483105594990775,
+      "operation_memray_peak_mb": 3275.357752799988,
+      "reason": null,
+      "rows": 111535175,
+      "size": -1,
+      "status": "ok",
+      "times_seconds": [
+        4.531295580090955,
+        4.483105594990775,
+        4.506291629048064
+      ]
+    },
+    {
+      "average_seconds": 4.293656244020288,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "full",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 4.277774336049333,
+      "operation_memray_peak_mb": 2024.2651557922363,
+      "reason": null,
+      "rows": 87404488,
+      "size": -1,
+      "status": "ok",
+      "times_seconds": [
+        4.277774336049333,
+        4.312317173928022,
+        4.290877222083509
+      ]
+    },
+    {
+      "average_seconds": 4.447747498440246,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "full",
+      "law": "truncated_powerlaw",
+      "minimum_seconds": 4.441046674037352,
+      "operation_memray_peak_mb": 2024.2651557922363,
+      "reason": null,
+      "rows": 87404488,
+      "size": -1,
+      "status": "ok",
+      "times_seconds": [
+        4.441046674037352,
+        4.452812303090468,
+        4.449383518192917
+      ]
+    },
+    {
+      "average_seconds": 48.09379270734886,
+      "backend": "pandas",
+      "iterations_completed": 3,
+      "label": "full",
+      "law": "visitation_law",
+      "minimum_seconds": 47.90717999706976,
+      "operation_memray_peak_mb": 13372.455142974854,
+      "reason": null,
+      "rows": 111535175,
+      "size": -1,
+      "status": "ok",
+      "times_seconds": [
+        47.90717999706976,
+        48.112745478982106,
+        48.26145264599472
+      ]
+    },
+    {
+      "average_seconds": 35.52013288500408,
+      "backend": "polars",
+      "iterations_completed": 3,
+      "label": "full",
+      "law": "visitation_law",
+      "minimum_seconds": 35.272771946154535,
+      "operation_memray_peak_mb": 9970.36971282959,
+      "reason": null,
+      "rows": 111535175,
+      "size": -1,
+      "status": "ok",
+      "times_seconds": [
+        35.272771946154535,
+        35.321889034006745,
+        35.96573767485097
+      ]
+    }
+  ]
+}

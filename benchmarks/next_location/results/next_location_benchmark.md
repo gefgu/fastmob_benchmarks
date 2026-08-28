@@ -12,67 +12,67 @@
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 0.31468 | 0.28585 | 898137.8 | ok |
-| fastmob-pandas | predict | 0.02070 | 0.02051 | 12515833.9 | ok |
-| fastmob-polars | fit | 0.31865 | 0.26142 | 982089.6 | ok |
-| fastmob-polars | predict | 0.02031 | 0.01999 | 12845534.4 | ok |
-| humobi | fit | 0.22734 | 0.22107 | 1161308.5 | ok |
-| humobi | predict | 0.10305 | 0.09530 | 2694109.3 | ok |
+| fastmob-pandas | fit | 0.05091 | 0.04927 | 5211281.3 | ok |
+| fastmob-pandas | predict | 0.00094 | 0.00088 | 291383821.7 | ok |
+| fastmob-polars | fit | 0.03639 | 0.03277 | 7835105.1 | ok |
+| fastmob-polars | predict | 0.00080 | 0.00059 | 431991395.1 | ok |
+| humobi | fit | 0.07344 | 0.06961 | 3688030.8 | ok |
+| humobi | predict | 0.04002 | 0.03949 | 6501975.9 | ok |
 
 ### Tier: n2000 (754,087 rows, 1,831 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 0.89401 | 0.74242 | 1015718.9 | ok |
-| fastmob-pandas | predict | 0.06339 | 0.06266 | 12035196.8 | ok |
-| fastmob-polars | fit | 0.94836 | 0.76477 | 986033.6 | ok |
-| fastmob-polars | predict | 0.05765 | 0.05724 | 13173857.8 | ok |
-| humobi | fit | 0.56334 | 0.47036 | 1603194.2 | ok |
-| humobi | predict | 0.29600 | 0.29389 | 2565856.3 | ok |
+| fastmob-pandas | fit | 0.13973 | 0.12345 | 6108171.4 | ok |
+| fastmob-pandas | predict | 0.00215 | 0.00206 | 366045831.0 | ok |
+| fastmob-polars | fit | 0.10524 | 0.09271 | 8133939.3 | ok |
+| fastmob-polars | predict | 0.00168 | 0.00148 | 507741828.1 | ok |
+| humobi | fit | 0.21623 | 0.20737 | 3636395.0 | ok |
+| humobi | predict | 0.11767 | 0.11739 | 6423831.2 | ok |
 
 ### Tier: n2757_1M (1,000,306 rows, 2,533 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 0.82484 | 0.78660 | 1271689.6 | ok |
-| fastmob-pandas | predict | 0.04969 | 0.04933 | 20276533.0 | ok |
-| fastmob-polars | fit | 1.25453 | 1.11969 | 893375.1 | ok |
-| fastmob-polars | predict | 0.07375 | 0.07348 | 13612899.8 | ok |
-| humobi | fit | 0.60700 | 0.57983 | 1725169.4 | ok |
-| humobi | predict | 0.37022 | 0.36920 | 2709403.9 | ok |
+| fastmob-pandas | fit | 0.18467 | 0.16594 | 6028113.0 | ok |
+| fastmob-pandas | predict | 0.00281 | 0.00270 | 370839842.5 | ok |
+| fastmob-polars | fit | 0.14133 | 0.12286 | 8141816.3 | ok |
+| fastmob-polars | predict | 0.00231 | 0.00202 | 495519916.5 | ok |
+| humobi | fit | 0.29348 | 0.27040 | 3699398.9 | ok |
+| humobi | predict | 0.15438 | 0.15283 | 6545290.1 | ok |
 
 ### Tier: n8000 (2,165,896 rows, 7,152 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 2.52088 | 2.00617 | 1079614.7 | ok |
-| fastmob-pandas | predict | 0.16270 | 0.16227 | 13347607.8 | ok |
-| fastmob-polars | fit | 1.71418 | 1.56098 | 1387522.6 | ok |
-| fastmob-polars | predict | 0.15703 | 0.15417 | 14048738.3 | ok |
-| humobi | fit | 1.32643 | 1.27169 | 1703159.5 | ok |
-| humobi | predict | 0.78255 | 0.78019 | 2776098.7 | ok |
+| fastmob-pandas | fit | 0.38472 | 0.33968 | 6376241.6 | ok |
+| fastmob-pandas | predict | 0.00888 | 0.00832 | 260331709.1 | ok |
+| fastmob-polars | fit | 0.27696 | 0.24454 | 8856987.8 | ok |
+| fastmob-polars | predict | 0.00709 | 0.00668 | 324432332.5 | ok |
+| humobi | fit | 0.64679 | 0.59769 | 3623762.4 | ok |
+| humobi | predict | 0.31695 | 0.31656 | 6842015.9 | ok |
 
 ### Tier: n20000 (3,678,290 rows, 17,236 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 2.80425 | 2.51517 | 1462442.6 | ok |
-| fastmob-pandas | predict | 0.32383 | 0.32209 | 11420107.2 | ok |
-| fastmob-polars | fit | 3.26750 | 3.10201 | 1185776.8 | ok |
-| fastmob-polars | predict | 0.20431 | 0.20351 | 18074431.5 | ok |
-| humobi | fit | 2.24685 | 2.20257 | 1669999.9 | ok |
-| humobi | predict | 1.44514 | 1.44259 | 2549785.6 | ok |
+| fastmob-pandas | fit | 0.61461 | 0.54319 | 6771585.4 | ok |
+| fastmob-pandas | predict | 0.02330 | 0.02289 | 160704622.6 | ok |
+| fastmob-polars | fit | 0.45626 | 0.40981 | 8975647.5 | ok |
+| fastmob-polars | predict | 0.01939 | 0.01934 | 190159843.8 | ok |
+| humobi | fit | 1.13270 | 1.10364 | 3332881.6 | ok |
+| humobi | predict | 0.55556 | 0.55331 | 6647806.9 | ok |
 
 ### Tier: full (4,730,428 rows, 39,058 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 3.91245 | 3.74127 | 1264391.7 | ok |
-| fastmob-pandas | predict | 0.35682 | 0.35216 | 13432450.4 | ok |
-| fastmob-polars | fit | 4.31053 | 3.83846 | 1232376.5 | ok |
-| fastmob-polars | predict | 0.45012 | 0.33842 | 13978077.9 | ok |
-| humobi | fit | 2.96808 | 2.86199 | 1652842.9 | ok |
-| humobi | predict | 2.35100 | 2.34863 | 2014123.1 | ok |
+| fastmob-pandas | fit | 0.87312 | 0.81638 | 5794375.5 | ok |
+| fastmob-pandas | predict | 0.05166 | 0.05148 | 91886262.2 | ok |
+| fastmob-polars | fit | 0.62115 | 0.54725 | 8643992.2 | ok |
+| fastmob-polars | predict | 0.04376 | 0.04355 | 108610165.6 | ok |
+| humobi | fit | 1.45651 | 1.37723 | 3434740.3 | ok |
+| humobi | predict | 0.87379 | 0.86546 | 5465774.7 | ok |
 
 ## YJMob100K (tiered by row count, up to 100M rows): order=2, by tier
 
@@ -80,73 +80,73 @@
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 0.08329 | 0.06482 | 1542674.6 | ok |
-| fastmob-pandas | predict | 0.00477 | 0.00464 | 21575187.0 | ok |
-| fastmob-polars | fit | 0.07680 | 0.06347 | 1575574.7 | ok |
-| fastmob-polars | predict | 0.00284 | 0.00274 | 36540001.3 | ok |
-| humobi | fit | 0.06830 | 0.06718 | 1488619.7 | ok |
-| humobi | predict | 0.01288 | 0.01277 | 7829190.9 | ok |
+| fastmob-pandas | fit | 0.01152 | 0.01053 | 9496370.6 | ok |
+| fastmob-pandas | predict | 0.00054 | 0.00051 | 195668263.3 | ok |
+| fastmob-polars | fit | 0.00981 | 0.00976 | 10247146.8 | ok |
+| fastmob-polars | predict | 0.00047 | 0.00034 | 296093555.0 | ok |
+| humobi | fit | 0.03206 | 0.03063 | 3264676.8 | ok |
+| humobi | predict | 0.00546 | 0.00545 | 18336421.4 | ok |
 
 ### Tier: yjmob1M (1,000,000 rows, 815 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 0.69336 | 0.51088 | 1957424.0 | ok |
-| fastmob-pandas | predict | 0.01794 | 0.01752 | 57076785.9 | ok |
-| fastmob-polars | fit | 0.77323 | 0.56688 | 1764035.3 | ok |
-| fastmob-polars | predict | 0.01685 | 0.01630 | 61370050.8 | ok |
-| humobi | fit | 0.70423 | 0.68490 | 1460068.8 | ok |
-| humobi | predict | 0.13382 | 0.13292 | 7523126.2 | ok |
+| fastmob-pandas | fit | 0.07320 | 0.05902 | 16942470.6 | ok |
+| fastmob-pandas | predict | 0.00132 | 0.00124 | 808180713.2 | ok |
+| fastmob-polars | fit | 0.06657 | 0.05411 | 18480760.3 | ok |
+| fastmob-polars | predict | 0.00108 | 0.00083 | 1200782848.2 | ok |
+| humobi | fit | 0.32222 | 0.30831 | 3243518.4 | ok |
+| humobi | predict | 0.05412 | 0.05387 | 18561370.2 | ok |
 
 ### Tier: yjmob10M (10,000,000 rows, 8,386 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 4.31776 | 3.70457 | 2699369.6 | ok |
-| fastmob-pandas | predict | 0.10365 | 0.10282 | 97259215.3 | ok |
-| fastmob-polars | fit | 4.39355 | 3.68107 | 2716599.6 | ok |
-| fastmob-polars | predict | 0.10077 | 0.10069 | 99312734.4 | ok |
-| humobi | fit | 7.22927 | 6.89896 | 1449493.0 | ok |
-| humobi | predict | 1.27073 | 1.26557 | 7901606.4 | ok |
+| fastmob-pandas | fit | 0.78359 | 0.65889 | 15176988.8 | ok |
+| fastmob-pandas | predict | 0.01421 | 0.01333 | 750231223.4 | ok |
+| fastmob-polars | fit | 0.60746 | 0.48118 | 20782133.4 | ok |
+| fastmob-polars | predict | 0.01102 | 0.00935 | 1069310361.3 | ok |
+| humobi | fit | 3.39983 | 3.12409 | 3200936.6 | ok |
+| humobi | predict | 0.55697 | 0.55556 | 18000004.8 | ok |
 
 ### Tier: yjmob100M (100,000,000 rows, 88,532 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 44.39354 | 35.89115 | 2786202.0 | ok |
-| fastmob-pandas | predict | 1.03848 | 1.01506 | 98516216.8 | ok |
-| fastmob-polars | fit | — | — | — | not run |
-| fastmob-polars | predict | — | — | — | not run |
-| humobi | fit | 77.66110 | 74.69415 | 1338792.9 | ok |
-| humobi | predict | 13.92066 | 13.89411 | 7197294.7 | ok |
+| fastmob-pandas | fit | 7.75092 | 6.54405 | 15281063.8 | ok |
+| fastmob-pandas | predict | 0.14658 | 0.14623 | 683848553.1 | ok |
+| fastmob-polars | fit | 5.99406 | 4.73452 | 21121452.3 | ok |
+| fastmob-polars | predict | 0.12093 | 0.11976 | 834966569.7 | ok |
+| humobi | fit | 35.83823 | 33.24398 | 3008063.3 | ok |
+| humobi | predict | 5.38480 | 5.36795 | 18629096.2 | ok |
 
 ### Tier: yjmobfull (111,535,175 rows, 100,000 users)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | fit | 47.92571 | 39.68228 | 2810705.1 | ok |
-| fastmob-pandas | predict | 1.15138 | 1.12957 | 98741269.1 | ok |
-| fastmob-polars | fit | 47.57785 | 39.70512 | 2809088.1 | ok |
-| fastmob-polars | predict | 1.10167 | 1.08299 | 102987671.8 | ok |
-| humobi | fit | 86.60281 | 83.79565 | 1331037.7 | ok |
-| humobi | predict | 15.05516 | 15.01484 | 7428331.3 | ok |
+| fastmob-pandas | fit | 8.60623 | 7.29897 | 15280947.2 | ok |
+| fastmob-pandas | predict | 0.16266 | 0.16151 | 690592359.0 | ok |
+| fastmob-polars | fit | 6.71208 | 5.31559 | 20982655.5 | ok |
+| fastmob-polars | predict | 0.13749 | 0.13684 | 815108896.7 | ok |
+| humobi | fit | 40.24021 | 37.87996 | 2944437.1 | ok |
+| humobi | predict | 6.39183 | 6.38605 | 17465443.9 | ok |
 
 ## Secondary sweep: order 1/2/3 at the Brightkite n8000 tier
 
 | Library | Order | Stage | Avg (s) | Min (s) | Status |
 |---|---:|---|---:|---:|---|
-| fastmob-pandas | 1 | fit | 1.83751 | 1.66600 | ok |
-| fastmob-pandas | 1 | predict | 0.15954 | 0.15173 | ok |
-| fastmob-polars | 1 | fit | 1.98527 | 1.45114 | ok |
-| fastmob-polars | 1 | predict | 0.15828 | 0.15805 | ok |
-| humobi | 1 | fit | 1.27423 | 1.26938 | ok |
-| humobi | 1 | predict | 0.52918 | 0.52783 | ok |
-| fastmob-pandas | 3 | fit | 2.06503 | 1.53237 | ok |
-| fastmob-pandas | 3 | predict | 0.11497 | 0.11470 | ok |
-| fastmob-polars | 3 | fit | 2.15637 | 1.93551 | ok |
-| fastmob-polars | 3 | predict | 0.14218 | 0.10725 | ok |
-| humobi | 3 | fit | 1.37178 | 1.32785 | ok |
-| humobi | 3 | predict | 1.04277 | 1.03955 | ok |
+| fastmob-pandas | 1 | fit | 0.35982 | 0.32776 | ok |
+| fastmob-pandas | 1 | predict | 0.00757 | 0.00727 | ok |
+| fastmob-polars | 1 | fit | 0.25616 | 0.24832 | ok |
+| fastmob-polars | 1 | predict | 0.00641 | 0.00577 | ok |
+| humobi | 1 | fit | 0.56628 | 0.54057 | ok |
+| humobi | 1 | predict | 0.19950 | 0.19930 | ok |
+| fastmob-pandas | 3 | fit | 0.40697 | 0.33652 | ok |
+| fastmob-pandas | 3 | predict | 0.00829 | 0.00777 | ok |
+| fastmob-polars | 3 | fit | 0.30171 | 0.25044 | ok |
+| fastmob-polars | 3 | predict | 0.00769 | 0.00647 | ok |
+| humobi | 3 | fit | 0.65410 | 0.62275 | ok |
+| humobi | 3 | predict | 0.44212 | 0.44143 | ok |
 
 ## Notes
 

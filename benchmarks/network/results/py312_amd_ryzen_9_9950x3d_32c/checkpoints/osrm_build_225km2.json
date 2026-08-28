@@ -1,0 +1,4 @@
+{
+  "reason": "FileNotFoundError: [Errno 2] No such file or directory: '/home/gustavo/fastmob_benchmarks/benchmarks/network/cache/osm/bbox_225km2.osm.pbf'",
+  "status": "error"
+}
