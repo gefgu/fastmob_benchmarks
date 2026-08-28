@@ -61,16 +61,6 @@ def main():
     parser.add_argument("--order", type=int, default=2)
     parser.add_argument("--backend", choices=["pandas", "polars"], default="pandas")
     parser.add_argument("--iterations", type=int, default=3)
-    parser.add_argument(
-        "--parallel-factorize",
-        action="store_true",
-        help=(
-            "Use NextLocationPredictor.fit()'s experimental parallel (rayon "
-            "build+merge+remap) location-ID factorization path instead of the "
-            "default sequential one -- see fastmob/models/next_location.py's "
-            "fit() docstring."
-        ),
-    )
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "results" / "raw")
     args = parser.parse_args()
 
@@ -81,8 +71,7 @@ def main():
     n_users = df["user"].n_unique() if args.backend == "polars" else df["user"].nunique()
     print(
         f"Loaded {n_rows:,} rows / {n_users:,} eligible users (order={args.order}) "
-        f"for tier '{args.label}' (backend={args.backend}, "
-        f"parallel_factorize={args.parallel_factorize})"
+        f"for tier '{args.label}' (backend={args.backend})"
     )
 
     stages: dict[str, dict] = {}
@@ -96,7 +85,6 @@ def main():
             location_col="location_id",
             uid_col="user",
             started_at_col=None,
-            parallel_factorize=args.parallel_factorize,
         )
 
     print("Stage: fit")
@@ -119,12 +107,10 @@ def main():
             "n_rows": n_rows,
             "n_users": int(n_users),
             "iterations": args.iterations,
-            "parallel_factorize": args.parallel_factorize,
         },
         "stages": stages,
     }
-    suffix = "_parfact" if args.parallel_factorize else ""
-    output_path = args.output_dir / f"fastmob_{args.backend}_order{args.order}_{args.label}{suffix}.json"
+    output_path = args.output_dir / f"fastmob_{args.backend}_order{args.order}_{args.label}.json"
     write_json(payload, output_path)
     print(f"\nWrote {output_path}")
 

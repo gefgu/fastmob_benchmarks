@@ -170,7 +170,7 @@ def load_case_input(case: Case, args: argparse.Namespace) -> Any:
 def motif_callable() -> tuple[Any, dict[str, Any]]:
     from fastmob.measures.individual.motifs import daily_motifs
 
-    return daily_motifs, {"presorted": True}
+    return daily_motifs, {}
 
 
 def run_child(args: argparse.Namespace) -> int:
