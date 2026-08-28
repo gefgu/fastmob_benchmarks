@@ -247,6 +247,8 @@ def run_fastmob_build_child(bbox_tier: str) -> int:
     worth the extra minutes-per-tier cost), reported as a single combined
     figure -- see the table footnote.
     """
+    import pyarrow.parquet as pq
+
     from fastmob.network import RoadNetwork
     from fastmob.network.builder import fetch_road_network
 
@@ -254,9 +256,10 @@ def run_fastmob_build_child(bbox_tier: str) -> int:
     try:
         fetch_seconds = ch_prep_seconds = None
         n_nodes = n_edges = None
+        built_nodes_df = built_edges_df = None
 
         def call():
-            nonlocal fetch_seconds, ch_prep_seconds, n_nodes, n_edges
+            nonlocal fetch_seconds, ch_prep_seconds, n_nodes, n_edges, built_nodes_df, built_edges_df
             t0 = time.perf_counter()
             nodes_df, edges_df = fetch_road_network(min_lon, min_lat, max_lon, max_lat, OVERTURE_RELEASE)
             t1 = time.perf_counter()
@@ -264,9 +267,18 @@ def run_fastmob_build_child(bbox_tier: str) -> int:
             t2 = time.perf_counter()
             fetch_seconds, ch_prep_seconds = t1 - t0, t2 - t1
             n_nodes, n_edges = len(nodes_df), len(edges_df)
+            built_nodes_df, built_edges_df = nodes_df, edges_df
             return network
 
         peak_mb = _memray_peak_mb(call)
+        if bbox_tier == POINT_NETWORK_TIER:
+            # fastmob_points/transbigdata_points read this cache directly
+            # (_load_point_network) rather than re-fetching from Overture --
+            # write it once here, after all timed/memray stages, so it
+            # doesn't skew this case's own measurements.
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            pq.write_table(built_nodes_df, CACHE_DIR / f"nodes_{bbox_tier}.parquet")
+            pq.write_table(built_edges_df, CACHE_DIR / f"edges_{bbox_tier}.parquet")
         emit_child_result(
             {
                 "status": "ok",
@@ -668,28 +680,35 @@ def run_suite(args: argparse.Namespace) -> int:
             print(f"[{idx}/{len(cases)}] reused {case.key}", flush=True)
             continue
 
-        if case.kind == "stplanr_points" and not routed_started:
-            print("preparing + starting osrm-routed for point-scaling stplanr cases ...", flush=True)
-            routed.prepare()
-            routed.start()
-            routed_started = True
-
         print(f"[{idx}/{len(cases)}] starting {case.key}", flush=True)
         start = time.perf_counter()
-        if case.kind == "fastmob_build":
-            result = run_fastmob_subprocess(["--child-mode", "fastmob_build", "--bbox-tier", case.op_or_tier], timeout=case.timeout)
-        elif case.kind == "osrm_build":
-            result = run_fastmob_subprocess(["--child-mode", "osrm_build", "--bbox-tier", case.op_or_tier], timeout=case.timeout)
-        elif case.kind == "fastmob_points":
-            result = run_fastmob_subprocess(
-                ["--child-mode", "fastmob_points", "--operation", case.op_or_tier, "--n", str(case.n)], timeout=case.timeout
-            )
-        elif case.kind == "transbigdata_points":
-            result = run_transbigdata_subprocess(case.op_or_tier, case.n, timeout=case.timeout)
-        elif case.kind == "stplanr_points":
-            result = run_stplanr_points_child(case.op_or_tier, case.n, routed.port)
-        else:
-            raise ValueError(case.kind)
+        try:
+            if case.kind == "stplanr_points" and not routed_started:
+                print("preparing + starting osrm-routed for point-scaling stplanr cases ...", flush=True)
+                routed.prepare()
+                routed.start()
+                routed_started = True
+
+            if case.kind == "fastmob_build":
+                result = run_fastmob_subprocess(["--child-mode", "fastmob_build", "--bbox-tier", case.op_or_tier], timeout=case.timeout)
+            elif case.kind == "osrm_build":
+                result = run_fastmob_subprocess(["--child-mode", "osrm_build", "--bbox-tier", case.op_or_tier], timeout=case.timeout)
+            elif case.kind == "fastmob_points":
+                result = run_fastmob_subprocess(
+                    ["--child-mode", "fastmob_points", "--operation", case.op_or_tier, "--n", str(case.n)], timeout=case.timeout
+                )
+            elif case.kind == "transbigdata_points":
+                result = run_transbigdata_subprocess(case.op_or_tier, case.n, timeout=case.timeout)
+            elif case.kind == "stplanr_points":
+                result = run_stplanr_points_child(case.op_or_tier, case.n, routed.port)
+            else:
+                raise ValueError(case.kind)
+        except (Exception, SystemExit) as exc:
+            # A missing local dependency (Docker daemon access, stplanr's conda/R env, ...)
+            # must not abort the whole sweep -- record it like any other per-case failure so
+            # already-checkpointed cases survive; deleting just the error checkpoints and
+            # rerunning (checkpoints are skipped unless --rerun) fills in the rest later.
+            result = {"status": "error", "reason": str(exc)}
         elapsed = time.perf_counter() - start
         print(f"  finished {case.key}: {result.get('status')} after {elapsed:.1f}s", flush=True)
         atomic_write_json(result, checkpoint_path)

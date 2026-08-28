@@ -7,7 +7,7 @@ trackintel returns a single new object per stage rather than an updated-input tu
 
     pfs.generate_staypoints(...)              -> sp
     sp.create_activity_flag(...)              -> sp_activity      (adds 'activity')
-    sp_activity.generate_locations(...)       -> (locs, sp_loc)    (adds 'location_id', keeps 'activity')
+    sp_activity.generate_user_locations(...)  -> (locs, sp_loc)    (adds 'location_id', keeps 'activity')
     pfs.generate_triplegs(sp, ...)            -> tpls
     tpls.generate_trips(sp_loc, ...)          -> trips             (needs sp's 'activity' col)
     trips.generate_tours(sp_loc)              -> tours             (needs sp's 'location_id' + 'staypoint_id')
@@ -79,7 +79,7 @@ def run_pipeline(pfs, iterations: int) -> dict:
     sp_activity, stages["create_activity_flag"] = run_timed_stage(stage_activity_flag, iterations=iterations)
 
     def stage_locations():
-        return sp_activity.generate_locations(epsilon_km=EPSILON_KM, min_samples=MIN_SAMPLES, agg_level="user")
+        return sp_activity.generate_user_locations(epsilon_km=EPSILON_KM, min_samples=MIN_SAMPLES)
 
     print("Stage: generate_locations")
     (locs, sp_loc), stages["generate_locations"] = run_timed_stage(stage_locations, iterations=iterations)

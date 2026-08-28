@@ -1757,6 +1757,64 @@ gathered) is preserved in this session's transcript, not exported to a
 separate JSON -- the two checkpoint files' `reason` fields carry the
 essential numbers for anyone auditing this later.
 
+## Mem. Reduc. cells for Measures Coll. still used pre-fix numbers (2026-08-26)
+
+Caught by inspection, not flagged by any test: the two paragraphs above
+document the `_prepare_trajectory` fix's effect on
+`random_location_entropy`/`uncorrelated_location_entropy`/
+`visits_per_time_unit` and claim "those numbers already reflect the fix" for
+`paper_table.tex`'s Measures Coll. Mem. Reduc. cells -- but that claim was
+wrong for two of the four affected cells:
+
+- **Measures Coll./4M-record (n=6), pandas**: still showed `-04$\pm$60%`,
+  i.e. the exact pre-fix mean computed from 524.3/575.5/370.4 (pre-fix
+  pandas heap for the three ops), not the post-fix 402.3/453.4/251.8. The
+  fix was applied to the *source*, and its effect was measured and written
+  up in prose, but the arithmetic feeding this specific table cell was never
+  redone.
+- **Measures Coll./GeoLife (n=4), pandas**: same issue for
+  `visits_per_time_unit`'s contribution -- still used the pre-fix
+  2301.6MB heap reading, not a post-fix one, because a post-fix GeoLife-full
+  memray run for this op had never actually been executed (unlike the
+  Brightkite-4M side, which was remeasured and documented).
+
+Fixed by finally doing what the writeup already implied was done:
+
+1. Reran `random_location_entropy`/`uncorrelated_location_entropy`/
+   `visits_per_time_unit` at Brightkite-4M scale, pandas + polars, via
+   `benchmarks/measures/run_table_benchmarks.py --child-mode memray`
+   directly (no need for the scratchpad driver for a single-op rerun).
+   Pandas confirmed identical to the previously-documented post-fix numbers
+   (402.28/453.40/251.77MB). **Polars came back different from the
+   previously-documented post-fix numbers** (76.01/23.00/0.001MB now, vs.
+   71.0/37.0/0.001MB documented above) -- polars memray peak-heap for these
+   two entropy ops apparently has real run-to-run variance (consistent with
+   this file's earlier-flagged "polars persistent thread-pool/arena" open
+   question), so the freshly-measured numbers are treated as current source
+   of truth, not the earlier snapshot; if a third measurement lands
+   somewhere else again, that variance itself (not just the point value) is
+   worth writing up properly.
+2. Ran `visits_per_time_unit` at GeoLife-full scale for the first time
+   post-fix, pandas + polars, same harness/flag. Pandas: **1565.82MB**
+   (vs. skmob's 1921.73MB -- now a genuine 18.5% reduction, not the
+   pre-fix -19.8%). Polars: 0.00104MB, unchanged (negligible either way).
+
+Recomputed means/SDs (reduction $= 1 - \text{fastmob}/\text{skmob}$, same
+skmob denominators as before -- skmob wasn't touched by the fix, so its
+numbers stand):
+
+| Row | Pandas: before -> after | Polars: before -> after |
+|---|---|---|
+| Measures Coll./4M-record (n=6) | -04$\pm$60% -> **11$\pm$59%** | 93$\pm$13% -> **91$\pm$13%** (moved because of the polars variance in point 1, not the fix itself) |
+| Measures Coll./GeoLife (n=4) | 23$\pm$46% -> **32$\pm$37%** | 86$\pm$17% -> 86$\pm$17% (unchanged -- `visits_per_time_unit` polars was already ~0MB pre-fix) |
+
+`paper_table.tex` and `paper_table_cleaned.tex` updated accordingly. The
+practical upshot the user was after: **the -4% cell is gone** -- with the
+fix's actual effect correctly folded in, fastmob pandas now reduces memory
+on every Measures Collective op except `visits_per_location` (see the
+already-documented, not-fixed-this-session string-groupby cause above), so
+both rows' pandas means are now positive.
+
 ## Core i7 GeoLife entropy timeout fix (2026-08-25/26): same problem, this machine's own numbers
 
 Same diagnosis as the Xeon session directly above (not re-derived --

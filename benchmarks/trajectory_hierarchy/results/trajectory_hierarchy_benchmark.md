@@ -8,92 +8,92 @@ Positionfixes -> Staypoints -> Triplegs -> Trips -> Tours (+ Locations), timed p
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | generate_staypoints | 0.15147 | 0.13538 | 10749888.9 | ok |
-| fastmob-pandas | create_activity_flag | 0.00435 | 0.00432 | 336941799.3 | ok |
-| fastmob-pandas | generate_locations | 0.02147 | 0.02115 | 68810690.3 | ok |
-| fastmob-pandas | generate_triplegs | 0.59081 | 0.57945 | 2511563.9 | ok |
-| fastmob-pandas | generate_trips | 0.01353 | 0.01311 | 110999679.6 | ok |
-| fastmob-pandas | generate_tours | 0.01590 | 0.01581 | 92030735.9 | ok |
-| fastmob-polars | generate_staypoints | 0.14741 | 0.12098 | 12028979.5 | ok |
-| fastmob-polars | create_activity_flag | 0.00305 | 0.00299 | 487368681.7 | ok |
-| fastmob-polars | generate_locations | 0.02122 | 0.01603 | 90778970.8 | ok |
-| fastmob-polars | generate_triplegs | 0.47812 | 0.46843 | 3106780.2 | ok |
-| fastmob-polars | generate_trips | 0.01389 | 0.01348 | 107937156.0 | ok |
-| fastmob-polars | generate_tours | 0.01180 | 0.01112 | 130852204.0 | ok |
-| trackintel | generate_staypoints | 17.68442 | 17.53261 | 83006.3 | ok |
-| trackintel | create_activity_flag | 0.00028 | 0.00023 | 6302395026.6 | ok |
-| trackintel | generate_locations | 0.03850 | 0.03757 | 38733319.9 | ok |
-| trackintel | generate_triplegs | 13.27425 | 13.16521 | 110542.7 | ok |
-| trackintel | generate_trips | 0.87178 | 0.86710 | 1678375.5 | ok |
-| trackintel | generate_tours | 0.37137 | 0.36514 | 3985687.1 | ok |
+| fastmob-pandas | generate_staypoints | 0.03082 | 0.02971 | 48976778.2 | ok |
+| fastmob-pandas | create_activity_flag | 0.00089 | 0.00085 | 1701273646.1 | ok |
+| fastmob-pandas | generate_locations | 0.00481 | 0.00459 | 317361778.2 | ok |
+| fastmob-pandas | generate_triplegs | 0.28854 | 0.28518 | 5103150.6 | ok |
+| fastmob-pandas | generate_trips | 0.00466 | 0.00461 | 315625441.0 | ok |
+| fastmob-pandas | generate_tours | 0.00483 | 0.00477 | 304859069.7 | ok |
+| fastmob-polars | generate_staypoints | 0.03756 | 0.03732 | 38999097.7 | ok |
+| fastmob-polars | create_activity_flag | 0.00029 | 0.00027 | 5453403957.1 | ok |
+| fastmob-polars | generate_locations | 0.00240 | 0.00230 | 633342701.3 | ok |
+| fastmob-polars | generate_triplegs | 0.14780 | 0.14303 | 10175023.4 | ok |
+| fastmob-polars | generate_trips | 0.00304 | 0.00272 | 534302459.1 | ok |
+| fastmob-polars | generate_tours | 0.00217 | 0.00201 | 724630684.1 | ok |
+| trackintel | generate_staypoints | 5.24264 | 5.17080 | 281448.9 | ok |
+| trackintel | create_activity_flag | 0.00010 | 0.00008 | 18872058236.6 | ok |
+| trackintel | generate_locations | 0.01462 | 0.01451 | 100281769.4 | ok |
+| trackintel | generate_triplegs | 5.04486 | 5.03367 | 289116.4 | ok |
+| trackintel | generate_trips | 0.26602 | 0.26402 | 5512122.1 | ok |
+| trackintel | generate_tours | 0.11926 | 0.11898 | 12231646.3 | ok |
 
 ## Tier: n20 (4,997,092 positionfixes)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | generate_staypoints | 0.41239 | 0.36677 | 13624737.2 | ok |
-| fastmob-pandas | create_activity_flag | 0.00317 | 0.00312 | 1600641940.5 | ok |
-| fastmob-pandas | generate_locations | 0.04490 | 0.03389 | 147446236.4 | ok |
-| fastmob-pandas | generate_triplegs | 2.73587 | 2.42869 | 2057528.6 | ok |
-| fastmob-pandas | generate_trips | 0.01399 | 0.01334 | 374448696.6 | ok |
-| fastmob-pandas | generate_tours | 0.01611 | 0.01572 | 317790582.3 | ok |
-| fastmob-polars | generate_staypoints | 0.28620 | 0.27121 | 18425467.2 | ok |
-| fastmob-polars | create_activity_flag | 0.00080 | 0.00076 | 6601753461.3 | ok |
-| fastmob-polars | generate_locations | 0.03111 | 0.02800 | 178473799.0 | ok |
-| fastmob-polars | generate_triplegs | 1.37350 | 1.28777 | 3880427.5 | ok |
-| fastmob-polars | generate_trips | 0.01499 | 0.01469 | 340180522.8 | ok |
-| fastmob-polars | generate_tours | 0.01148 | 0.01026 | 486892482.1 | ok |
-| trackintel | generate_staypoints | 67.47613 | 67.35855 | 74186.5 | ok |
-| trackintel | create_activity_flag | 0.00026 | 0.00021 | 23829709172.9 | ok |
-| trackintel | generate_locations | 0.07879 | 0.07691 | 64974096.4 | ok |
-| trackintel | generate_triplegs | 48.75018 | 48.45245 | 103133.9 | ok |
-| trackintel | generate_trips | 1.71057 | 1.68044 | 2973687.5 | ok |
+| fastmob-pandas | generate_staypoints | 0.13855 | 0.13498 | 37022464.7 | ok |
+| fastmob-pandas | create_activity_flag | 0.00086 | 0.00084 | 5940920247.9 | ok |
+| fastmob-pandas | generate_locations | 0.00488 | 0.00459 | 1088838641.4 | ok |
+| fastmob-pandas | generate_triplegs | 1.70821 | 1.68603 | 2963820.9 | ok |
+| fastmob-pandas | generate_trips | 0.00552 | 0.00524 | 953705746.6 | ok |
+| fastmob-pandas | generate_tours | 0.00494 | 0.00491 | 1017992289.8 | ok |
+| fastmob-polars | generate_staypoints | 0.11395 | 0.11249 | 44424521.5 | ok |
+| fastmob-polars | create_activity_flag | 0.00051 | 0.00031 | 16140221618.1 | ok |
+| fastmob-polars | generate_locations | 0.00248 | 0.00244 | 2047766195.8 | ok |
+| fastmob-polars | generate_triplegs | 0.51965 | 0.50919 | 9813775.3 | ok |
+| fastmob-polars | generate_trips | 0.00446 | 0.00418 | 1194988540.8 | ok |
+| fastmob-polars | generate_tours | 0.00257 | 0.00252 | 1980575019.6 | ok |
+| trackintel | generate_staypoints | 20.64149 | 20.62360 | 242299.7 | ok |
+| trackintel | create_activity_flag | 0.00012 | 0.00008 | 64265449914.1 | ok |
+| trackintel | generate_locations | 0.02855 | 0.02839 | 176043452.9 | ok |
+| trackintel | generate_triplegs | 19.19429 | 19.02194 | 262701.5 | ok |
+| trackintel | generate_trips | 0.54336 | 0.54282 | 9205799.0 | ok |
 | trackintel | generate_tours | — | — | — | error |
 
 ## Tier: n60 (11,601,490 positionfixes)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | generate_staypoints | 0.67640 | 0.63073 | 18393743.1 | ok |
-| fastmob-pandas | create_activity_flag | 0.00311 | 0.00309 | 3760232391.7 | ok |
-| fastmob-pandas | generate_locations | 0.08194 | 0.07010 | 165502539.3 | ok |
-| fastmob-pandas | generate_triplegs | 5.73829 | 5.67582 | 2044018.9 | ok |
-| fastmob-pandas | generate_trips | 0.01732 | 0.01685 | 688320948.4 | ok |
-| fastmob-pandas | generate_tours | 0.01722 | 0.01690 | 686551380.9 | ok |
-| fastmob-polars | generate_staypoints | 0.52074 | 0.50766 | 22852721.1 | ok |
-| fastmob-polars | create_activity_flag | 0.00129 | 0.00089 | 13053730202.5 | ok |
-| fastmob-polars | generate_locations | 0.09508 | 0.09250 | 125421785.0 | ok |
-| fastmob-polars | generate_triplegs | 2.67022 | 2.59606 | 4468886.0 | ok |
-| fastmob-polars | generate_trips | 0.02752 | 0.02696 | 430333966.6 | ok |
-| fastmob-polars | generate_tours | 0.01678 | 0.01647 | 704548617.3 | ok |
-| trackintel | generate_staypoints | 142.72337 | 142.72337 | 81286.6 | ok |
-| trackintel | create_activity_flag | 0.00035 | 0.00035 | 33410008069.5 | ok |
-| trackintel | generate_locations | 0.18439 | 0.18439 | 62919042.6 | ok |
-| trackintel | generate_triplegs | 109.47105 | 109.47105 | 105977.7 | ok |
-| trackintel | generate_trips | 3.54452 | 3.54452 | 3273082.4 | ok |
+| fastmob-pandas | generate_staypoints | 0.28329 | 0.28053 | 41355265.8 | ok |
+| fastmob-pandas | create_activity_flag | 0.00089 | 0.00086 | 13489224065.3 | ok |
+| fastmob-pandas | generate_locations | 0.00516 | 0.00510 | 2273009876.8 | ok |
+| fastmob-pandas | generate_triplegs | 4.21216 | 4.16255 | 2787112.1 | ok |
+| fastmob-pandas | generate_trips | 0.00803 | 0.00783 | 1481951332.3 | ok |
+| fastmob-pandas | generate_tours | 0.00562 | 0.00560 | 2073378897.4 | ok |
+| fastmob-polars | generate_staypoints | 0.22341 | 0.21859 | 53073175.8 | ok |
+| fastmob-polars | create_activity_flag | 0.00041 | 0.00032 | 36197439806.5 | ok |
+| fastmob-polars | generate_locations | 0.00344 | 0.00318 | 3645954738.1 | ok |
+| fastmob-polars | generate_triplegs | 1.23399 | 1.21232 | 9569695.8 | ok |
+| fastmob-polars | generate_trips | 0.00913 | 0.00889 | 1305092762.7 | ok |
+| fastmob-polars | generate_tours | 0.00446 | 0.00440 | 2639231767.9 | ok |
+| trackintel | generate_staypoints | 44.01696 | 44.01696 | 263568.7 | ok |
+| trackintel | create_activity_flag | 0.00015 | 0.00015 | 76955897460.4 | ok |
+| trackintel | generate_locations | 0.06664 | 0.06664 | 174094423.9 | ok |
+| trackintel | generate_triplegs | 42.13003 | 42.13003 | 275373.4 | ok |
+| trackintel | generate_trips | 1.06745 | 1.06745 | 10868448.2 | ok |
 | trackintel | generate_tours | — | — | — | error |
 
 ## Tier: full (24,876,978 positionfixes)
 
 | Library | Stage | Avg (s) | Min (s) | Rows/sec (min) | Status |
 |---|---|---:|---:|---:|---|
-| fastmob-pandas | generate_staypoints | 1.30545 | 1.22527 | 20303314.0 | ok |
-| fastmob-pandas | create_activity_flag | 0.00331 | 0.00328 | 7583827432.4 | ok |
-| fastmob-pandas | generate_locations | 0.14780 | 0.14710 | 169114733.1 | ok |
-| fastmob-pandas | generate_triplegs | 12.35507 | 11.88505 | 2093132.1 | ok |
-| fastmob-pandas | generate_trips | 0.02087 | 0.02047 | 1215483998.3 | ok |
-| fastmob-pandas | generate_tours | 0.01794 | 0.01775 | 1401774267.6 | ok |
-| fastmob-polars | generate_staypoints | 1.07716 | 1.00993 | 24632376.3 | ok |
-| fastmob-polars | create_activity_flag | 0.00216 | 0.00178 | 14018666870.6 | ok |
-| fastmob-polars | generate_locations | 0.20526 | 0.20280 | 122669308.7 | ok |
-| fastmob-polars | generate_triplegs | 5.35920 | 5.26250 | 4727220.4 | ok |
-| fastmob-polars | generate_trips | 0.04213 | 0.04163 | 597589227.3 | ok |
-| fastmob-polars | generate_tours | 0.02202 | 0.02195 | 1133446767.3 | ok |
-| trackintel | generate_staypoints | 329.64043 | 329.64043 | 75467.0 | ok |
-| trackintel | create_activity_flag | 0.00037 | 0.00037 | 67247258667.2 | ok |
-| trackintel | generate_locations | 0.40962 | 0.40962 | 60732215.4 | ok |
-| trackintel | generate_triplegs | 233.81690 | 233.81690 | 106395.1 | ok |
-| trackintel | generate_trips | 7.65768 | 7.65768 | 3248632.1 | ok |
+| fastmob-pandas | generate_staypoints | 0.58460 | 0.58282 | 42683515.3 | ok |
+| fastmob-pandas | create_activity_flag | 0.00088 | 0.00085 | 29079963903.3 | ok |
+| fastmob-pandas | generate_locations | 0.00581 | 0.00551 | 4511597051.2 | ok |
+| fastmob-pandas | generate_triplegs | 9.13248 | 9.07612 | 2740927.6 | ok |
+| fastmob-pandas | generate_trips | 0.01054 | 0.01040 | 2392693279.7 | ok |
+| fastmob-pandas | generate_tours | 0.00636 | 0.00627 | 3970102743.1 | ok |
+| fastmob-polars | generate_staypoints | 0.44720 | 0.44493 | 55911834.6 | ok |
+| fastmob-polars | create_activity_flag | 0.00049 | 0.00038 | 66264376357.5 | ok |
+| fastmob-polars | generate_locations | 0.00383 | 0.00351 | 7089993157.5 | ok |
+| fastmob-polars | generate_triplegs | 2.62896 | 2.61341 | 9518972.3 | ok |
+| fastmob-polars | generate_trips | 0.01504 | 0.01432 | 1736559556.9 | ok |
+| fastmob-polars | generate_tours | 0.00619 | 0.00573 | 4338758324.7 | ok |
+| trackintel | generate_staypoints | 98.65492 | 98.65492 | 252161.5 | ok |
+| trackintel | create_activity_flag | 0.00016 | 0.00016 | 153442219496.8 | ok |
+| trackintel | generate_locations | 0.13979 | 0.13979 | 177955308.9 | ok |
+| trackintel | generate_triplegs | 90.08843 | 90.08843 | 276139.5 | ok |
+| trackintel | generate_trips | 2.32794 | 2.32794 | 10686249.6 | ok |
 | trackintel | generate_tours | — | — | — | error |
 
 ## Notes
