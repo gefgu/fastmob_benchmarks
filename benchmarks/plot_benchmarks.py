@@ -30,6 +30,11 @@ SUITES = (
     "network", "generative_models", "privacy", "trajectory_hierarchy",
     "jump_lengths", "next_location",
 )
+ARCHIVED_MEASURE_LIBRARIES = {"humobi", "movingpandas", "ptrail", "trackintel", "tracktable", "transbigdata"}
+MEASURE_LIBRARY_PALETTE = (
+    "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9",
+    "#F0E442", "#332288", "#AA4499", "#117733", "#882255", "#44AA99",
+)
 MEMORY_FIELDS = ("average_peak_memory_mb", "operation_memray_peak_mb", "operation_memory_mb", "average_peak_memory")
 CONTEXT_KEYS = {
     "library", "backend", "operation", "name", "benchmark", "algorithm", "stage", "size", "rows",
@@ -99,7 +104,16 @@ def load_json_rows(path: Path, root: Path) -> list[dict[str, Any]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     meta = _metadata(payload if isinstance(payload, dict) else {}, root)
     rows: list[dict[str, Any]] = []
-    _walk_json(payload, {}, meta, path, rows)
+    context: dict[str, Any] = {}
+    if "checkpoints_pre_u32_migration_20260814" in path.parts:
+        # These archived files contain the child result directly rather than
+        # the aggregate payload, so recover the operation identity from the
+        # stable checkpoint filename.
+        parts = path.stem.split("_")
+        if len(parts) >= 3 and parts[0] == "measures":
+            context["library"] = parts[1]
+            context["name"] = "_".join(parts[2:])
+    _walk_json(payload, context, meta, path, rows)
     return rows
 
 
@@ -128,7 +142,12 @@ def files_for_root(root: Path, suite: str) -> list[Path]:
         allowed_suffixes = (".json", ".csv")
         if not path.is_file() or path.suffix not in allowed_suffixes or "recovered" in path.parts or "partial" in path.name or "invocations" in path.name:
             continue
-        if any(part.startswith("checkpoint") for part in path.parts):
+        archive_measure = (
+            "checkpoints_pre_u32_migration_20260814" in path.parts
+            and path.stem.startswith("measures_")
+            and path.stem.split("_")[1] in ARCHIVED_MEASURE_LIBRARIES
+        )
+        if any(part.startswith("checkpoint") for part in path.parts) and not archive_measure:
             continue
         paths.append(path)
     return sorted(paths)
@@ -293,6 +312,148 @@ def plot_preprocessing_largest_case(rows: list[dict[str, Any]], output: Path, me
     return True
 
 
+MEASURES_GROUPS = {
+    "individual": (
+        ("Trajectory and location", ("distance_straight_line", "home_location", "work_location", "jump_lengths", "k_radius_of_gyration", "radius_of_gyration", "max_distance_from_home", "maximum_distance", "number_of_locations", "number_of_visits", "waiting_times")),
+        ("Ranking and network", ("location_frequency", "frequency_rank", "recency_rank", "individual_mobility_network")),
+        ("Entropy and profiling", ("random_entropy", "real_entropy", "uncorrelated_entropy", "trajectory_entropy", "trajectory_predictability", "diversity", "regularity", "exploration_profiling", "intermittance_and_degree_of_return", "compute_profiles")),
+        ("Activity", ("activity_transition_matrix", "daily_activity_distribution", "visit_purpose_distribution")),
+    ),
+    "collective": (
+        ("Collective measures", ("mean_square_displacement", "visits_per_location", "homes_per_location", "visits_per_time_unit", "random_location_entropy", "uncorrelated_location_entropy")),
+        ("OD and spatial measures", ("od_matrix", "od_metrics_per_area", "mean_area_volume")),
+    ),
+}
+
+
+def _measure_label(operation: str) -> str:
+    return operation.replace("_", " ").title()
+
+
+def _measure_series(row: dict[str, Any]) -> str:
+    backend = f" {row['backend']}" if row.get("backend") else ""
+    return f"{row['cpu']} / {row['library']}{backend}"
+
+
+def _measure_cpu_label(row: dict[str, Any]) -> str:
+    cpu = str(row.get("cpu", "")).lower()
+    if "ryzen" in cpu:
+        return "Ryzen"
+    if "core i7" in cpu or "i7-" in cpu:
+        return "Core i7"
+    if "xeon" in cpu:
+        return "Xeon"
+    return str(row.get("cpu", "Other CPU"))
+
+
+def _measure_library_label(row: dict[str, Any]) -> str:
+    backend = f" {row['backend']}" if row.get("backend") else ""
+    return f"{row['library']}{backend}"
+
+
+def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric: str, kind: str) -> bool:
+    """Plot comparable individual or collective measures at their largest cases."""
+    rows = [row for row in rows if row.get(metric) is not None]
+    comparable = {row["operation"] for row in rows if row.get("library") not in ("fastmob", "unknown library")}
+    rows = [row for row in rows if row["operation"] in comparable]
+    if not rows:
+        return False
+
+    largest: dict[tuple[str, str, str], tuple[int, float]] = {}
+    for row in rows:
+        key = (row["cpu"], _measure_series(row), row["operation"])
+        largest[key] = max(largest.get(key, (0, -1)), _scale_rank(row["scale"]))
+    rows = [
+        row for row in rows
+        if _scale_rank(row["scale"]) == largest[(row["cpu"], _measure_series(row), row["operation"])]
+    ]
+
+    _, plt = import_matplotlib()
+    present = {row["operation"] for row in rows}
+    groups = tuple((title, tuple(operation for operation in operations if operation in present)) for title, operations in MEASURES_GROUPS[kind])
+    groups = tuple(group for group in groups if group[1])
+    if not groups:
+        return False
+
+    grouped_values: dict[tuple[str, str], list[float]] = defaultdict(list)
+    grouped_errors: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for row in rows:
+        key = (row["operation"], _measure_series(row))
+        grouped_values[key].append(row[metric])
+        error = row.get("error" if metric == "runtime" else "memory_error")
+        if error is not None:
+            grouped_errors[key].append(error)
+
+    values: dict[tuple[str, str], float] = {}
+    errors: dict[tuple[str, str], float] = {}
+    for key, samples in grouped_values.items():
+        values[key] = sum(samples) / len(samples)
+        if len(samples) > 1:
+            mean = values[key]
+            errors[key] = math.sqrt(sum((value - mean) ** 2 for value in samples) / (len(samples) - 1))
+        else:
+            errors[key] = grouped_errors[key][0] if grouped_errors[key] else 0.0
+
+    series_order = sorted({series for _, series in grouped_values})
+    series_info = {
+        _measure_series(row): (_measure_library_label(row), _measure_cpu_label(row))
+        for row in rows
+    }
+    library_order = sorted({library for library, _ in series_info.values()})
+    preferred_cpus = ("Ryzen", "Core i7", "Xeon")
+    cpu_order = [cpu for cpu in preferred_cpus if cpu in {cpu for _, cpu in series_info.values()}]
+    cpu_order.extend(sorted({cpu for _, cpu in series_info.values()} - set(cpu_order)))
+    library_colors = {library: MEASURE_LIBRARY_PALETTE[index] for index, library in enumerate(library_order)}
+    cpu_markers = {"Xeon": "o", "Ryzen": "^", "Core i7": "s"}
+    for cpu in cpu_order:
+        cpu_markers.setdefault(cpu, "D")
+    if kind == "individual" and len(groups) == 3:
+        figure = plt.figure(figsize=(15, 12))
+        grid = figure.add_gridspec(2, 2)
+        axes = [
+            figure.add_subplot(grid[:, 0]),
+            figure.add_subplot(grid[0, 1]),
+            figure.add_subplot(grid[1, 1]),
+        ]
+    else:
+        figure, axes_grid = plt.subplots(len(groups), 1, figsize=(15, max(6, 4.2 * len(groups))), squeeze=False)
+        axes = list(axes_grid.flat)
+    for axis, (group_title, operations) in zip(axes, groups):
+        y = [position * 1.7 for position in range(len(operations))]
+        marker_spacing = 0.18
+        for index, series in enumerate(series_order):
+            library, cpu = series_info[series]
+            axis.errorbar(
+                [values.get((operation, series), float("nan")) for operation in operations],
+                [position + (index - (len(series_order) - 1) / 2) * marker_spacing for position in y],
+                xerr=[errors.get((operation, series), 0.0) for operation in operations],
+                fmt=cpu_markers[cpu], linestyle="none", markersize=5,
+                markerfacecolor=library_colors[library], markeredgecolor="black",
+                ecolor=library_colors[library], elinewidth=1, capsize=3,
+            )
+        axis.set_xscale("log")
+        axis.set_ylabel("Measure", fontsize=12)
+        axis.set_title(group_title, fontsize=15)
+        axis.grid(axis="x", which="both", alpha=0.25)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
+        axis.set_xlabel("Runtime (seconds, logarithmic scale)" if metric == "runtime" else "Peak memory (MB, logarithmic scale)", fontsize=11)
+        axis.set_yticks(y)
+        axis.set_yticklabels([_measure_label(operation) for operation in operations])
+        axis.invert_yaxis()
+
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
+
+    library_handles = [Patch(facecolor=library_colors[library], edgecolor="black", label=library) for library in library_order]
+    cpu_handles = [Line2D([], [], color="black", marker=cpu_markers[cpu], markerfacecolor="white", markeredgecolor="black", linestyle="none", label=cpu) for cpu in cpu_order]
+    figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 0.965), ncol=min(5, len(library_handles)), fontsize=8, title="Library", title_fontsize=9)
+    figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 0.965), ncol=len(cpu_handles), fontsize=8, title="CPU", title_fontsize=9)
+    figure.suptitle(f"Measures {kind} metrics", fontsize=20, y=1.02)
+    save_figure(figure, output, plt)
+    return True
+
+
 def suite_roots(suite: str) -> list[Path]:
     return [path for path in Path(ROOT / "benchmarks" / suite / "results").iterdir() if path.is_dir()]
 
@@ -315,8 +476,12 @@ def main(argv: list[str] | None = None) -> int:
         rows = load_rows(suite, roots)
         output_dir = args.output_dir or (ROOT / "benchmarks" / suite / "results")
         special_preprocessing = suite == "preprocessing" and args.preprocessing_largest_case
+        special_measures = suite == "measures"
         if args.metric in ("runtime", "both"):
-            if special_preprocessing:
+            if special_measures:
+                plot_measures_largest_case(rows, output_dir / "measures_individual_runtime_comparison.pdf", "runtime", "individual")
+                plot_measures_largest_case(rows, output_dir / "measures_collective_runtime_comparison.pdf", "runtime", "collective")
+            elif special_preprocessing:
                 plot_preprocessing_largest_case(rows, output_dir / "preprocessing_runtime_largest_case_comparison.pdf", "runtime")
             else:
                 plot_rows(rows, output_dir / f"{suite}_runtime_comparison.pdf", "runtime", f"{suite.replace('_', ' ').title()} runtime comparison")

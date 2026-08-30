@@ -45,6 +45,17 @@ table from checkpoint data, pull `average_seconds`; when using `hyperfine`,
 its default reported figure is already the mean, so no change is needed for
 MoveTK-style measurements.
 
+## Measures plot legend encoding
+
+The measures runtime figures use separate dot encodings for library/backend
+and CPU architecture. Each library/backend gets a unique color from the
+dedicated comprehensive measures palette; `fastmob pandas` and `fastmob
+polars` are distinct entries. CPU architecture is encoded independently with
+markers: `Xeon` is a circle, `Ryzen` is a triangle, and `Core i7` is a square.
+Keep separate `Library` and `CPU` legends beside one another, and use these
+compact architecture labels instead of full CPU model names. Error bars show
+the timing variation.
+
 ## Never run more than one fastmob benchmark process at a time, system-wide
 
 fastmob timing measurements are sensitive to CPU contention in a way skmob's
@@ -131,22 +142,27 @@ it is not enough to look at whichever `run_table_benchmarks.py` results
 directory is in front of you. Two ways this has already caused a missed gap
 (caught 2026-08-30 while auditing Ryzen/Core i7):
 
-- **MoveTK is a separate C++/hyperfine suite, not a `--case-libraries`
-  choice.** `benchmarks/outliers/movetk_cpp/`, `benchmarks/simplify/movetk_cpp/`,
-  and `benchmarks/jump_lengths/movetk_cpp/` are built and run by hand via
-  each directory's own `build.sh`/`run_hyperfine.sh` — they never appear
-  just because a Python table runner ran, and it is easy to draft a
-  Ryzen/i7 catch-up plan that never mentions them. As of 2026-08-30 MoveTK
-  has only ever been run on the Xeon host, into an unlabeled flat
-  `results/raw/` (no per-CPU directory, unlike suites driven by the Python
-  runners). Explicitly check these three `movetk_cpp/` directories on every
-  multi-CPU audit, not just the suite you're already looking at. Coverage
-  is also partial on Xeon itself: `benchmarks/outliers/movetk_cpp/`
-  deliberately excludes `smart_greedy` (see the comment at the top of its
-  `run_hyperfine.sh` — didn't finish in 5+ minutes at 100k rows);
-  `benchmarks/simplify/movetk_cpp/` only ever measured `douglas_peucker` —
-  `chan_chin`/`imai_iri` are built by `build.sh` but no `run_hyperfine.sh`
-  exists to run them, an unexplained gap independent of the CPU question.
+- **MoveTK is a separate C++ suite, not a `--case-libraries` choice.**
+  `benchmarks/outliers/movetk_cpp/`, `benchmarks/simplify/movetk_cpp/`, and
+  `benchmarks/jump_lengths/movetk_cpp/` are built and run by hand via each
+  directory's own `build.sh`/`run_benchmarks.py` — they never appear just
+  because a Python table runner ran, and it is easy to draft a Ryzen/i7
+  catch-up plan that never mentions them. Explicitly check these three
+  `movetk_cpp/` directories on every multi-CPU audit, not just the suite
+  you're already looking at. As of 2026-08-30, `outliers/movetk_cpp` and
+  `simplify/movetk_cpp` are complete and properly per-CPU-labeled
+  (`results/intel_xeon_silver_4316_40c/`) **on Xeon only** — Ryzen and
+  Core i7 have never run either. Their measurement method changed that
+  same day too: the old `run_hyperfine.sh` scripts were replaced by
+  `run_benchmarks.py` (GNU `/usr/bin/time -v`, averaged over 3 runs,
+  matching this repo's standard methodology instead of hyperfine's); the
+  old flat, unlabeled `results/raw/` directories are kept for historical
+  reference but no longer get new data. `simplify/movetk_cpp`'s
+  `chan_chin`/`imai_iri` gap (built by `build.sh` but previously never run
+  by anything) is also closed as of the same date — see its
+  `results_notes.md` for the actual numbers and comparison to fastmob.
+  `jump_lengths/movetk_cpp` was not touched by this pass and may still
+  have the same kind of gaps; check it independently.
 - **A `results/` directory existing is not proof a suite is per-CPU
   labeled.** Several suites predate the per-CPU directory convention
   (`py313_intel_xeon_silver_4316_40c`-style) and still write to a flat,
