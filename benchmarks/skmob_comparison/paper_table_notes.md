@@ -1254,7 +1254,8 @@ the per-attack memory reduction columns in `paper_table_functions.md`
 as "pending" rather than fabricating or omitting them silently -- if the
 two remaining skmob memory JSONs (`skmob_privacy_memory_prebuilt_tdf.json`,
 `skmob_privacy_memory_sorted_prebuilt_tdf.json`) ever land in
-`benchmarks/privacy/results/py312_x86_64/`, that table can be finished
+`benchmarks/privacy/results/py312_intel_core_i7_10700_16c/` (renamed from
+`py312_x86_64` to match every other suite's i7 directory), that table can be finished
 from the already-present fastmob memory files with no new fastmob work
 needed. The manual skmob rerun process was left running in the
 background rather than killed (harmless to leave alone; killing it

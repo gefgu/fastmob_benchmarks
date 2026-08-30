@@ -21,6 +21,7 @@ import math
 import os
 import platform
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -559,7 +560,7 @@ TIME_BIN = Path("/usr/bin/time")
 MAX_RSS_RE = re.compile(r"Maximum resident set size \(kbytes\): (\d+)")
 
 
-def run_stplanr_points_child(operation: str, n: int, port: int) -> dict[str, Any]:
+def run_stplanr_points_child(operation: str, n: int, port: int, *, timeout: float) -> dict[str, Any]:
     import csv as csv_mod
 
     points = _geolife_points_in_bbox(POINT_NETWORK_TIER, n)
@@ -579,7 +580,26 @@ def run_stplanr_points_child(operation: str, n: int, port: int) -> dict[str, Any
             str(TIME_BIN), "-v", str(stplanr_rscript()), str(NET_DIR / "compute_stplanr.R"),
             operation, osrm_server, pairs_csv,
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        # `/usr/bin/time -v <Rscript>` forks Rscript as a *child* of `time`
+        # rather than exec-replacing itself, and Rscript in turn forks the
+        # actual R exec -- a plain subprocess.run(timeout=...)/Popen.kill()
+        # only signals the top-level `time` process, orphaning the R process
+        # underneath it still running (and still hammering the OSRM server
+        # with requests) after the "timeout" is reported. Confirmed: after a
+        # batch of these timeouts, `ps` showed multiple live orphaned R
+        # processes still open against localhost:5050 long after their
+        # parent was supposedly killed -- plausibly what wedges the *next*
+        # case's freshly restarted OSRM server almost immediately. Running
+        # the whole `time`+R tree in its own process group and killing the
+        # group (not just the one process) on timeout avoids that.
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            proc.communicate()
+            return {"status": "timeout", "reason": f"exceeded {timeout}s"}
+        proc.stdout, proc.stderr = stdout, stderr
         r_result = {}
         for line in proc.stdout.splitlines():
             if line.startswith("__FASTMOB_NETWORK_STPLANR_RESULT__="):
@@ -683,8 +703,15 @@ def run_suite(args: argparse.Namespace) -> int:
         print(f"[{idx}/{len(cases)}] starting {case.key}", flush=True)
         start = time.perf_counter()
         try:
-            if case.kind == "stplanr_points" and not routed_started:
-                print("preparing + starting osrm-routed for point-scaling stplanr cases ...", flush=True)
+            if case.kind == "stplanr_points":
+                # Restart osrm-routed fresh before every case, not once for the whole
+                # batch: a single pathological query can wedge the server (it stops
+                # responding to *all* requests, not just the one that triggered it --
+                # confirmed by `curl` hanging against a container Docker still reports
+                # "Up") and every case after that one then times out too, cascading
+                # one bad case into the rest of the sweep. restart() is cheap (~2s to
+                # rebuild the container; the underlying .osrm graph is already built).
+                print(f"preparing + (re)starting osrm-routed for {case.key} ...", flush=True)
                 routed.prepare()
                 routed.start()
                 routed_started = True
@@ -700,7 +727,7 @@ def run_suite(args: argparse.Namespace) -> int:
             elif case.kind == "transbigdata_points":
                 result = run_transbigdata_subprocess(case.op_or_tier, case.n, timeout=case.timeout)
             elif case.kind == "stplanr_points":
-                result = run_stplanr_points_child(case.op_or_tier, case.n, routed.port)
+                result = run_stplanr_points_child(case.op_or_tier, case.n, routed.port, timeout=case.timeout)
             else:
                 raise ValueError(case.kind)
         except (Exception, SystemExit) as exc:
@@ -943,7 +970,11 @@ def write_latex_table(path: Path, rows: list[dict[str, str]]) -> None:
             r"\begin{minipage}{\linewidth}",
             r"\vspace{1ex}",
             r"\footnotesize{\textit{Note:} Each data cell is \texttt{time (s) / peak memory (MB)}; \texttt{n/a} = the "
-            r"competitor has no equivalent capability, not a failed run. Build Road Network is split into two stages "
+            r"competitor has no equivalent capability, not a failed run; \texttt{timeout} = the case exceeded its "
+            r"900s budget (a real, host-specific result -- e.g.\ a locally Dockerized OSRM server occasionally "
+            r"stops responding entirely partway through a 10{,}000-query batch on some hosts) and is excluded from "
+            r"any extrapolation basis for larger tiers rather than silently omitted. Build Road Network is split "
+            r"into two stages "
             r"so the timing is precise about what's actually being compared: \textbf{Fetch/Extract} is "
             r"\texttt{fetch\_road\_network} for fastmob (a live Overture Maps S3 query -- network-I/O-bound, and at "
             r"these bbox sizes its cost is dominated by that network round trip rather than by data volume) vs.\ "

@@ -1,0 +1,18 @@
+{
+  "average_seconds": 0.00460265576839447,
+  "backend": "polars",
+  "iterations_completed": 3,
+  "label": "100k",
+  "law": "truncated_powerlaw",
+  "minimum_seconds": 0.0036325603723526,
+  "operation_memray_peak_mb": 2.1450538635253906,
+  "reason": null,
+  "rows": 75031,
+  "size": 100000,
+  "status": "ok",
+  "times_seconds": [
+    0.0036325603723526,
+    0.005119367502629757,
+    0.005056039430201054
+  ]
+}
