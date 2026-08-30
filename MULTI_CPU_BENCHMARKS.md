@@ -136,3 +136,42 @@ limit, or non-comparable operation.
 
 For detailed per-suite methodology, use the suite README or module docstring
 as the authoritative source; this file is the navigation and campaign plan.
+
+## CPU/library plots
+
+After benchmark results have been collected, generate the cross-CPU plots with
+the shared plotting entry point:
+
+```bash
+python3 benchmarks/plot_benchmarks.py --suite all --metric both
+```
+
+Each suite discovers its machine-specific result directories and writes
+`<suite>_runtime_comparison.pdf` and, where measured memory data exists,
+`<suite>_memory_comparison.pdf` under that suite's `results/` directory. Bars
+are grouped by the CPU model/architecture recorded in the result metadata and
+by library/backend (for example, fastmob-pandas and fastmob-polars). Runtime
+uses the recorded average seconds; memory uses the suite's existing peak or
+operation-memory metric. Both y-axes are logarithmic.
+
+Plots can be regenerated for selected CPUs without rerunning benchmarks:
+
+```bash
+python3 benchmarks/plot_benchmarks.py --suite privacy \
+  --results-root benchmarks/privacy/results/py313_intel_xeon_silver_4316_40c_repeat30 \
+  --results-root benchmarks/privacy/results/py312_amd_ryzen_9_9950x3d_32c \
+  --metric both
+```
+
+For a compact preprocessing figure containing every metric at the largest
+available case, use the special flag below. It writes new files and leaves the
+standard multi-scale figure unchanged:
+
+```bash
+python3 benchmarks/plot_benchmarks.py --suite preprocessing \
+  --preprocessing-largest-case --metric both
+```
+
+Unavailable, failed, timed-out, and non-positive measurements are left out of
+log-scale bars. Suites whose legacy result files contain no memory measurement
+receive a runtime plot but no fabricated memory values.
