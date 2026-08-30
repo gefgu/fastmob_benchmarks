@@ -53,9 +53,8 @@ def plot_comparison(results_root: Path, output_path: Path) -> None:
 
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        import seaborn as sns
     except ImportError as exc:
-        raise RuntimeError("matplotlib and seaborn are required to create this plot") from exc
+        raise RuntimeError("matplotlib is required to create this plot") from exc
 
     figure, axes = plt.subplots(1, 2, figsize=(24, 10), sharey=True)
     x = list(range(len(ATTACKS)))
@@ -84,7 +83,8 @@ def plot_comparison(results_root: Path, output_path: Path) -> None:
         axis.set_xlabel(panel_label, fontsize=30)
         axis.grid(axis="y", which="both", alpha=0.25)
         axis.legend(loc="upper right", fontsize=13.5)
-        sns.despine(ax=axis)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
 
     axes[0].set_ylabel("Runtime (seconds, logarithmic scale)", fontsize=30)
     figure.tight_layout()

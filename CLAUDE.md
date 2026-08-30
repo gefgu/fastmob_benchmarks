@@ -122,3 +122,51 @@ Any future "Indexed vs Presorted" table or comparison in this repo must
 follow this same shape: two genuinely different on-disk row orderings, used
 consistently across every library in the comparison — never a flag toggled
 against a single already-sorted file.
+
+## Auditing multi-CPU coverage: check outside the Python table runners too
+
+When checking whether a suite is complete across the 3 campaign hosts (Xeon
+Silver 4316, Ryzen 9 9950X3D, Core i7-10700 — see `MULTI_CPU_BENCHMARKS.md`),
+it is not enough to look at whichever `run_table_benchmarks.py` results
+directory is in front of you. Two ways this has already caused a missed gap
+(caught 2026-08-30 while auditing Ryzen/Core i7):
+
+- **MoveTK is a separate C++/hyperfine suite, not a `--case-libraries`
+  choice.** `benchmarks/outliers/movetk_cpp/`, `benchmarks/simplify/movetk_cpp/`,
+  and `benchmarks/jump_lengths/movetk_cpp/` are built and run by hand via
+  each directory's own `build.sh`/`run_hyperfine.sh` — they never appear
+  just because a Python table runner ran, and it is easy to draft a
+  Ryzen/i7 catch-up plan that never mentions them. As of 2026-08-30 MoveTK
+  has only ever been run on the Xeon host, into an unlabeled flat
+  `results/raw/` (no per-CPU directory, unlike suites driven by the Python
+  runners). Explicitly check these three `movetk_cpp/` directories on every
+  multi-CPU audit, not just the suite you're already looking at. Coverage
+  is also partial on Xeon itself: `benchmarks/outliers/movetk_cpp/`
+  deliberately excludes `smart_greedy` (see the comment at the top of its
+  `run_hyperfine.sh` — didn't finish in 5+ minutes at 100k rows);
+  `benchmarks/simplify/movetk_cpp/` only ever measured `douglas_peucker` —
+  `chan_chin`/`imai_iri` are built by `build.sh` but no `run_hyperfine.sh`
+  exists to run them, an unexplained gap independent of the CPU question.
+- **A `results/` directory existing is not proof a suite is per-CPU
+  labeled.** Several suites predate the per-CPU directory convention
+  (`py313_intel_xeon_silver_4316_40c`-style) and still write to a flat,
+  unlabeled `results/raw/` regardless of which host ran them:
+  `benchmarks/trajectory_hierarchy/`, `benchmarks/next_location/`,
+  `benchmarks/jump_lengths/` (its own non-MoveTK cases), and
+  `benchmarks/social_recast/`'s Xeon copy specifically (its Ryzen copy is
+  already correctly labeled `py312_amd_ryzen_9_9950x3d_32c/`). Their
+  checkpoint JSONs don't even record `cpu_model` in metadata, so there's no
+  way to recover which host produced them after the fact — treat any flat
+  `results/raw/` as "which host is this?" unknown, not as "this is the
+  primary machine's data."
+
+Separately, when backfilling missing preprocessing operations specifically:
+before assuming an operation is fastmob-only, check `comparison_libraries()`
+in `benchmarks/preprocessing/run_table_benchmarks.py` — it derives
+skmob/MovingPandas/PTRAIL availability per operation from the spec table
+directly (MovingPandas alone covers most `simplify_*`/`segment_*` ops plus
+`smooth_kalman`; PTRAIL covers `outlier_hampel`/`interpolate_linear`). And
+never pass `--case-libraries`/`--case-backends` filters when backfilling
+unless you mean to exclude comparison-library cases: those cases carry
+`backend=None`, so a filter like `--case-backends pandas polars` silently
+drops every comparison-library row along with any filtering you intended.

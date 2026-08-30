@@ -35,6 +35,17 @@ The C++ MoveTK experiments in `benchmarks/outliers/`, `benchmarks/simplify/`,
 and `benchmarks/jump_lengths/movetk_cpp/` are auxiliary or partial suites,
 not a complete replacement for the Python table runners.
 
+**These MoveTK suites are easy to leave out of a multi-CPU audit** because
+they are not `run_table_benchmarks.py` invocations and have no
+`--case-libraries movetk` option to grep for — they are built and run by
+hand via each directory's own `build.sh`/`run_hyperfine.sh`. As of
+2026-08-30 they have only ever been run on the Xeon host, writing to an
+unlabeled flat `results/raw/` rather than a per-CPU directory. When
+auditing or extending CPU coverage, check these three `movetk_cpp/`
+directories explicitly, every time — do not infer their status from the
+Python suites' coverage. See `CLAUDE.md` for the specific per-suite gaps
+(excluded `smart_greedy`, unrun `chan_chin`/`imai_iri`).
+
 ## Three-day campaign on each CPU
 
 The intended meaning of a “3-day benchmark” is a reproducible campaign that
@@ -133,6 +144,50 @@ limit, or non-comparable operation.
 - **Check resource isolation.** Avoid CPU frequency changes, unrelated heavy
   jobs, thermal throttling, and memory pressure. Capture peak RSS and monitor
   disk space because full GeoLife/YJMob runs and Memray traces are large.
+- **Don't forget the non-Python suites.** MoveTK (`*/movetk_cpp/`) and any
+  suite still writing to an unlabeled flat `results/raw/` (see the note
+  above and `CLAUDE.md`) need the same per-host campaign pass and directory
+  labeling as the Python table runners — they just won't show up if you
+  only check `run_table_benchmarks.py` result directories.
 
 For detailed per-suite methodology, use the suite README or module docstring
 as the authoritative source; this file is the navigation and campaign plan.
+
+## CPU/library plots
+
+After benchmark results have been collected, generate the cross-CPU plots with
+the shared plotting entry point:
+
+```bash
+python3 benchmarks/plot_benchmarks.py --suite all --metric both
+```
+
+Each suite discovers its machine-specific result directories and writes
+`<suite>_runtime_comparison.pdf` and, where measured memory data exists,
+`<suite>_memory_comparison.pdf` under that suite's `results/` directory. Bars
+are grouped by the CPU model/architecture recorded in the result metadata and
+by library/backend (for example, fastmob-pandas and fastmob-polars). Runtime
+uses the recorded average seconds; memory uses the suite's existing peak or
+operation-memory metric. Both y-axes are logarithmic.
+
+Plots can be regenerated for selected CPUs without rerunning benchmarks:
+
+```bash
+python3 benchmarks/plot_benchmarks.py --suite privacy \
+  --results-root benchmarks/privacy/results/py313_intel_xeon_silver_4316_40c_repeat30 \
+  --results-root benchmarks/privacy/results/py312_amd_ryzen_9_9950x3d_32c \
+  --metric both
+```
+
+For a compact preprocessing figure containing every metric at the largest
+available case, use the special flag below. It writes new files and leaves the
+standard multi-scale figure unchanged:
+
+```bash
+python3 benchmarks/plot_benchmarks.py --suite preprocessing \
+  --preprocessing-largest-case --metric both
+```
+
+Unavailable, failed, timed-out, and non-positive measurements are left out of
+log-scale bars. Suites whose legacy result files contain no memory measurement
+receive a runtime plot but no fabricated memory values.

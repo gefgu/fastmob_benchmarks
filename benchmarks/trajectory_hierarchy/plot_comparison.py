@@ -136,7 +136,6 @@ def plot_benchmarks(
 
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        import seaborn as sns
         from matplotlib.patches import Patch
     except ImportError as exc:
         raise RuntimeError("matplotlib is required to create this plot") from exc
@@ -175,7 +174,8 @@ def plot_benchmarks(
         for index, architecture in enumerate(benchmark.architecture for benchmark in benchmarks)
     ]
     axis.legend(handles=library_handles + architecture_handles, loc="upper right", fontsize=13.5)
-    sns.despine(ax=axis)
+    axis.spines["top"].set_visible(False)
+    axis.spines["right"].set_visible(False)
     figure.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=200, bbox_inches="tight")
