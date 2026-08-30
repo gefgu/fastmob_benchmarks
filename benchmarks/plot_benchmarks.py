@@ -76,6 +76,7 @@ def _record(context: dict[str, Any], value: dict[str, Any], meta: dict[str, Any]
         "cpu": meta["cpu"], "library": library, "backend": backend, "series": series,
         "operation": str(label), "scale": str(scale), "runtime": runtime, "memory": memory,
         "error": error, "memory_error": memory_error,
+        "input_order": str(context.get("order") or meta["metadata"].get("order") or "raw"),
         "status": value.get("status", "ok"), "source": str(source),
     }
 
@@ -113,6 +114,7 @@ def load_json_rows(path: Path, root: Path) -> list[dict[str, Any]]:
         if len(parts) >= 3 and parts[0] == "measures":
             context["library"] = parts[1]
             context["name"] = "_".join(parts[2:])
+            context["order"] = "raw"
     _walk_json(payload, context, meta, path, rows)
     return rows
 
@@ -127,12 +129,12 @@ def load_csv_rows(path: Path, root: Path) -> list[dict[str, Any]]:
                 for backend in ("pandas", "polars"):
                     value = finite_positive(raw.get(f"fastmob_{backend}_seconds"))
                     if value is not None:
-                        rows.append({**common, "library": "fastmob", "backend": backend, "series": f"Unknown CPU / fastmob {backend}", "operation": raw.get("benchmark", path.stem), "scale": raw.get("size", "default"), "runtime": value, "memory": None, "error": None, "memory_error": None})
+                        rows.append({**common, "library": "fastmob", "backend": backend, "series": f"Unknown CPU / fastmob {backend}", "operation": raw.get("benchmark", path.stem), "scale": raw.get("size", "default"), "runtime": value, "memory": None, "error": None, "memory_error": None, "input_order": "raw"})
                 continue
             runtime_key = next((key for key in ("average_seconds", "adjusted_mean_s", "full_mean_s", "mean") if finite_positive(raw.get(key)) is not None), None)
             if runtime_key:
                 library = library or raw.get("library", "unknown library")
-                rows.append({**common, "library": library, "backend": None, "series": f"Unknown CPU / {library}", "operation": raw.get("stage", raw.get("operation", path.stem)), "scale": raw.get("tier", raw.get("size_label", raw.get("size", "default"))), "runtime": finite_positive(raw[runtime_key]), "memory": None, "error": None, "memory_error": None})
+                rows.append({**common, "library": library, "backend": None, "series": f"Unknown CPU / {library}", "operation": raw.get("stage", raw.get("operation", path.stem)), "scale": raw.get("tier", raw.get("size_label", raw.get("size", "default"))), "runtime": finite_positive(raw[runtime_key]), "memory": None, "error": None, "memory_error": None, "input_order": "raw"})
     return rows
 
 
@@ -330,9 +332,18 @@ def _measure_label(operation: str) -> str:
     return operation.replace("_", " ").title()
 
 
+def _measure_order_label(row: dict[str, Any]) -> str:
+    order = str(row.get("input_order", "raw")).lower()
+    if order in ("raw", "indexed"):
+        return "Indexed"
+    if order in ("sorted", "presorted"):
+        return "Presorted"
+    return str(row.get("input_order", "Unknown order"))
+
+
 def _measure_series(row: dict[str, Any]) -> str:
     backend = f" {row['backend']}" if row.get("backend") else ""
-    return f"{row['cpu']} / {row['library']}{backend}"
+    return f"{row['cpu']} / {row['library']}{backend} / {_measure_order_label(row)}"
 
 
 def _measure_cpu_label(row: dict[str, Any]) -> str:
@@ -370,7 +381,13 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
 
     _, plt = import_matplotlib()
     present = {row["operation"] for row in rows}
-    groups = tuple((title, tuple(operation for operation in operations if operation in present)) for title, operations in MEASURES_GROUPS[kind])
+    if kind == "combined":
+        configured_groups = MEASURES_GROUPS["individual"][:3] + (
+            ("Collective measures", tuple(operation for _, operations in MEASURES_GROUPS["collective"] for operation in operations)),
+        )
+    else:
+        configured_groups = MEASURES_GROUPS[kind]
+    groups = tuple((title, tuple(operation for operation in operations if operation in present)) for title, operations in configured_groups)
     groups = tuple(group for group in groups if group[1])
     if not groups:
         return False
@@ -396,18 +413,37 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
 
     series_order = sorted({series for _, series in grouped_values})
     series_info = {
-        _measure_series(row): (_measure_library_label(row), _measure_cpu_label(row))
+        _measure_series(row): (_measure_library_label(row), _measure_cpu_label(row), _measure_order_label(row))
         for row in rows
     }
-    library_order = sorted({library for library, _ in series_info.values()})
+    library_order = sorted({library for library, _, _ in series_info.values()})
     preferred_cpus = ("Ryzen", "Core i7", "Xeon")
-    cpu_order = [cpu for cpu in preferred_cpus if cpu in {cpu for _, cpu in series_info.values()}]
-    cpu_order.extend(sorted({cpu for _, cpu in series_info.values()} - set(cpu_order)))
+    preferred_orders = ("Indexed", "Presorted")
+    cpu_order = [
+        (cpu, order)
+        for cpu in preferred_cpus
+        for order in preferred_orders
+        if (cpu, order) in {(cpu, order) for _, cpu, order in series_info.values()}
+    ]
+    cpu_order.extend(sorted({(cpu, order) for _, cpu, order in series_info.values()} - set(cpu_order)))
     library_colors = {library: MEASURE_LIBRARY_PALETTE[index] for index, library in enumerate(library_order)}
-    cpu_markers = {"Xeon": "o", "Ryzen": "^", "Core i7": "s"}
+    cpu_markers = {
+        ("Ryzen", "Indexed"): "^", ("Ryzen", "Presorted"): "v",
+        ("Core i7", "Indexed"): "s", ("Core i7", "Presorted"): "D",
+        ("Xeon", "Indexed"): "o", ("Xeon", "Presorted"): "P",
+    }
     for cpu in cpu_order:
-        cpu_markers.setdefault(cpu, "D")
-    if kind == "individual" and len(groups) == 3:
+        cpu_markers.setdefault(cpu, "X")
+    if kind == "combined" and len(groups) == 4:
+        figure = plt.figure(figsize=(18, 11))
+        grid = figure.add_gridspec(2, 3)
+        axes = [
+            figure.add_subplot(grid[:, 0]),
+            figure.add_subplot(grid[0, 2]),
+            figure.add_subplot(grid[:, 1]),
+            figure.add_subplot(grid[1, 2]),
+        ]
+    elif kind == "individual" and len(groups) == 3:
         figure = plt.figure(figsize=(15, 12))
         grid = figure.add_gridspec(2, 2)
         axes = [
@@ -419,17 +455,39 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
         figure, axes_grid = plt.subplots(len(groups), 1, figsize=(15, max(6, 4.2 * len(groups))), squeeze=False)
         axes = list(axes_grid.flat)
     for axis, (group_title, operations) in zip(axes, groups):
-        y = [position * 1.7 for position in range(len(operations))]
         marker_spacing = 0.18
+        available_series = {
+            operation: [series for series in series_order if (operation, series) in values]
+            for operation in operations
+        }
+        row_heights = [max(1.2, 0.35 + marker_spacing * len(available_series[operation])) for operation in operations]
+        y = []
+        cursor = 0.0
+        for height in row_heights:
+            y.append(cursor)
+            cursor += height
+        for index, (position, height) in enumerate(zip(y, row_heights)):
+            if index % 2 == 0:
+                axis.axhspan(position - height / 2, position + height / 2, facecolor="#eeeeee", edgecolor="none", zorder=0)
         for index, series in enumerate(series_order):
-            library, cpu = series_info[series]
+            library, cpu, order = series_info[series]
+            points = [
+                (operation, values[(operation, series)])
+                for operation in operations
+                if (operation, series) in values
+            ]
+            if not points:
+                continue
+            point_y = []
+            for operation, _ in points:
+                row_series = available_series[operation]
+                point_y.append(y[operations.index(operation)] + (row_series.index(series) - (len(row_series) - 1) / 2) * marker_spacing)
             axis.errorbar(
-                [values.get((operation, series), float("nan")) for operation in operations],
-                [position + (index - (len(series_order) - 1) / 2) * marker_spacing for position in y],
-                xerr=[errors.get((operation, series), 0.0) for operation in operations],
-                fmt=cpu_markers[cpu], linestyle="none", markersize=5,
+                [value for _, value in points], point_y,
+                xerr=[errors.get((operation, series), 0.0) for operation, _ in points],
+                fmt=cpu_markers[(cpu, order)], linestyle="none", markersize=6.25,
                 markerfacecolor=library_colors[library], markeredgecolor="black",
-                ecolor=library_colors[library], elinewidth=1, capsize=3,
+                ecolor=library_colors[library], elinewidth=1, capsize=3, zorder=3,
             )
         axis.set_xscale("log")
         axis.set_ylabel("Measure", fontsize=12)
@@ -446,10 +504,11 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
     from matplotlib.lines import Line2D
 
     library_handles = [Patch(facecolor=library_colors[library], edgecolor="black", label=library) for library in library_order]
-    cpu_handles = [Line2D([], [], color="black", marker=cpu_markers[cpu], markerfacecolor="white", markeredgecolor="black", linestyle="none", label=cpu) for cpu in cpu_order]
+    cpu_handles = [Line2D([], [], color="black", marker=cpu_markers[(cpu, order)], markerfacecolor="white", markeredgecolor="black", linestyle="none", label=f"{cpu} / {order}") for cpu, order in cpu_order]
     figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 0.965), ncol=min(5, len(library_handles)), fontsize=8, title="Library", title_fontsize=9)
-    figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 0.965), ncol=len(cpu_handles), fontsize=8, title="CPU", title_fontsize=9)
-    figure.suptitle(f"Measures {kind} metrics", fontsize=20, y=1.02)
+    figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 0.965), ncol=min(3, len(cpu_handles)), fontsize=8, title="CPU + input order", title_fontsize=9)
+    title = f"Measures {'runtime' if metric == 'runtime' else 'memory'} comparison" if kind == "combined" else f"Measures {kind} metrics"
+    figure.suptitle(title, fontsize=20, y=1.02)
     save_figure(figure, output, plt)
     return True
 
@@ -479,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         special_measures = suite == "measures"
         if args.metric in ("runtime", "both"):
             if special_measures:
+                plot_measures_largest_case(rows, output_dir / "measures_runtime_comparison.pdf", "runtime", "combined")
                 plot_measures_largest_case(rows, output_dir / "measures_individual_runtime_comparison.pdf", "runtime", "individual")
                 plot_measures_largest_case(rows, output_dir / "measures_collective_runtime_comparison.pdf", "runtime", "collective")
             elif special_preprocessing:
@@ -486,7 +546,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 plot_rows(rows, output_dir / f"{suite}_runtime_comparison.pdf", "runtime", f"{suite.replace('_', ' ').title()} runtime comparison")
         if args.metric in ("memory", "both"):
-            if special_preprocessing:
+            if special_measures:
+                plot_measures_largest_case(rows, output_dir / "measures_memory_comparison.pdf", "memory", "combined")
+            elif special_preprocessing:
                 plot_preprocessing_largest_case(rows, output_dir / "preprocessing_memory_largest_case_comparison.pdf", "memory")
             else:
                 plot_rows(rows, output_dir / f"{suite}_memory_comparison.pdf", "memory", f"{suite.replace('_', ' ').title()} memory comparison")

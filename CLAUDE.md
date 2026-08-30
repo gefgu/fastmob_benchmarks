@@ -51,10 +51,20 @@ The measures runtime figures use separate dot encodings for library/backend
 and CPU architecture. Each library/backend gets a unique color from the
 dedicated comprehensive measures palette; `fastmob pandas` and `fastmob
 polars` are distinct entries. CPU architecture is encoded independently with
-markers: `Xeon` is a circle, `Ryzen` is a triangle, and `Core i7` is a square.
-Keep separate `Library` and `CPU` legends beside one another, and use these
-compact architecture labels instead of full CPU model names. Error bars show
-the timing variation.
+markers combine CPU architecture and input order: `Ryzen / Indexed` is an up
+triangle, `Ryzen / Presorted` a down triangle, `Core i7 / Indexed` a square,
+`Core i7 / Presorted` a diamond, `Xeon / Indexed` a circle, and `Xeon /
+Presorted` a filled-plus. Keep separate `Library` and `CPU + input order`
+legends beside one another, and use these compact architecture labels instead
+of full CPU model names. Error bars show
+the timing variation. The canonical combined runtime figure uses a 3-column by
+2-row layout, with individual semantic groups across the top and all
+collective measures combined in a panel spanning the bottom row. Alternate
+metric rows have light gray table-style background bands.
+Metric rows use variable vertical spacing proportional to their number of
+dots; dots are centered within each row so dense comparisons have room for
+markers and error bars while sparse rows stay compact. The memory figure uses
+the same dot-plot format.
 
 ## Never run more than one fastmob benchmark process at a time, system-wide
 
