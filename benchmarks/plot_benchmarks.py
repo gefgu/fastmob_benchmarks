@@ -169,7 +169,7 @@ def load_rows(suite: str, roots: list[Path]) -> list[dict[str, Any]]:
     # Prefer the canonical table payload over duplicate standalone/checkpoint outputs.
     unique: dict[tuple[Any, ...], dict[str, Any]] = {}
     for row in rows:
-        key = (row["cpu"], row["series"], row["operation"], row["scale"], row.get("runtime"), row.get("memory"))
+        key = (row["cpu"], row["series"], row["operation"], row["scale"], row.get("input_order"), row.get("runtime"), row.get("memory"))
         unique.setdefault(key, row)
     return list(unique.values())
 
@@ -310,6 +310,122 @@ def plot_preprocessing_largest_case(rows: list[dict[str, Any]], output: Path, me
             fontsize=8,
         )
     figure.suptitle("Preprocessing metrics at the largest case", fontsize=20, y=0.995)
+    save_figure(figure, output, plt)
+    return True
+
+
+def plot_preprocessing_dots(rows: list[dict[str, Any]], output: Path, metric: str) -> bool:
+    """Plot preprocessing metrics at the common 4M case using measure styling."""
+    rows = [row for row in rows if row.get(metric) is not None]
+    if not rows:
+        return False
+    valid_scales = [row["scale"] for row in rows if _scale_rank(row["scale"])[1] > 0]
+    if not valid_scales:
+        return False
+    target_scale = max((_scale_rank(scale) for scale in valid_scales))
+    rows = [row for row in rows if _scale_rank(row["scale"]) == target_scale]
+
+    configured_groups = (
+        ("Preprocessing", ("filter", "compress", "stay_locations", "cluster")),
+        ("Simplification", ("simplify_douglas_peucker", "simplify_top_down_time_ratio", "simplify_min_distance", "simplify_min_time_delta", "simplify_max_distance")),
+        ("Outlier detection", ("outlier_hampel", "outlier_greedy", "outlier_smart_greedy", "outlier_zheng")),
+        ("Segmentation and trajectory similarity", ("segment_angle_change", "segment_observation_gap", "segment_speed", "segment_stop", "segment_value_change", "segment_temporal", "interpolate_linear", "smooth_kalman", "distance_dtw", "distance_frechet", "distance_hausdorff", "distance_lcss")),
+    )
+    present = {row["operation"] for row in rows}
+    groups = tuple((title, tuple(operation for operation in operations if operation in present)) for title, operations in configured_groups)
+    groups = tuple(group for group in groups if group[1])
+    if not groups:
+        return False
+
+    grouped_values: dict[tuple[str, str], list[float]] = defaultdict(list)
+    grouped_errors: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for row in rows:
+        series = _measure_series(row)
+        key = (row["operation"], series)
+        grouped_values[key].append(row[metric])
+        error = row.get("error" if metric == "runtime" else "memory_error")
+        if error is not None:
+            grouped_errors[key].append(error)
+
+    values: dict[tuple[str, str], float] = {}
+    errors: dict[tuple[str, str], float] = {}
+    for key, samples in grouped_values.items():
+        values[key] = sum(samples) / len(samples)
+        if len(samples) > 1:
+            mean = values[key]
+            errors[key] = math.sqrt(sum((value - mean) ** 2 for value in samples) / (len(samples) - 1))
+        else:
+            errors[key] = grouped_errors[key][0] if grouped_errors[key] else 0.0
+
+    series_order = sorted({series for _, series in grouped_values})
+    series_info = {
+        _measure_series(row): (_measure_library_label(row), _measure_cpu_label(row), _measure_order_label(row))
+        for row in rows
+    }
+    library_order = sorted({library for library, _, _ in series_info.values()})
+    marker_order = [(cpu, order) for cpu in ("Ryzen", "Core i7", "Xeon") for order in ("Indexed", "Presorted")]
+    marker_order.extend(sorted({(cpu, order) for _, cpu, order in series_info.values()} - set(marker_order)))
+    library_colors = {library: MEASURE_LIBRARY_PALETTE[index] for index, library in enumerate(library_order)}
+    cpu_markers = {
+        ("Ryzen", "Indexed"): "^", ("Ryzen", "Presorted"): "v",
+        ("Core i7", "Indexed"): "s", ("Core i7", "Presorted"): "D",
+        ("Xeon", "Indexed"): "o", ("Xeon", "Presorted"): "P",
+    }
+    for marker in marker_order:
+        cpu_markers.setdefault(marker, "X")
+
+    _, plt = import_matplotlib()
+    figure, axes_grid = plt.subplots(2, 2, figsize=(18, 10), squeeze=False)
+    axes = list(axes_grid.flat)
+    for axis, (group_title, operations) in zip(axes, groups):
+        marker_spacing = 0.18
+        available_series = {
+            operation: [series for series in series_order if (operation, series) in values]
+            for operation in operations
+        }
+        row_heights = [max(1.2, 0.35 + marker_spacing * len(available_series[operation])) for operation in operations]
+        y: list[float] = []
+        cursor = 0.0
+        for height in row_heights:
+            y.append(cursor)
+            cursor += height
+        for index, (position, height) in enumerate(zip(y, row_heights)):
+            if index % 2 == 0:
+                axis.axhspan(position - height / 2, position + height / 2, facecolor="#eeeeee", edgecolor="none", zorder=0)
+        for series in series_order:
+            library, cpu, order = series_info[series]
+            points = [(operation, values[(operation, series)]) for operation in operations if (operation, series) in values]
+            if not points:
+                continue
+            point_y = []
+            for operation, _ in points:
+                row_series = available_series[operation]
+                point_y.append(y[operations.index(operation)] + (row_series.index(series) - (len(row_series) - 1) / 2) * marker_spacing)
+            axis.errorbar(
+                [value for _, value in points], point_y,
+                xerr=[errors.get((operation, series), 0.0) for operation, _ in points],
+                fmt=cpu_markers[(cpu, order)], linestyle="none", markersize=6.25,
+                markerfacecolor=library_colors[library], markeredgecolor="black",
+                ecolor=library_colors[library], elinewidth=1, capsize=3, zorder=3,
+            )
+        axis.set_xscale("log")
+        axis.set_ylabel("")
+        axis.set_title(group_title, fontsize=15)
+        axis.grid(axis="x", which="both", alpha=0.25)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
+        axis.set_xlabel("Runtime (seconds, logarithmic scale)" if metric == "runtime" else "Peak memory (MB, logarithmic scale)", fontsize=11)
+        axis.set_yticks(y)
+        axis.set_yticklabels([_measure_label(operation) for operation in operations])
+        axis.tick_params(axis="both", labelsize=15)
+        axis.invert_yaxis()
+
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    library_handles = [Patch(facecolor=library_colors[library], edgecolor="black", label=library) for library in library_order]
+    cpu_handles = [Line2D([], [], color="black", marker=cpu_markers[marker], markerfacecolor="white", markeredgecolor="black", linestyle="none", label=f"{marker[0]} / {marker[1]}") for marker in marker_order]
+    figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 1.02), ncol=min(5, len(library_handles)), fontsize=12, title="Library", title_fontsize=13.5)
+    figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 1.02), ncol=min(3, len(cpu_handles)), fontsize=12, title="CPU + input order", title_fontsize=13.5)
     save_figure(figure, output, plt)
     return True
 
@@ -535,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
         roots = args.results_root if args.results_root and len(suites) == 1 else suite_roots(suite)
         rows = load_rows(suite, roots)
         output_dir = args.output_dir or (ROOT / "benchmarks" / suite / "results")
-        special_preprocessing = suite == "preprocessing" and args.preprocessing_largest_case
+        special_preprocessing = suite == "preprocessing"
         special_measures = suite == "measures"
         if args.metric in ("runtime", "both"):
             if special_measures:
@@ -543,14 +659,16 @@ def main(argv: list[str] | None = None) -> int:
                 plot_measures_largest_case(rows, output_dir / "measures_individual_runtime_comparison.pdf", "runtime", "individual")
                 plot_measures_largest_case(rows, output_dir / "measures_collective_runtime_comparison.pdf", "runtime", "collective")
             elif special_preprocessing:
-                plot_preprocessing_largest_case(rows, output_dir / "preprocessing_runtime_largest_case_comparison.pdf", "runtime")
+                filename = "preprocessing_runtime_largest_case_comparison.pdf" if args.preprocessing_largest_case else "preprocessing_runtime_comparison.pdf"
+                plot_preprocessing_dots(rows, output_dir / filename, "runtime")
             else:
                 plot_rows(rows, output_dir / f"{suite}_runtime_comparison.pdf", "runtime", f"{suite.replace('_', ' ').title()} runtime comparison")
         if args.metric in ("memory", "both"):
             if special_measures:
                 plot_measures_largest_case(rows, output_dir / "measures_memory_comparison.pdf", "memory", "combined")
             elif special_preprocessing:
-                plot_preprocessing_largest_case(rows, output_dir / "preprocessing_memory_largest_case_comparison.pdf", "memory")
+                filename = "preprocessing_memory_largest_case_comparison.pdf" if args.preprocessing_largest_case else "preprocessing_memory_comparison.pdf"
+                plot_preprocessing_dots(rows, output_dir / filename, "memory")
             else:
                 plot_rows(rows, output_dir / f"{suite}_memory_comparison.pdf", "memory", f"{suite.replace('_', ' ').title()} memory comparison")
         # Some benchmark JSON files contain complete per-iteration traces. Do
