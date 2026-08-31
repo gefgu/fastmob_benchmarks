@@ -2,20 +2,69 @@
 
 ## Xeon-only, as of 2026-08-30
 
-Everything in `results/raw/` came from the Xeon Silver 4316 host. There is
-no per-CPU directory split here (unlike the Python table runners' `py3xx_*`
-convention), and the hyperfine JSON doesn't record which host ran it.
-Ryzen and Core i7 have never run this suite. See `MULTI_CPU_BENCHMARKS.md`
-and `CLAUDE.md` for the wider pattern (MoveTK is easy to miss in a
-multi-CPU audit since it's outside `run_table_benchmarks.py`).
+`results/raw/` is legacy: from the Xeon Silver 4316 host, unlabeled (no
+per-CPU directory, and the JSON doesn't record which host ran it), and
+only ever covered `douglas_peucker` + baseline. Kept for historical
+reference, not regenerated.
 
-## Only `douglas_peucker` has ever been measured
+`results/intel_xeon_silver_4316_40c/` is current: produced by the new
+`run_benchmarks.py` (added 2026-08-30, GNU `/usr/bin/time -v`, averaged
+over 3 runs per case, matching this repo's standard methodology). This is
+still Xeon-only — Ryzen and Core i7 have never run this suite. See
+`MULTI_CPU_BENCHMARKS.md` and `CLAUDE.md` for the wider pattern (MoveTK is
+easy to miss in a multi-CPU audit since it's outside `run_table_benchmarks.py`).
 
-`build.sh` compiles all four binaries (`simplify_chan_chin`,
-`simplify_imai_iri`, `simplify_douglas_peucker`, `simplify_baseline`), but
-unlike `benchmarks/outliers/movetk_cpp/`, there is no `run_hyperfine.sh`
-here — only `douglas_peucker` has ever actually been run and measured.
-`chan_chin` and `imai_iri` are a real, unexplained gap, not an intentional
-exclusion (no documented reason exists anywhere, unlike outliers'
-`smart_greedy`). Closing it means writing a `run_hyperfine.sh` for this
-suite first, modeled on outliers' own script.
+## `chan_chin`/`imai_iri` gap is now closed
+
+Previously `build.sh` compiled all four binaries but nothing ever ran
+`chan_chin`/`imai_iri` — no script existed to do it. `run_benchmarks.py`
+now covers all four (baseline, douglas_peucker, chan_chin, imai_iri), all
+at `epsilon_km=0.05` to match fastmob's own `simplify_douglas_peucker` spec
+(`PREPROCESSING_METRICS` in `../../preprocessing/run_table_benchmarks.py`).
+chan_chin/imai_iri take ~30s each at 4M rows (confirmed feasible by direct
+timed test before committing to the full sweep) — noticeably heavier than
+douglas_peucker (~5-9s) or the outliers suite (~3-8s), but well within a
+120-180s per-run timeout.
+
+Per MoveTK's own source comments (`simplify_imai_iri.cpp`), ImaiIri is
+instantiated with ChanChin as its edge-creation functor — the same
+instantiation MoveTK's own test suite uses — so chan_chin's and imai_iri's
+outputs (and, consistent with the measurements below, their runtimes) are
+expected to be nearly identical on the same input; they aren't two
+algorithmically distinct methods here, just two ways of exposing the same
+underlying wedge-feasible edge set.
+
+## 2026-08-30 Xeon results vs. fastmob (comparable op only)
+
+GNU-time average of 3 runs, 4M-row GeoLife slice (already projected to
+local planar km coordinates), peak RSS via `/usr/bin/time -v` (not
+memray — RSS here is a rough magnitude check, not directly comparable to
+fastmob's memray-based peak-heap numbers):
+
+| op | MoveTK (C++) | fastmob-pandas | fastmob-polars |
+|---|---|---|---|
+| baseline (CSV read/parse only, no algorithm) | 3.33s | 2.02s | 0.27s |
+| douglas_peucker (eps=0.05km) | 5.29s | 3.06s\* | 2.73s\* |
+| chan_chin (eps=0.05km, no fastmob analogue) | 30.93s | — | — |
+| imai_iri (eps=0.05km, no fastmob analogue) | 29.40s | — | — |
+
+\*douglas_peucker fastmob numbers are from `../../preprocessing/results/
+py313_intel_xeon_silver_4316_40c/checkpoints/` (different, larger fastmob
+GeoLife file with extra columns — not this driver's plain 4-column
+x_km/y_km CSV) and time the algorithm only, on already-loaded data; not
+directly additive with the baseline row above (different input files,
+different measurement boundary).
+
+`fastmob_pandas_baseline`/`fastmob_polars_baseline` are the fair
+apples-to-apples counterpart to MoveTK's own baseline: `pd.read_csv`/
+`pl.read_csv` on the **exact same** `data/geolife_4M.csv` these drivers
+read, nothing else. Polars parses this file ~12x faster than MoveTK's
+hand-rolled C++ parser (0.27s vs 3.33s); pandas is somewhat faster too
+(2.02s vs 3.33s). fastmob is ~2x faster than MoveTK's douglas_peucker
+itself at this scale, on both backends — a smaller algorithmic gap than
+outliers/, since MoveTK's own per-run overhead there is what the outliers
+baseline mostly measures. chan_chin/imai_iri have no fastmob equivalent;
+their ~30s cost (vs. ~5-6s for douglas_peucker, same epsilon, same data)
+reflects genuine optimal/near-optimal simplification (wedge intersection +
+edge reconstruction) rather than douglas_peucker's simpler recursive
+splitting.

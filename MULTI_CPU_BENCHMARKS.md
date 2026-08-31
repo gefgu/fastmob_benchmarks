@@ -38,13 +38,17 @@ not a complete replacement for the Python table runners.
 **These MoveTK suites are easy to leave out of a multi-CPU audit** because
 they are not `run_table_benchmarks.py` invocations and have no
 `--case-libraries movetk` option to grep for — they are built and run by
-hand via each directory's own `build.sh`/`run_hyperfine.sh`. As of
-2026-08-30 they have only ever been run on the Xeon host, writing to an
-unlabeled flat `results/raw/` rather than a per-CPU directory. When
-auditing or extending CPU coverage, check these three `movetk_cpp/`
+hand via each directory's own `build.sh`/`run_benchmarks.py`. As of
+2026-08-30, `outliers/movetk_cpp` and `simplify/movetk_cpp` are complete
+and properly per-CPU-labeled (`results/intel_xeon_silver_4316_40c/`) on
+Xeon only; Ryzen and Core i7 have never run either one. `jump_lengths/
+movetk_cpp` was not part of that pass and should be checked independently.
+When auditing or extending CPU coverage, check all three `movetk_cpp/`
 directories explicitly, every time — do not infer their status from the
-Python suites' coverage. See `CLAUDE.md` for the specific per-suite gaps
-(excluded `smart_greedy`, unrun `chan_chin`/`imai_iri`).
+Python suites' coverage. See `CLAUDE.md` and each directory's own
+`results_notes.md` for per-suite specifics (excluded `smart_greedy`, the
+now-closed `chan_chin`/`imai_iri` gap, and the GNU-time-vs-hyperfine
+methodology change).
 
 ## Three-day campaign on each CPU
 

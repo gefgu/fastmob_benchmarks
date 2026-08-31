@@ -435,7 +435,7 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
     for cpu in cpu_order:
         cpu_markers.setdefault(cpu, "X")
     if kind == "combined" and len(groups) == 4:
-        figure = plt.figure(figsize=(18, 11))
+        figure = plt.figure(figsize=(18, 9))
         grid = figure.add_gridspec(2, 3)
         axes = [
             figure.add_subplot(grid[:, 0]),
@@ -490,7 +490,7 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
                 ecolor=library_colors[library], elinewidth=1, capsize=3, zorder=3,
             )
         axis.set_xscale("log")
-        axis.set_ylabel("Measure", fontsize=12)
+        axis.set_ylabel("")
         axis.set_title(group_title, fontsize=15)
         axis.grid(axis="x", which="both", alpha=0.25)
         axis.spines["top"].set_visible(False)
@@ -498,6 +498,7 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
         axis.set_xlabel("Runtime (seconds, logarithmic scale)" if metric == "runtime" else "Peak memory (MB, logarithmic scale)", fontsize=11)
         axis.set_yticks(y)
         axis.set_yticklabels([_measure_label(operation) for operation in operations])
+        axis.tick_params(axis="both", labelsize=15)
         axis.invert_yaxis()
 
     from matplotlib.patches import Patch
@@ -505,10 +506,10 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
 
     library_handles = [Patch(facecolor=library_colors[library], edgecolor="black", label=library) for library in library_order]
     cpu_handles = [Line2D([], [], color="black", marker=cpu_markers[(cpu, order)], markerfacecolor="white", markeredgecolor="black", linestyle="none", label=f"{cpu} / {order}") for cpu, order in cpu_order]
-    figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 0.965), ncol=min(5, len(library_handles)), fontsize=8, title="Library", title_fontsize=9)
-    figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 0.965), ncol=min(3, len(cpu_handles)), fontsize=8, title="CPU + input order", title_fontsize=9)
-    title = f"Measures {'runtime' if metric == 'runtime' else 'memory'} comparison" if kind == "combined" else f"Measures {kind} metrics"
-    figure.suptitle(title, fontsize=20, y=1.02)
+    figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 1.02), ncol=min(5, len(library_handles)), fontsize=12, title="Library", title_fontsize=13.5)
+    figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 1.02), ncol=min(3, len(cpu_handles)), fontsize=12, title="CPU + input order", title_fontsize=13.5)
+    if kind != "combined":
+        figure.suptitle(f"Measures {kind} metrics", fontsize=20, y=1.02)
     save_figure(figure, output, plt)
     return True
 
