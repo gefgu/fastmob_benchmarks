@@ -659,16 +659,20 @@ def main(argv: list[str] | None = None) -> int:
                 plot_measures_largest_case(rows, output_dir / "measures_individual_runtime_comparison.pdf", "runtime", "individual")
                 plot_measures_largest_case(rows, output_dir / "measures_collective_runtime_comparison.pdf", "runtime", "collective")
             elif special_preprocessing:
-                filename = "preprocessing_runtime_largest_case_comparison.pdf" if args.preprocessing_largest_case else "preprocessing_runtime_comparison.pdf"
-                plot_preprocessing_dots(rows, output_dir / filename, "runtime")
+                if args.preprocessing_largest_case:
+                    plot_preprocessing_largest_case(rows, output_dir / "preprocessing_runtime_largest_case_comparison.pdf", "runtime")
+                else:
+                    plot_preprocessing_dots(rows, output_dir / "preprocessing_runtime_comparison.pdf", "runtime")
             else:
                 plot_rows(rows, output_dir / f"{suite}_runtime_comparison.pdf", "runtime", f"{suite.replace('_', ' ').title()} runtime comparison")
         if args.metric in ("memory", "both"):
             if special_measures:
                 plot_measures_largest_case(rows, output_dir / "measures_memory_comparison.pdf", "memory", "combined")
             elif special_preprocessing:
-                filename = "preprocessing_memory_largest_case_comparison.pdf" if args.preprocessing_largest_case else "preprocessing_memory_comparison.pdf"
-                plot_preprocessing_dots(rows, output_dir / filename, "memory")
+                if args.preprocessing_largest_case:
+                    plot_preprocessing_largest_case(rows, output_dir / "preprocessing_memory_largest_case_comparison.pdf", "memory")
+                else:
+                    plot_preprocessing_dots(rows, output_dir / "preprocessing_memory_comparison.pdf", "memory")
             else:
                 plot_rows(rows, output_dir / f"{suite}_memory_comparison.pdf", "memory", f"{suite.replace('_', ' ').title()} memory comparison")
         # Some benchmark JSON files contain complete per-iteration traces. Do

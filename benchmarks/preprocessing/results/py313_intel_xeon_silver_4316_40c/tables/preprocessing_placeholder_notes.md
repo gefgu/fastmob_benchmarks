@@ -302,3 +302,46 @@ out to be, not a documentation gap.
 Both segmentation and clustering remain real candidates for a future pass,
 deliberately not attempted this pass given that risk profile. MoveTK has no
 filter/compress/stay_locations/smoothing equivalent, so those stay `n/a`.
+
+## 2026-08-30/31: MoveTK's 3 measured cells re-run with GNU time, not hyperfine
+
+The three real MoveTK cells above (`outlier_greedy`, `outlier_zheng`,
+`simplify_douglas_peucker`) were originally measured with `hyperfine` (5
+runs, 1 warmup) via `benchmarks/{outliers,simplify}/movetk_cpp/
+run_hyperfine.sh`. Both scripts were replaced with `run_benchmarks.py`
+(GNU `/usr/bin/time -v`, averaged over 3 runs), matching every other
+GNU-time-based measurement in this repo instead of hyperfine's own timing
+model. The three cells were re-measured and the table/JSON updated to the
+new numbers; methodology (compute-only = full run average minus a
+load-only baseline average, for both time and memory) is unchanged from
+the original hyperfine-based pass:
+
+| operation | old (hyperfine, compute-only) | new (GNU time avg-of-3, compute-only) |
+|---|---|---|
+| outlier_greedy | 5.14s / 307.3MB | 4.88s / 307.1MB |
+| outlier_zheng | 3.26s / 311.6MB | 3.82s / 311.3MB |
+| simplify_douglas_peucker | 1.28s / 268.8MB | 1.97s / 268.7MB |
+
+Memory is essentially unchanged (peak RSS is deterministic, not
+sensitive to which timing tool drives the process or to system load) —
+this is a useful cross-check that the new harness's baseline-subtraction
+is computing the same thing the old one did. Time moved by 5-54% in
+either direction, most plausibly system-load noise: this machine had
+substantially more persistent background CPU load (VLLM, Ray, ClickHouse,
+etc.) by the time of the 2026-08-30/31 re-run than whenever the original
+hyperfine pass ran, and MoveTK's C++ binaries are single/lightly-threaded
+so they are not immune to that the way fastmob's own numbers (measured on
+the same days, same load) still are relatively immune -- see this
+session's fastmob perf-regression check, which found ±20-30% run-to-run
+noise on this box even for tightly-scoped Rust code. `simplify_
+douglas_peucker`'s 54% swing is the largest and the most likely to be
+mostly noise (individual raw runs in the new measurement ranged
+4.3-9.1s before baseline subtraction); it would be worth a repeat
+measurement at a quieter moment if this specific number matters for a
+paper claim, rather than trusting either single pass in isolation.
+
+New raw (pre-baseline-subtraction) numbers, and the full outliers/simplify
+MoveTK sweep including chan_chin/imai_iri (no fastmob analogue, not in
+this table) and the new fastmob-pandas/fastmob-polars baseline comparison,
+are in `../../../../outliers/movetk_cpp/results_notes.md` and
+`../../../../simplify/movetk_cpp/results_notes.md`.
