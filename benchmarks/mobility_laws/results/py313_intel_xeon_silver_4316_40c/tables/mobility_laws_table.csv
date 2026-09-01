@@ -1,16 +1,31 @@
-law,size,fastmob_pandas,fastmob_polars
-fit_daily_location_lognormal,100k,0.1035 / 3.93,0.0927 / 3.92
-fit_daily_location_lognormal,1M,0.6176 / 44.61,0.6113 / 44.61
-fit_daily_location_lognormal,10M,7.7427 / 422.59,7.9214 / 422.58
-fit_daily_location_lognormal,100M,85.7904 / 4033.77,88.0200 / 4033.77
-fit_daily_location_lognormal,full,8.9206 / 4458.13,8.3995 / 4409.13
-fit_values_to_truncated_powerlaw,100k,0.1885 / 2.15,0.1870 / 2.15
-fit_values_to_truncated_powerlaw,1M,1.3921 / 19.95,1.3602 / 19.95
-fit_values_to_truncated_powerlaw,10M,14.3159 / 154.06,14.2542 / 154.06
-fit_values_to_truncated_powerlaw,100M,148.1373 / 1921.65,148.7918 / 1921.65
-fit_values_to_truncated_powerlaw,full,9.4355 / 2024.27,9.5379 / 2024.27
-fit_visitation_law,100k,0.2324 / 9.03,0.2355 / 9.56
-fit_visitation_law,1M,1.6773 / 72.51,1.7588 / 87.78
-fit_visitation_law,10M,13.2477 / 945.42,12.4190 / 1098.10
-fit_visitation_law,100M,timeout,44.2357 / 9806.33
-fit_visitation_law,full,54.0700 / 8692.44,46.6900 / 10395.79
+law,dataframe,size,ryzen,core_i7,xeon
+fit_daily_location_lognormal,pandas,100k,0.0042 / 3.04,n/a,0.1035 / 3.93
+fit_daily_location_lognormal,polars,100k,0.0038 / 3.03,n/a,0.0927 / 3.92
+fit_daily_location_lognormal,pandas,1M,0.0272 / 33.59,n/a,0.6176 / 44.61
+fit_daily_location_lognormal,polars,1M,0.0247 / 33.59,n/a,0.6113 / 44.61
+fit_daily_location_lognormal,pandas,10M,0.3493 / 312.06,n/a,7.7427 / 422.59
+fit_daily_location_lognormal,polars,10M,0.3685 / 312.06,n/a,7.9214 / 422.58
+fit_daily_location_lognormal,pandas,100M,4.5262 / 2929.08,n/a,85.7904 / 4033.77
+fit_daily_location_lognormal,polars,100M,4.7411 / 2929.08,n/a,88.0200 / 4033.77
+fit_daily_location_lognormal,pandas,full,4.2380 / 3226.36,n/a,8.9206 / 4458.13
+fit_daily_location_lognormal,polars,full,4.4831 / 3275.36,n/a,8.3995 / 4409.13
+fit_values_to_truncated_powerlaw,pandas,100k,0.0019 / 2.15,n/a,0.1885 / 2.15
+fit_values_to_truncated_powerlaw,polars,100k,0.0020 / 2.15,n/a,0.1870 / 2.15
+fit_values_to_truncated_powerlaw,pandas,1M,0.0202 / 19.95,n/a,1.3921 / 19.95
+fit_values_to_truncated_powerlaw,polars,1M,0.0192 / 19.95,n/a,1.3602 / 19.95
+fit_values_to_truncated_powerlaw,pandas,10M,0.3395 / 154.06,n/a,14.3159 / 154.06
+fit_values_to_truncated_powerlaw,polars,10M,0.3396 / 154.06,n/a,14.2542 / 154.06
+fit_values_to_truncated_powerlaw,pandas,100M,3.9583 / 1921.65,n/a,148.1373 / 1921.65
+fit_values_to_truncated_powerlaw,polars,100M,3.9600 / 1921.65,n/a,148.7918 / 1921.65
+fit_values_to_truncated_powerlaw,pandas,full,4.2778 / 2024.27,n/a,9.4355 / 2024.27
+fit_values_to_truncated_powerlaw,polars,full,4.4410 / 2024.27,n/a,9.5379 / 2024.27
+fit_visitation_law,pandas,100k,0.0224 / 12.22,n/a,0.2324 / 9.03
+fit_visitation_law,polars,100k,0.0145 / 9.18,n/a,0.2355 / 9.56
+fit_visitation_law,pandas,1M,0.1624 / 114.47,n/a,1.6773 / 72.51
+fit_visitation_law,polars,1M,0.1136 / 83.97,n/a,1.7588 / 87.78
+fit_visitation_law,pandas,10M,2.3069 / 1365.00,n/a,13.2477 / 945.42
+fit_visitation_law,polars,10M,1.4632 / 1059.96,n/a,12.4190 / 1098.10
+fit_visitation_law,pandas,100M,40.8352 / 12475.38,n/a,timeout
+fit_visitation_law,polars,100M,29.8528 / 9424.94,n/a,44.2357 / 9806.33
+fit_visitation_law,pandas,full,47.9072 / 13372.46,n/a,54.0700 / 8692.44
+fit_visitation_law,polars,full,35.2728 / 9970.37,n/a,46.6900 / 10395.79
