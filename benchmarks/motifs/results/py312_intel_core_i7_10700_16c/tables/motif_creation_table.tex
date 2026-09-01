@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for daily motif creation on YJMob-backed inputs.}
+\label{tab:motif_creation_benchmark}
+\begin{tabular}{lll}
+\toprule
+\textbf{Size} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} \\
+\midrule
+100k & 0.0090 / 1.3 & 0.0026 / 0.5 \\
+1M & 0.0585 / 12.9 & 0.0114 / 5.3 \\
+10M & 0.5225 / 130.6 & 0.0958 / 54.3 \\
+100M & 5.3945 / 1326.7 & 1.0603 / 563.6 \\
+full & 5.9905 / 1484.2 & 1.1173 / 633.2 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Memory is measured in a separate Memray native-trace invocation. Timings are profiler-free operation-only perf\_counter measurements after input construction; YJMob uses the presorted motif path.}
+\end{minipage}
+\end{table}

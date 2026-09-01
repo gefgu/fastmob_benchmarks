@@ -8,38 +8,38 @@
 \textbf{Operation} & \textbf{Scale} & \textbf{fastmob s / MB} & \textbf{transbigdata s / MB} & \textbf{stplanr/OSRM s / MB} \\
 \midrule
 \multirow{3}{*}{Build Road Network (Fetch/Extract)}
- & 1 km\textsuperscript{2} bbox (1km x 1km) & 107.82 / 2377.57 & n/a & error \\
- & 25 km\textsuperscript{2} bbox (5km x 5km) & 87.39 / 2513.61 & n/a & error \\
- & 225 km\textsuperscript{2} bbox (15km x 15km) & 86.69 / 3062.52 & n/a & error \\
+ & 1 km\textsuperscript{2} bbox (1km x 1km) & 91.30 / 1975.71 & n/a & 4.07 / 47.70 \\
+ & 25 km\textsuperscript{2} bbox (5km x 5km) & 136.22 / 2024.85 & n/a & 0.36 / 78.79 \\
+ & 225 km\textsuperscript{2} bbox (15km x 15km) & 125.83 / 2543.63 & n/a & 0.77 / 147.86 \\
 \midrule
 \multirow{3}{*}{Build Road Network (CH Prep)}
- & 1 km\textsuperscript{2} bbox (1km x 1km) & 0.01 / 2377.57 & n/a & error \\
- & 25 km\textsuperscript{2} bbox (5km x 5km) & 0.02 / 2513.61 & n/a & error \\
- & 225 km\textsuperscript{2} bbox (15km x 15km) & 0.15 / 3062.52 & n/a & error \\
+ & 1 km\textsuperscript{2} bbox (1km x 1km) & 0.01 / 1975.71 & n/a & 0.36 / 52.71 \\
+ & 25 km\textsuperscript{2} bbox (5km x 5km) & 0.03 / 2024.85 & n/a & 0.99 / 56.68 \\
+ & 225 km\textsuperscript{2} bbox (15km x 15km) & 0.24 / 2543.63 & n/a & 5.02 / 70.95 \\
 \midrule
 \multirow{3}{*}{Snap Locations to Graph}
  & 10,000 GPS points & 0.01 / 2.43 & n/a & n/a \\
- & 100,000 GPS points & 0.03 / 9.05 & n/a & n/a \\
- & 1,000,000 GPS points & 0.25 / 92.95 & n/a & n/a \\
+ & 100,000 GPS points & 0.07 / 9.05 & n/a & n/a \\
+ & 1,000,000 GPS points & 0.44 / 91.95 & n/a & n/a \\
 \midrule
 \multirow{3}{*}{Compute Network Distances}
- & 10,000 OD pairs & 0.00 / 52.49 & 48.77 / 1.33 & error \\
- & 100,000 OD pairs & 0.01 / 53.58 & \textasciitilde{}486.37 / \textasciitilde{}1.34 & n/a \\
- & 1,000,000 OD pairs & 0.05 / 62.95 & \textasciitilde{}4862.37 / \textasciitilde{}1.37 & n/a \\
+ & 10,000 OD pairs & 0.00 / 26.32 & 84.40 / 1.33 & timeout \\
+ & 100,000 OD pairs & 0.01 / 27.41 & \textasciitilde{}843.93 / \textasciitilde{}1.34 & n/a \\
+ & 1,000,000 OD pairs & 0.20 / 36.76 & \textasciitilde{}8439.06 / \textasciitilde{}1.37 & n/a \\
 \midrule
 \multirow{3}{*}{Route Geometry}
- & 1,000 queries & 0.00 / 52.44 & 4.77 / 1.33 & error \\
- & 10,000 queries & 0.01 / 53.57 & 47.96 / 1.33 & error \\
- & 100,000 queries & 0.04 / 64.46 & \textasciitilde{}479.88 / \textasciitilde{}1.34 & n/a \\
+ & 1,000 queries & 0.03 / 26.27 & 8.44 / 1.33 & 1.36 / 164.82 \\
+ & 10,000 queries & 0.01 / 27.42 & 83.35 / 1.33 & timeout \\
+ & 100,000 queries & 0.12 / 38.33 & \textasciitilde{}832.49 / \textasciitilde{}1.34 & n/a \\
 \midrule
 \multirow{3}{*}{OD Desire Lines}
- & 1,000 OD pairs & 0.00 / 52.17 & n/a & error \\
- & 10,000 OD pairs & 0.01 / 52.72 & n/a & error \\
- & 100,000 OD pairs & 0.01 / 55.31 & n/a & n/a \\
+ & 1,000 OD pairs & 0.00 / 26.21 & n/a & 2.28 / 173.70 \\
+ & 10,000 OD pairs & 0.01 / 26.56 & n/a & timeout \\
+ & 100,000 OD pairs & 0.02 / 29.00 & n/a & n/a \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{\linewidth}
 \vspace{1ex}
-\footnotesize{\textit{Note:} Each data cell is \texttt{time (s) / peak memory (MB)}; \texttt{n/a} = the competitor has no equivalent capability, not a failed run. Build Road Network is split into two stages so the timing is precise about what's actually being compared: \textbf{Fetch/Extract} is \texttt{fetch\_road\_network} for fastmob (a live Overture Maps S3 query -- network-I/O-bound, and at these bbox sizes its cost is dominated by that network round trip rather than by data volume) vs.\ \texttt{osrm-extract} for stplanr/OSRM (parsing an \emph{already-downloaded local} OSM \texttt{.pbf} into a routable graph -- no network I/O at all); these two are \emph{not} an apples-to-apples pair, since one fetches remotely and the other reads a local file already on disk. \textbf{CH Prep} is \texttt{RoadNetwork.build} vs.\ \texttt{osrm-contract} -- both build an actual contraction hierarchy from an already-parsed graph, the one stage here that is a fair, same-algorithm-class comparison. fastmob's memory figure is a single Memray trace spanning \emph{both} stages together (re-fetching from Overture a second time just for a separate Fetch-only memory reading wasn't worth the added per-tier cost), so the same combined number appears on both fastmob rows; stplanr/OSRM's Fetch/Extract and CH~Prep memory figures are genuinely separate (Docker/OSRM report peak RSS per step natively). \textbf{fastmob} covers \texttt{snap\_locations\_to\_graph} (Snap Locations), \texttt{RoadNetwork.batch\_distances} (Compute Distances), \texttt{RoadNetwork.batch\_routes} (Route Geometry), and \texttt{od\_desire\_lines} (OD Desire Lines), all on real GeoLife pings inside a bbox centered on GeoLife's dense Beijing cluster ($39.9042^\circ$N, $116.4074^\circ$E). \textbf{transbigdata} (\texttt{get\_shortest\_path}) runs against a \texttt{networkx} graph built from the exact same nodes/edges fastmob's \texttt{RoadNetwork} consumes (same travel-time weights) -- a controlled, same-graph, in-process comparison; it has no fetch/build, snap, or desire-line equivalent and no batch query API. \textbf{stplanr/OSRM}'s point-scaling rows use \texttt{route\_osrm()} (Compute Distances, Route Geometry, OD Desire Lines via \texttt{overline()} on the resulting routes) against a locally Dockerized OSRM server -- a whole R\,$\to$\,HTTP\,$\to$\,OSRM-daemon\,$\to$\,HTTP\,$\to$\,R stack comparison, not an isolated algorithm comparison, and with no standalone snapping stage (OSRM snaps internally per request). transbigdata/stplanr have no batch API, so both were only actually \emph{run} at 1{,}000/10{,}000 queries (fastmob's own columns still run the full tier); cells marked \texttt{\textasciitilde} at the larger tiers (e.g.\ 100{,}000/1{,}000{,}000) are \emph{not} measurements -- they are a two-point linear extrapolation (fixed cost + per-query rate, fit from the real 1{,}000/10{,}000 runs) out to that tier, included so the estimated cost is visible rather than the cell being simply blank. Treat them as order-of-magnitude guidance, not benchmark results: real per-query cost need not stay linear at 10--1000x the measured range (e.g.\ R's memory usage growing non-linearly as more route objects accumulate before \texttt{overline()} aggregates them), and no error bars exist since each real measurement is a single run. Memory is Memray native-trace peak for fastmob's point-scaling rows; whole-process peak RSS (\texttt{/usr/bin/time -v}) for stplanr's point-scaling rows, since neither shares fastmob's toolchain.}
+\footnotesize{\textit{Note:} Each data cell is \texttt{time (s) / peak memory (MB)}; \texttt{n/a} = the competitor has no equivalent capability, not a failed run; \texttt{timeout} = the case exceeded its 900s budget (a real, host-specific result -- e.g.\ a locally Dockerized OSRM server occasionally stops responding entirely partway through a 10{,}000-query batch on some hosts) and is excluded from any extrapolation basis for larger tiers rather than silently omitted. Build Road Network is split into two stages so the timing is precise about what's actually being compared: \textbf{Fetch/Extract} is \texttt{fetch\_road\_network} for fastmob (a live Overture Maps S3 query -- network-I/O-bound, and at these bbox sizes its cost is dominated by that network round trip rather than by data volume) vs.\ \texttt{osrm-extract} for stplanr/OSRM (parsing an \emph{already-downloaded local} OSM \texttt{.pbf} into a routable graph -- no network I/O at all); these two are \emph{not} an apples-to-apples pair, since one fetches remotely and the other reads a local file already on disk. \textbf{CH Prep} is \texttt{RoadNetwork.build} vs.\ \texttt{osrm-contract} -- both build an actual contraction hierarchy from an already-parsed graph, the one stage here that is a fair, same-algorithm-class comparison. fastmob's memory figure is a single Memray trace spanning \emph{both} stages together (re-fetching from Overture a second time just for a separate Fetch-only memory reading wasn't worth the added per-tier cost), so the same combined number appears on both fastmob rows; stplanr/OSRM's Fetch/Extract and CH~Prep memory figures are genuinely separate (Docker/OSRM report peak RSS per step natively). \textbf{fastmob} covers \texttt{snap\_locations\_to\_graph} (Snap Locations), \texttt{RoadNetwork.batch\_distances} (Compute Distances), \texttt{RoadNetwork.batch\_routes} (Route Geometry), and \texttt{od\_desire\_lines} (OD Desire Lines), all on real GeoLife pings inside a bbox centered on GeoLife's dense Beijing cluster ($39.9042^\circ$N, $116.4074^\circ$E). \textbf{transbigdata} (\texttt{get\_shortest\_path}) runs against a \texttt{networkx} graph built from the exact same nodes/edges fastmob's \texttt{RoadNetwork} consumes (same travel-time weights) -- a controlled, same-graph, in-process comparison; it has no fetch/build, snap, or desire-line equivalent and no batch query API. \textbf{stplanr/OSRM}'s point-scaling rows use \texttt{route\_osrm()} (Compute Distances, Route Geometry, OD Desire Lines via \texttt{overline()} on the resulting routes) against a locally Dockerized OSRM server -- a whole R\,$\to$\,HTTP\,$\to$\,OSRM-daemon\,$\to$\,HTTP\,$\to$\,R stack comparison, not an isolated algorithm comparison, and with no standalone snapping stage (OSRM snaps internally per request). transbigdata/stplanr have no batch API, so both were only actually \emph{run} at 1{,}000/10{,}000 queries (fastmob's own columns still run the full tier); cells marked \texttt{\textasciitilde} at the larger tiers (e.g.\ 100{,}000/1{,}000{,}000) are \emph{not} measurements -- they are a two-point linear extrapolation (fixed cost + per-query rate, fit from the real 1{,}000/10{,}000 runs) out to that tier, included so the estimated cost is visible rather than the cell being simply blank. Treat them as order-of-magnitude guidance, not benchmark results: real per-query cost need not stay linear at 10--1000x the measured range (e.g.\ R's memory usage growing non-linearly as more route objects accumulate before \texttt{overline()} aggregates them), and no error bars exist since each real measurement is a single run. Memory is Memray native-trace peak for fastmob's point-scaling rows; whole-process peak RSS (\texttt{/usr/bin/time -v}) for stplanr's point-scaling rows, since neither shares fastmob's toolchain.}
 \end{minipage}
 \end{table}

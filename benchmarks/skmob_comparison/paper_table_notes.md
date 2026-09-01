@@ -1254,7 +1254,8 @@ the per-attack memory reduction columns in `paper_table_functions.md`
 as "pending" rather than fabricating or omitting them silently -- if the
 two remaining skmob memory JSONs (`skmob_privacy_memory_prebuilt_tdf.json`,
 `skmob_privacy_memory_sorted_prebuilt_tdf.json`) ever land in
-`benchmarks/privacy/results/py312_x86_64/`, that table can be finished
+`benchmarks/privacy/results/py312_intel_core_i7_10700_16c/` (renamed from
+`py312_x86_64` to match every other suite's i7 directory), that table can be finished
 from the already-present fastmob memory files with no new fastmob work
 needed. The manual skmob rerun process was left running in the
 background rather than killed (harmless to leave alone; killing it
@@ -1969,3 +1970,81 @@ speed-up means: Presorted 3±02×/18±16× → 54±78×/295±434×; Indexed
 5±03×/41±34× → 54±76×/311±424× (see `ryzen_results.json` and
 `paper_table_functions.md`'s Ryzen/Measures — Collective/GeoLife section
 for full per-op detail).
+
+### Core i7 GeoLife entropy: final outcome (2026-08-26, ~21:45) — both real attempts timed out, estimates stand as final
+
+Closing out the "Core i7 GeoLife entropy timeout fix" section above. Both
+real single-iteration full-scale runs ran to their full 10h ceiling
+without completing:
+
+| Op | Timeout ceiling | Wall time | Result |
+|---|---|---|---|
+| `random_location_entropy` | 36000s (10h) | 36107.4s | `status: timeout` |
+| `uncorrelated_location_entropy` | 36000s (10h) | 36105.5s | `status: timeout` |
+
+Both runs stayed healthy the entire time (~90-95% CPU, RSS climbing
+gradually but not pathologically, ~12-12.4GB peak) -- this wasn't a
+hang or a crash, the underlying skmob computation simply didn't finish
+within 10 hours on this machine. Both ops overran their own
+calibration-derived estimates substantially before eventually timing
+out (`random_location_entropy`: 5.24h estimate, still running past 9h;
+`uncorrelated_location_entropy`: 7.93h estimate, still running past
+9h) -- the power-law fit from 100k/500k/1M-row prefixes captured the
+right order of magnitude but clearly underestimated true full-scale
+cost on this specific machine, plausibly because the persistent
+third-party contention (unlike Xeon's transient, avoidable kind) adds a
+compounding effect at larger working-set sizes that the smaller
+calibration points didn't fully capture (e.g. cache/TLB pressure from
+a much larger per-user group table competing with the other user's
+processes' own memory footprint, which calibration at 100k-1M rows
+wouldn't stress the same way).
+
+**Consequence for the table**: since neither op produced a real value,
+there's nothing to replace the calibration estimate with, and no real
+value from either op to derive a better ratio-based estimate for the
+other (the originally-planned fallback -- "if only one succeeds, use
+the machine's own ratio on the real one" -- doesn't apply when both
+fail). The calibration-derived power-law estimates
+(`random_location_entropy` ≈18880s, `uncorrelated_location_entropy`
+≈28566s) stand as the **final** numbers for Core i7's Measures
+Coll./GeoLife row, not a placeholder pending more data. Reworded
+`paper_table.tex`'s $^{\dagger\dagger\dagger}$ footnote and
+`paper_table_functions.md`'s surrounding text accordingly (both
+previously said "still running" / "will be updated once available" --
+now say both real attempts were tried and timed out, and the estimate
+is the number being reported).
+
+**Contrast with Xeon and Ryzen, worth internalizing**: Xeon got one real
+measurement (6362s) and one extrapolated; Ryzen got two real
+measurements (2314s/4456s, the fastest of the three machines by a wide
+margin -- consistent with Ryzen's higher single-thread clock mattering
+a lot for skmob's groupby-apply-bound entropy implementations, a
+pattern already noted in the Ryzen section above); Core i7 got zero
+real measurements despite trying twice with a combined 20 hours of
+compute and the most careful calibration methodology of the three. The
+determining factor across all three isn't the harness or the
+methodology -- it's each machine's actual availability for a clean,
+uncontended multi-hour run, and Core i7's persistent third-party
+contention (unlike Xeon's/Ryzen's dedicated availability for these
+overnight runs) made that unavailable here. If a real Core i7 number is
+ever wanted for these two ops, it needs either a window when this
+machine's other tenant isn't running their jobs, or a timeout well
+beyond 10h -- not a methodology fix.
+
+The `measures_skmob_{random,uncorrelated}_location_entropy{,_sorted}.json`
+checkpoints in
+`benchmarks/measures/results/py312_intel_core_i7_10700_16c_geolife_full/checkpoints/`
+now carry `status: timeout` with the real 10h wall-clock `reason`
+field, documenting the attempt for anyone auditing this later -- not
+silently reverted to the pre-attempt state.
+
+One cosmetic side effect: `results/py312_intel_core_i7_10700_16c_geolife_full/measures_benchmarks.json`
+(the harness's own suite-level rollup, written fresh at the end of every
+`run_table_benchmarks.py` invocation) now only reflects the driver's
+last single-op call, not the full 22-op suite -- each calibration/real
+run invoked the harness with just one `--names`, and every invocation
+overwrites this file from scratch. The individual per-op checkpoints
+under `checkpoints/` (what this table's own aggregation actually reads)
+are untouched and correct; this rollup file is just stale/reduced, not
+a data loss, and wasn't fixed since nothing in this repo's aggregation
+pipeline reads it.

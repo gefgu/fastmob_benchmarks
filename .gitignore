@@ -29,6 +29,7 @@ data/brightkite_users_*.csv
 # Additional local datasets and derived inputs used by benchmark runs.
 data/*.csv
 data/*.osm.pbf
+data/yjmob_wgs84_simple.parquet
 benchmarks/**/data/
 
 # Local benchmark caches and indexed run logs.
@@ -62,6 +63,10 @@ benchmarks/generative_models/*.log
 # Ryzen 9950X3D campaign driver: run logs (reproducible via
 # scripts/run_ryzen_campaign.sh); the driver script itself is kept.
 scripts/campaign_logs/
+scripts/campaign_logs_i7/
+
+# Local scikitmobility virtual environment.
+scikitmobility/.venv
 
 # Python bytecode / caches
 __pycache__/

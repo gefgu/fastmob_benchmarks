@@ -1,0 +1,11 @@
+{
+  "average_peak_memory_mb": 38.33307647705078,
+  "average_seconds": 0.12436214741319418,
+  "minimum_seconds": 0.12436214741319418,
+  "n_pairs": 99997,
+  "n_waypoints": 206759,
+  "status": "ok",
+  "times_seconds": [
+    0.12436214741319418
+  ]
+}

@@ -616,10 +616,14 @@ entropy ops' skmob times above are **estimated**, not measured -- a
 power-law extrapolation from a 100k/500k/1M-row GeoLife calibration
 curve on this machine (see `paper_table_notes.md`'s "Core i7 GeoLife
 entropy timeout fix" section). Real single-iteration full-scale
-measurements were still running as of this writing; this table will be
-updated with real `average_seconds` once they complete. Included in
-`paper_table.tex`'s n=6 for this row on that basis (marked with a
-$^{\dagger\dagger\dagger}$ footnote there).
+measurements were later attempted for both ops with a 10h ceiling each;
+both timed out without completing (`random_location_entropy` at
+36107.4s wall, `uncorrelated_location_entropy` at 36105.5s wall --
+neither is a valid timing, both checkpoints carry `status: timeout`).
+The calibration-derived estimates above are therefore the final numbers
+for this table, not a placeholder. Included in `paper_table.tex`'s n=6
+for this row on that basis (marked with a $^{\dagger\dagger\dagger}$
+footnote there).
 
 ### GeoLife (full) — Presorted
 
