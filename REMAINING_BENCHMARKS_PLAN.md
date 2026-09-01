@@ -2,11 +2,20 @@
 
 **Deadline: 1 week from today.** Three hosts in scope: **Xeon** (Intel Xeon
 Silver 4316, 40c, primary/most-complete host), **Ryzen** (AMD Ryzen 9
-9950X3D, 32c), **i7** (Intel Core i7-10700, 16c, furthest behind). This file
-is the single source of truth for what's left — read it fully before running
-anything, and update the relevant checklist item (`[x]`) as you finish it so
-the next session (human or agent) knows what's actually done versus what's
-merely present-looking in a `results/` directory.
+9950X3D, 32c), **i7** (Intel Core i7-10700, 16c). This file is the single
+source of truth for what's left — read it fully before running anything, and
+update the relevant checklist item (`[x]`) as you finish it so the next
+session (human or agent) knows what's actually done versus what's merely
+present-looking in a `results/` directory.
+
+**Update (post git-pull):** a large i7 campaign (`scripts/run_i7_campaign.sh`
++ `run_i7_campaign2.sh`) landed since this file was first written. i7 went
+from "furthest behind, almost nothing" to complete or near-complete on
+`motifs`, `mobility_laws`, `social_recast`, `network`, and `privacy` in one
+pass — re-read the per-host section below, it changed substantially rather
+than incrementally. i7 is no longer strictly "furthest behind" on suite
+*count*; its remaining gaps are narrower but in some cases fiddlier
+(a stale aggregate table sitting on top of complete checkpoints, for one).
 
 Read `CLAUDE.md` and `MULTI_CPU_BENCHMARKS.md` first. Non-negotiable rules
 repeated here because violating them silently invalidates a week of work:
@@ -41,13 +50,13 @@ repeated here because violating them silently invalidates a week of work:
 | # | Question | Answer |
 |---|---|---|
 | 1 | trackintel/fastmob hierarchy (`trajectory_hierarchy/`), indexed/presorted, 3 hosts? | **No on both counts.** The suite has run exactly once, on one unlabeled host (no `cpu_model` recorded — see below), and the code has **no indexed/presorted concept at all** — it only tiers by user count (`n5/n20/n60/full`). Not run on Ryzen or i7. Adding order support here is a code change, not just a rerun — see §1 below. |
-| 2 | preprocessing: all CPU × format × library? | **No.** Xeon has all 25 operations at `raw` order; only 4 of those 25 (filter/compress/stay_locations/cluster) also have a `sorted`-order **fastmob** row, and even for those 4, the comparison libraries (skmob, movingpandas) were never rerun at `sorted` order — their checkpoint is `raw`-only. Ryzen and i7 each have **only those same 4 operations**, fastmob-only, both orders — the other 21 operations have never run on Ryzen or i7 at all, for any library. |
-| 3 | measures: same coverage? | **No, and murkier than preprocessing.** Xeon has a 37-measure fastmob+skmob run (`_geolife4M`, order unrecorded/mixed) plus a separately-run 16-measure fastmob-only `order=sorted` file mislabeled `_indexed_vs_presorted` (it is **not** both orders — it's Presorted only; the Indexed/raw counterpart for those 16 measures was never run on Xeon). skmob's own Indexed-vs-Presorted split has never been run on Xeon at all. Ryzen and i7 each have a 22-23-measure raw+sorted fastmob-only run whose measure set doesn't match Xeon's 37 one-for-one — needs an explicit reconciliation pass, not a blind "run more." |
-| 4 | Daily motif creation (`motifs/`)? | Xeon and Ryzen: **complete** (100k/1M/10M/100M/full × pandas/polars, 10 rows each). **i7: not started at all** — no directory exists. |
-| 5 | Mobility laws (`mobility_laws/`)? | Xeon and Ryzen: **complete** (`daily_lognormal`/`truncated_powerlaw`/`visitation_law` × pandas/polars × 5 sizes = 30 rows each). **i7: not started.** |
-| 6 | RECAST / social analysis (`social_recast/`)? | **Only Ryzen has ever run this.** Xeon and i7 both have nothing — this is the one place Xeon is behind Ryzen, worth noting since Xeon is otherwise the most complete host. |
-| 7 | Network module, 5 scenarios? | The suite actually has **6 operation categories** (Build Road Network Fetch/Extract, Build Road Network CH Prep, Snap Locations to Graph, Compute Network Distances, Route Geometry, OD Desire Lines) × 3 bbox scales = 18 rows — not literally 5; flag if you meant something more specific and we'll reconcile. Xeon and Ryzen: **complete** (18/18 each). **i7: not started**, no directory exists. |
-| 8 | Privacy (`privacy/`)? | **Functionally complete on all 3 hosts already.** Xeon has 3 repeat-count variants (`repeat10/30/50`; `repeat30` is the one referenced in `MULTI_CPU_BENCHMARKS.md`'s example command — treat it as canonical, `repeat50` is fastmob-only, no skmob rerun at that depth). Ryzen is complete. i7's data already exists too, but is sitting under the generic legacy name `py312_x86_64` instead of `py312_intel_core_i7_10700_16c` (confirmed via its own `cpu_model` metadata: `Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz`) — this needs a **rename, not a rerun**. |
+| 2 | preprocessing: all CPU × format × library? | **No, though i7 is closer than it looks.** Xeon has all 25 operations at `raw` order; only 4 of those 25 (filter/compress/stay_locations/cluster) also have a `sorted`-order **fastmob** row, and even for those 4, the comparison libraries (skmob, movingpandas) were never rerun at `sorted` order — their checkpoint is `raw`-only. Ryzen has **only those same 4 operations**, fastmob-only, both orders — the other 21 have never run on Ryzen at all. **i7's checkpoints now actually cover all 25 operations, both orders, both scales (4M/full), plus skmob comparison for the 4 order-sensitive ops** — but the aggregate `preprocessing_benchmarks.json` and generated table are **stale**: they only reflect 21 of the 25 ops and show `n/a` for filter/compress/stay_locations/cluster despite complete checkpoints existing on disk for them. This needs a table **regeneration**, not a benchmark **rerun** — see the i7 checklist below. |
+| 3 | measures: same coverage? | **No, and murkier than preprocessing.** Xeon has a 37-measure fastmob+skmob run (`_geolife4M`, order unrecorded/mixed) plus a separately-run 16-measure fastmob-only `order=sorted` file mislabeled `_indexed_vs_presorted` (it is **not** both orders — it's Presorted only; the Indexed/raw counterpart for those 16 measures was never run on Xeon). skmob's own Indexed-vs-Presorted split has never been run on Xeon at all. Ryzen and i7 each still have a 22-23-measure raw+sorted fastmob-only run whose measure set doesn't match Xeon's 37 one-for-one; i7 additionally gained one new single-iteration full-scale `skmob`-only spot-check row (mirrors Xeon's own tiny `_geolife_full` file) but the core reconciliation gap is unchanged — needs an explicit reconciliation pass, not a blind "run more." |
+| 4 | Daily motif creation (`motifs/`)? | **Complete on all 3 hosts now.** Xeon, Ryzen, and (as of the latest pull) i7 all have the full 100k/1M/10M/100M/full × pandas/polars ladder, 10 rows each. |
+| 5 | Mobility laws (`mobility_laws/`)? | **Complete on all 3 hosts now.** i7 joined Xeon/Ryzen with the full `daily_lognormal`/`truncated_powerlaw`/`visitation_law` × pandas/polars × 5 sizes = 30 rows. |
+| 6 | RECAST / social analysis (`social_recast/`)? | **Now on Ryzen and i7.** Xeon still has nothing — this is now the one place Xeon is behind. i7's run deliberately **caps at 3 sizes (100k/1M/10M), skipping the 100M tier** — RECAST's per-day event-graph construction has unbounded (not fixed-peak) memory growth, and Ryzen already OOM'd at 100M with 89GB RAM; i7 has more RAM but not immunity, and it's a shared machine, so the tier was skipped on purpose (see `benchmarks/social_recast/results/py312_intel_core_i7_10700_16c/results_notes.md`). Don't read "i7 has fewer rows than Ryzen" as an oversight — check whether Ryzen's own 100M row is actually reliable given the same OOM risk before treating Ryzen as the complete one. |
+| 7 | Network module, 5 scenarios? | The suite actually has **6 operation categories** (Build Road Network Fetch/Extract, Build Road Network CH Prep, Snap Locations to Graph, Compute Network Distances, Route Geometry, OD Desire Lines) × 3 bbox scales = 18 rows — not literally 5; flag if you meant something more specific and we'll reconcile. **Complete on all 3 hosts now** (18/18 each) — i7's run also included stplanr and transbigdata (their R/Python environments finished installing in time). The i7 run additionally uncovered and fixed a real bug in `run_table_benchmarks.py`: `/usr/bin/time -v <Rscript>` orphaned child R processes on timeout, which could wedge the OSRM server for every subsequent case — fixed via process-group kill + per-case OSRM restart. Xeon and Ryzen's existing network data predates this fix but isn't invalidated by it (it's a hang-avoidance fix, not a correctness fix); worth knowing if either host re-runs network's stplanr cases. |
+| 8 | Privacy (`privacy/`)? | **Complete on all 3 hosts, fully labeled now.** The i7 data that used to sit under the legacy name `py312_x86_64` has already been renamed to `py312_intel_core_i7_10700_16c` — nothing left to do here. |
 | 9 | Model generation (`generative_models/`, incl. `next_location/`)? Indexed/presorted N/A here, agreed. | **The messiest suite — do not trust file counts.** Xeon has 8 files (standard + large-scale, fastmob+skmob, speed+memory) but no regenerated `tables/model_generation_table.json` from this current run (only a stale `py310`-era one exists). Ryzen has a different, non-overlapping set of 7 files (large-scale + location-variant + a stray `next_location_memory_fastmob_1M.json`, missing the plain non-large-scale pair Xeon has). i7 has **no top-level files at all** but a `recovered/<case-name>/*.json` tree with what looks like a fuller set (including `*_location_large_scale` variants) from an apparently-interrupted run that was salvaged case-by-case and never consolidated. `next_location/results/raw/` (folded into this suite per `MULTI_CPU_BENCHMARKS.md`) is a single flat, unlabeled, single-host directory — never CPU-labeled, never rerun on a second host. |
 
 ---
@@ -71,7 +80,22 @@ repeated here because violating them silently invalidates a week of work:
   we don't actually know which host produced the existing `n5/n20/n60/full`
   run. Don't assume it's Xeon just because Xeon is the primary host —
   confirm from shell history/logs if possible, otherwise treat the existing
-  run as "host unknown" and re-run fresh, labeled, on all 3.
+  run as "host unknown" and re-run fresh, labeled, on all 3. **Update:** the
+  i7 campaign script (`run_i7_campaign.sh`) was supposed to run this suite
+  first, but the `results/raw/*.json` files still carry `2026-07-28`
+  timestamps — predating the campaign entirely — and no new files landed
+  in the pull. Either that step of the i7 script didn't actually execute,
+  or it did and something (a skip-if-checkpoint-exists path, an early
+  exit under `set -uo pipefail` without `-e`) left the old data in place
+  silently. The new `trajectory_hierarchy_benchmark.md`/`.csv`/`.pdf`/`.png`
+  files in the pull are `analyze_results.py` output regenerated **from that
+  same old, still-unlabeled data** — their presence is not evidence the
+  suite actually ran on i7. Confirm with whoever ran the i7 campaign before
+  either trusting this as done or re-running it.
+- **`preprocessing` on i7 specifically**: checkpoints on disk are far ahead
+  of the aggregate JSON/table — see question 2 above. Don't `--rerun`
+  anything here; regenerate from existing checkpoints first and see what's
+  *actually* still missing before launching new fastmob work.
 - **`jump_lengths`** (the Python 8-library suite, not MoveTK): same
   unlabeled-single-host-`results/raw/` situation as `trajectory_hierarchy`.
 - **`jump_lengths/movetk_cpp`**: only `build.sh` and `.cpp` sources exist —
@@ -115,23 +139,24 @@ other hosts don't have yet, not fresh suites.
 - [ ] **`trajectory_hierarchy`**: run fresh, labeled `results/amd_ryzen_9_9950x3d_32c/`.
 - [ ] **`jump_lengths`** (Python suite): run fresh, labeled.
 
-### i7 (Intel Core i7-10700, 16c) — furthest behind, prioritize breadth over depth
+### i7 (Intel Core i7-10700, 16c) — mostly caught up, finish what's left
 
-Given 1 week and this host having the most missing ground, prioritize
-**getting every suite to first-coverage** over polishing any one suite —
-partial-but-present beats absent when the deadline hits.
+A big campaign (`scripts/run_i7_campaign.sh` + `run_i7_campaign2.sh`) already
+landed `motifs`, `mobility_laws`, `social_recast`, `network`, and `privacy`
+in one pass. Don't re-run any of these five — they're done (see the answers
+table above for the one caveat on `social_recast`'s capped size ladder).
 
-- [ ] **`privacy`**: quick win, no rerun needed — `git mv benchmarks/privacy/results/py312_x86_64 benchmarks/privacy/results/py312_intel_core_i7_10700_16c` and update any hardcoded path references (check `plot_benchmarks.py` invocations/scripts that reference the old name).
-- [ ] **`motifs`**: not started. `python3 benchmarks/motifs/run_table_benchmarks.py --rerun`. Verify fastmob's benchmark helper package wins import resolution first (documented gotcha in `MULTI_CPU_BENCHMARKS.md`).
-- [ ] **`mobility_laws`**: not started. `python3 benchmarks/mobility_laws/run_table_benchmarks.py --rerun`.
-- [ ] **`social_recast`**: not started. `python3 benchmarks/social_recast/run_recast_benchmark.py`.
-- [ ] **`network`**: not started, no directory. `python3 benchmarks/network/run_table_benchmarks.py --rerun` — this suite does real OSM fetches/OSRM builds, budget extra wall-clock and check network access from this host first.
-- [ ] **`preprocessing`**: same 21-of-25-missing situation as Ryzen, plus the 4 existing ops are fastmob-only (no comparison libraries at all yet, unlike Xeon/Ryzen which at least have skmob on those 4). `--order both --rerun`, same flag caveat as Ryzen's entry.
-- [ ] **`measures`**: only has the 22-23-measure raw+sorted fastmob-only set; reconcile against Xeon's fuller 37-measure list and backfill, add skmob comparison at both orders once Xeon's own skmob-order gap (above) is resolved and the pattern is proven.
-- [ ] **`outliers/movetk_cpp`**, **`simplify/movetk_cpp`**: never run here, same as Ryzen.
-- [ ] **`generative_models`**: consolidate the `recovered/<case>/*.json` tree into a flat directory matching Xeon's layout, then diff against Xeon's 8-file matrix and backfill only genuine gaps.
-- [ ] **`trajectory_hierarchy`**: run fresh, labeled `results/intel_core_i7_10700_16c/`.
-- [ ] **`jump_lengths`** (Python suite) and **`jump_lengths/movetk_cpp`**: lowest priority on this host given everything else above — pick up only if time remains after the rest of this list.
+- [x] **`privacy`** — done, already correctly labeled `py312_intel_core_i7_10700_16c`.
+- [x] **`motifs`** — done, full 10-row ladder.
+- [x] **`mobility_laws`** — done, full 30-row matrix.
+- [x] **`social_recast`** — done at 100k/1M/10M (100M deliberately skipped, see notes above/`results_notes.md`).
+- [x] **`network`** — done, full 18/18 rows including stplanr + transbigdata.
+- [ ] **`preprocessing`**: **not a rerun task.** Checkpoints already cover all 25 operations × both orders × both scales, plus skmob comparison for filter/compress/stay_locations/cluster. Regenerate the aggregate JSON/table from the existing checkpoint directory (re-run `run_table_benchmarks.py` **without** `--rerun` so it picks up and merges existing checkpoints rather than recomputing, or use `--tables-from` once a fresh aggregate JSON exists) and confirm the resulting table shows real numbers, not `n/a`, for all 25 ops. Only launch new fastmob work here if the regenerated table reveals a checkpoint is genuinely missing/corrupt.
+- [ ] **`trajectory_hierarchy`**: status unclear — see "Known traps" above. First confirm with whoever ran the i7 campaign whether this suite's step actually executed on i7 hardware (the `results/raw/` timestamps say no). If it didn't, run `run_suite.sh` fresh; either way, this suite writes to the same unlabeled `results/raw/` regardless of host, so consider patching it to accept an output directory before running again, or you'll clobber whatever host's numbers are in there now.
+- [ ] **`measures`**: still needs the Xeon-vs-i7 measure-set reconciliation described in question 3 above; not resolved by this campaign.
+- [ ] **`outliers/movetk_cpp`**, **`simplify/movetk_cpp`**: never run here, unaffected by this campaign.
+- [ ] **`generative_models`**: still needs the `recovered/<case>/*.json` consolidation described above, unaffected by this campaign.
+- [ ] **`jump_lengths`** (Python suite) and **`jump_lengths/movetk_cpp`**: still open, unaffected by this campaign — lowest priority on this host given how much else above is already closed out.
 
 ---
 
