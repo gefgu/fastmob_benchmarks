@@ -1,0 +1,21 @@
+{
+  "average_seconds": null,
+  "backend": null,
+  "gross_max_rss_mb": null,
+  "iterations_completed": 0,
+  "label": "full",
+  "library": "movingpandas",
+  "load_baseline_rss_mb": null,
+  "load_reason": null,
+  "load_status": null,
+  "minimum_seconds": null,
+  "operation": "compress",
+  "operation_memory_mb": null,
+  "operation_rss_delta_mb": null,
+  "order": "raw",
+  "reason": "Not run: skmob already has a real, completed comparison for this op (see preprocessing_skmob_compress_full.json) and best_comparison() prefers skmob when both are available. movingpandas is only actually needed as the comparison library for the 21 ops added in this campaign that have no skmob analogue -- out of scope to also backfill movingpandas for the original 4 ops here.",
+  "rows": null,
+  "size": -1,
+  "status": "skipped",
+  "times_seconds": []
+}

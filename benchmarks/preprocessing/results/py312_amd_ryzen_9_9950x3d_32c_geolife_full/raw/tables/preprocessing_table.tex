@@ -7,31 +7,31 @@
 \toprule
 \textbf{Operation} & \textbf{Input $\rightarrow$ Output} & \textbf{Comparison} & \textbf{Comparison s / MB} & \textbf{Fastmob pandas s / MB} & \textbf{Fastmob polars s / MB} & \textbf{Speedup} \\
 \midrule
-filter & Trajectory -> Filtered trajectory & n/a & n/a & 1.8813 / 1.6 & 0.8693 / 3428.1 & n/a \\
-compress & Trajectory -> Compressed trajectory & n/a & n/a & 1.3062 / 0.0 & 1.0590 / 1730.1 & n/a \\
-stay\_locations & Trajectory -> Staypoints & n/a & n/a & 1.2543 / 0.0 & 0.9372 / 2980.0 & n/a \\
-cluster & Staypoints/trajectory -> Cluster labels & n/a & n/a & 15.7169 / 1814.9 & 1.7864 / 4139.6 & n/a \\
-simplify\_douglas\_peucker & Trajectory -> Simplified trajectory & n/a & n/a & n/a & n/a & n/a \\
-simplify\_top\_down\_time\_ratio & Trajectory -> Simplified trajectory & n/a & n/a & n/a & n/a & n/a \\
-simplify\_min\_distance & Trajectory -> Simplified trajectory & n/a & n/a & n/a & n/a & n/a \\
-simplify\_min\_time\_delta & Trajectory -> Simplified trajectory & n/a & n/a & n/a & n/a & n/a \\
-simplify\_max\_distance & Trajectory -> Simplified trajectory & n/a & n/a & n/a & n/a & n/a \\
-outlier\_hampel & Trajectory -> Outlier-filtered trajectory & n/a & n/a & n/a & n/a & n/a \\
-outlier\_greedy & Trajectory -> Outlier-filtered trajectory & n/a & n/a & n/a & n/a & n/a \\
-outlier\_smart\_greedy & Trajectory -> Outlier-filtered trajectory & n/a & n/a & n/a & n/a & n/a \\
-outlier\_zheng & Trajectory -> Outlier-filtered trajectory & n/a & n/a & n/a & n/a & n/a \\
-segment\_angle\_change & Trajectory -> Segments & n/a & n/a & n/a & n/a & n/a \\
-segment\_observation\_gap & Trajectory -> Segments & n/a & n/a & n/a & n/a & n/a \\
-segment\_speed & Trajectory -> Segments & n/a & n/a & n/a & n/a & n/a \\
-segment\_stop & Trajectory -> Segments & n/a & n/a & n/a & n/a & n/a \\
-segment\_value\_change & Trajectory -> Segments & n/a & n/a & n/a & n/a & n/a \\
-segment\_temporal & Trajectory -> Segments & n/a & n/a & n/a & n/a & n/a \\
-interpolate\_linear & Trajectory -> Gap-filled trajectory & n/a & n/a & n/a & n/a & n/a \\
-smooth\_kalman & Trajectory -> Smoothed trajectory & n/a & n/a & n/a & n/a & n/a \\
-distance\_dtw & Two trajectories -> Distance (km) & n/a & n/a & n/a & n/a & n/a \\
-distance\_frechet & Two trajectories -> Distance (km) & n/a & n/a & n/a & n/a & n/a \\
-distance\_hausdorff & Two trajectories -> Distance (km) & n/a & n/a & n/a & n/a & n/a \\
-distance\_lcss & Two trajectories -> Similarity [0, 1] & n/a & n/a & n/a & n/a & n/a \\
+filter & Trajectory -> Filtered trajectory & skmob & 161.1135 / 2587.5 & 1.8813 / 1.6 & 0.8693 / 3428.1 & 185.3x \\
+compress & Trajectory -> Compressed trajectory & skmob & 82.9599 / 1027.2 & 1.3062 / 0.0 & 1.0590 / 1730.1 & 78.3x \\
+stay\_locations & Trajectory -> Staypoints & skmob & 102.4873 / 923.4 & 1.2543 / 0.0 & 0.9372 / 2980.0 & 109.4x \\
+cluster & Staypoints/trajectory -> Cluster labels & skmob & error & 15.7169 / 1814.9 & 1.7864 / 4139.6 & n/a \\
+simplify\_douglas\_peucker & Trajectory -> Simplified trajectory & movingpandas & timeout & 1.3424 / 841.7 & 0.8954 / 3452.4 & n/a \\
+simplify\_top\_down\_time\_ratio & Trajectory -> Simplified trajectory & movingpandas & timeout & 1.2877 / 136.4 & 0.8198 / 2802.7 & n/a \\
+simplify\_min\_distance & Trajectory -> Simplified trajectory & movingpandas & 975.2603 / 0.1 & 1.1736 / 0.0 & 0.6787 / 2722.5 & 1436.9x \\
+simplify\_min\_time\_delta & Trajectory -> Simplified trajectory & movingpandas & 218.4603 / 0.0 & 1.0053 / 0.9 & 0.6138 / 2548.2 & 355.9x \\
+simplify\_max\_distance & Trajectory -> Simplified trajectory & movingpandas & timeout & 1.5897 / 218.3 & 1.1657 / 2761.1 & n/a \\
+outlier\_hampel & Trajectory -> Outlier-filtered trajectory & ptrail & 62.4129 / 0.8 & 1.5427 / 0.0 & 0.8115 / 4074.0 & 76.9x \\
+outlier\_greedy & Trajectory -> Outlier-filtered trajectory & n/a & n/a & 1.4341 / 0.0 & 0.7280 / 4415.9 & n/a \\
+outlier\_smart\_greedy & Trajectory -> Outlier-filtered trajectory & n/a & n/a & 15.0047 / 112.8 & 14.2593 / 3995.7 & n/a \\
+outlier\_zheng & Trajectory -> Outlier-filtered trajectory & n/a & n/a & 1.4529 / 0.7 & 0.7320 / 4266.2 & n/a \\
+segment\_angle\_change & Trajectory -> Segments & movingpandas & timeout & 1.1394 / 0.0 & 0.7050 / 2353.9 & n/a \\
+segment\_observation\_gap & Trajectory -> Segments & movingpandas & 523.5628 / 0.0 & 1.0045 / 0.8 & 0.5910 / 2274.5 & 885.9x \\
+segment\_speed & Trajectory -> Segments & movingpandas & 1890.7068 / 0.4 & 1.0553 / 112.5 & 0.6413 / 2303.2 & 2948.3x \\
+segment\_stop & Trajectory -> Segments & movingpandas & timeout & 1.0939 / 0.4 & 0.6554 / 2400.0 & n/a \\
+segment\_value\_change & Trajectory -> Segments & movingpandas & timeout & 1.6918 / 340.9 & 1.0051 / 3614.1 & n/a \\
+segment\_temporal & Trajectory -> Segments & movingpandas & 93.6054 / 0.2 & 1.3912 / 0.0 & 0.7472 / 2742.8 & 125.3x \\
+interpolate\_linear & Trajectory -> Gap-filled trajectory & ptrail & 311.7946 / 0.2 & 1.2499 / 637.0 & 0.9922 / 3091.8 & 314.2x \\
+smooth\_kalman & Trajectory -> Smoothed trajectory & movingpandas & timeout & 1.9923 / 1973.1 & 1.8194 / 5191.6 & n/a \\
+distance\_dtw & Two trajectories -> Distance (km) & n/a & n/a & 0.1693 / 0.2 & 0.1670 / 0.1 & n/a \\
+distance\_frechet & Two trajectories -> Distance (km) & n/a & n/a & 0.1681 / 0.6 & 0.1673 / 0.1 & n/a \\
+distance\_hausdorff & Two trajectories -> Distance (km) & n/a & n/a & 0.0187 / 0.8 & 0.0164 / 0.0 & n/a \\
+distance\_lcss & Two trajectories -> Similarity [0, 1] & n/a & n/a & 0.1690 / 0.4 & 0.1700 / 0.0 & n/a \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{\linewidth}
