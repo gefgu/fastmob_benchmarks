@@ -2,7 +2,7 @@
   "metadata": {
     "cpu_cores": 16,
     "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
-    "data_path": "data/brightkite_sorted_4M.csv",
+    "data_path": "/home/gustavo/fastmob_benchmarks/data/brightkite_sorted_4M.csv",
     "iterations": 3,
     "memory_method": "gnu_time_max_rss_minus_load_only_baseline",
     "order": "sorted",
@@ -10,7 +10,7 @@
     "python_version": "3.12.12 (main, Oct 14 2025, 21:25:31) [Clang 20.1.4 ]",
     "size": 4000000,
     "suite": "measures_benchmarks",
-    "timestamp_utc": "2026-08-23T00:14:32.763345+00:00"
+    "timestamp_utc": "2026-09-02T06:05:28.031285+00:00"
   },
   "results": [
     {
@@ -58,6 +58,28 @@
       ]
     },
     {
+      "average_seconds": 80.82264581571023,
+      "backend": null,
+      "gross_max_rss_mb": 1409.25,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 904.44140625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 78.49548117304221,
+      "name": "distance_straight_line",
+      "operation_memory_mb": 504.80859375,
+      "operation_rss_delta_mb": 504.80859375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        78.49548117304221,
+        83.4201804799959,
+        80.55227579409257
+      ]
+    },
+    {
       "average_seconds": 0.22490544896572828,
       "backend": "pandas",
       "gross_max_rss_mb": 860.890625,
@@ -99,6 +121,72 @@
         0.06895442213863134,
         0.10665938025340438,
         0.13604047056287527
+      ]
+    },
+    {
+      "average_seconds": 153.88739623331153,
+      "backend": null,
+      "gross_max_rss_mb": 1413.66796875,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.41796875,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 153.24501571105793,
+      "name": "home_location",
+      "operation_memory_mb": 507.25,
+      "operation_rss_delta_mb": 507.25,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        153.98894543480128,
+        153.24501571105793,
+        154.42822755407542
+      ]
+    },
+    {
+      "average_seconds": 0.20092113688588142,
+      "backend": "pandas",
+      "gross_max_rss_mb": 861.49609375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 841.890625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.19551390036940575,
+      "name": "work_location",
+      "operation_memory_mb": 19.60546875,
+      "operation_rss_delta_mb": 19.60546875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.21060853078961372,
+        0.1966409794986248,
+        0.19551390036940575
+      ]
+    },
+    {
+      "average_seconds": 0.06531156568477552,
+      "backend": "polars",
+      "gross_max_rss_mb": 711.96875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 683.6171875,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.06502177380025387,
+      "name": "work_location",
+      "operation_memory_mb": 28.3515625,
+      "operation_rss_delta_mb": 28.3515625,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.06502177380025387,
+        0.0654106019064784,
+        0.06550232134759426
       ]
     },
     {
@@ -146,6 +234,28 @@
       ]
     },
     {
+      "average_seconds": 79.17487064407517,
+      "backend": null,
+      "gross_max_rss_mb": 1412.4453125,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.53515625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 77.49888783600181,
+      "name": "jump_lengths",
+      "operation_memory_mb": 505.91015625,
+      "operation_rss_delta_mb": 505.91015625,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        81.48350981483236,
+        77.49888783600181,
+        78.54221428139135
+      ]
+    },
+    {
       "average_seconds": 0.19559259883438548,
       "backend": "pandas",
       "gross_max_rss_mb": 865.13671875,
@@ -187,6 +297,28 @@
         0.3120210161432624,
         0.1395063172094524,
         0.09937529359012842
+      ]
+    },
+    {
+      "average_seconds": 270.386585554108,
+      "backend": null,
+      "gross_max_rss_mb": 1411.19140625,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.6015625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 266.86101829307154,
+      "name": "k_radius_of_gyration",
+      "operation_memory_mb": 504.58984375,
+      "operation_rss_delta_mb": 504.58984375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        267.15732329618186,
+        277.1414150730707,
+        266.86101829307154
       ]
     },
     {
@@ -234,6 +366,28 @@
       ]
     },
     {
+      "average_seconds": 63.43538772299265,
+      "backend": null,
+      "gross_max_rss_mb": 1410.8671875,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.86328125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 62.682703452184796,
+      "name": "radius_of_gyration",
+      "operation_memory_mb": 504.00390625,
+      "operation_rss_delta_mb": 504.00390625,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        63.544729785993695,
+        62.682703452184796,
+        64.07872993079945
+      ]
+    },
+    {
       "average_seconds": 0.36836789005125564,
       "backend": "pandas",
       "gross_max_rss_mb": 861.00390625,
@@ -275,6 +429,28 @@
         0.27603473607450724,
         0.1818007007241249,
         0.1569151938892901
+      ]
+    },
+    {
+      "average_seconds": 338.27237191361684,
+      "backend": null,
+      "gross_max_rss_mb": 1411.609375,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 921.828125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 334.86958357784897,
+      "name": "max_distance_from_home",
+      "operation_memory_mb": 489.78125,
+      "operation_rss_delta_mb": 489.78125,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        342.9855630840175,
+        336.9619690789841,
+        334.86958357784897
       ]
     },
     {
@@ -322,6 +498,28 @@
       ]
     },
     {
+      "average_seconds": 80.10190276801586,
+      "backend": null,
+      "gross_max_rss_mb": 1411.28125,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.75,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 79.74457917595282,
+      "name": "maximum_distance",
+      "operation_memory_mb": 504.53125,
+      "operation_rss_delta_mb": 504.53125,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        79.74457917595282,
+        80.19786395411938,
+        80.36326517397538
+      ]
+    },
+    {
       "average_seconds": 0.14210252929478884,
       "backend": "pandas",
       "gross_max_rss_mb": 860.93359375,
@@ -363,6 +561,28 @@
         0.09440988721325994,
         0.0515216407366097,
         0.10654932027682662
+      ]
+    },
+    {
+      "average_seconds": 57.75312122469768,
+      "backend": null,
+      "gross_max_rss_mb": 1411.4140625,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.80859375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 56.55331241013482,
+      "name": "number_of_locations",
+      "operation_memory_mb": 504.60546875,
+      "operation_rss_delta_mb": 504.60546875,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        58.14690873865038,
+        58.559142525307834,
+        56.55331241013482
       ]
     },
     {
@@ -410,6 +630,28 @@
       ]
     },
     {
+      "average_seconds": 18.86974434228614,
+      "backend": null,
+      "gross_max_rss_mb": 1410.59375,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.67578125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 18.58108116313815,
+      "name": "number_of_visits",
+      "operation_memory_mb": 503.91796875,
+      "operation_rss_delta_mb": 503.91796875,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        18.58108116313815,
+        18.79508360987529,
+        19.233068253844976
+      ]
+    },
+    {
       "average_seconds": 0.18997258817156157,
       "backend": "pandas",
       "gross_max_rss_mb": 860.765625,
@@ -451,6 +693,28 @@
         0.21886411681771278,
         0.16727223992347717,
         0.17049409681931138
+      ]
+    },
+    {
+      "average_seconds": 48.48529718210921,
+      "backend": null,
+      "gross_max_rss_mb": 1412.609375,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 922.11328125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 48.113989354111254,
+      "name": "waiting_times",
+      "operation_memory_mb": 490.49609375,
+      "operation_rss_delta_mb": 490.49609375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        48.28167007910088,
+        48.113989354111254,
+        49.06023211311549
       ]
     },
     {
@@ -498,6 +762,90 @@
       ]
     },
     {
+      "average_seconds": 57.511404960105814,
+      "backend": null,
+      "gross_max_rss_mb": 1411.73046875,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.76953125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 56.94676691759378,
+      "name": "random_entropy",
+      "operation_memory_mb": 504.9609375,
+      "operation_rss_delta_mb": 504.9609375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        56.94676691759378,
+        58.01040441961959,
+        57.57704354310408
+      ]
+    },
+    {
+      "average_seconds": 0.6401201483483115,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.5625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.265625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.5997982574626803,
+      "name": "real_entropy",
+      "operation_memory_mb": 0.296875,
+      "operation_rss_delta_mb": 0.296875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.5997982574626803,
+        0.7035402916371822,
+        0.6170218959450722
+      ]
+    },
+    {
+      "average_seconds": 0.22193448897451162,
+      "backend": "polars",
+      "gross_max_rss_mb": 2395.77734375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2395.51953125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.21141635719686747,
+      "name": "real_entropy",
+      "operation_memory_mb": 0.2578125,
+      "operation_rss_delta_mb": 0.2578125,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.21272694505751133,
+        0.24166016466915607,
+        0.21141635719686747
+      ]
+    },
+    {
+      "average_seconds": null,
+      "backend": null,
+      "gross_max_rss_mb": null,
+      "iterations_completed": 0,
+      "library": "skmob",
+      "load_baseline_rss_mb": 922.80078125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": null,
+      "name": "real_entropy",
+      "operation_memory_mb": null,
+      "operation_rss_delta_mb": null,
+      "reason": "case exceeded timeout of 900 seconds",
+      "rows": 4000000,
+      "status": "timeout",
+      "times_seconds": []
+    },
+    {
       "average_seconds": 0.17147912488629422,
       "backend": "pandas",
       "gross_max_rss_mb": 861.265625,
@@ -539,6 +887,116 @@
         0.2096359608694911,
         0.1745173940435052,
         0.1310599520802498
+      ]
+    },
+    {
+      "average_seconds": 71.6591147868894,
+      "backend": null,
+      "gross_max_rss_mb": 1411.84765625,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.3515625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 69.72307945368811,
+      "name": "uncorrelated_entropy",
+      "operation_memory_mb": 505.49609375,
+      "operation_rss_delta_mb": 505.49609375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        73.84491392504424,
+        71.40935098193586,
+        69.72307945368811
+      ]
+    },
+    {
+      "average_seconds": 2.0052653814976416,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.60546875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1850.20703125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 1.9714334243908525,
+      "name": "trajectory_entropy",
+      "operation_memory_mb": 4.3984375,
+      "operation_rss_delta_mb": 4.3984375,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        2.072572657838464,
+        1.9714334243908525,
+        1.971790062263608
+      ]
+    },
+    {
+      "average_seconds": 0.27577210310846567,
+      "backend": "polars",
+      "gross_max_rss_mb": 2801.38671875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2395.234375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.2551055224612355,
+      "name": "trajectory_entropy",
+      "operation_memory_mb": 406.15234375,
+      "operation_rss_delta_mb": 406.15234375,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.29892672691494226,
+        0.2551055224612355,
+        0.2732840599492192
+      ]
+    },
+    {
+      "average_seconds": 1.9967452740917604,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.63671875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.46875,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 1.9696356290951371,
+      "name": "trajectory_predictability",
+      "operation_memory_mb": 0.16796875,
+      "operation_rss_delta_mb": 0.16796875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        2.0462212609127164,
+        1.9743789322674274,
+        1.9696356290951371
+      ]
+    },
+    {
+      "average_seconds": 0.2802741363023718,
+      "backend": "polars",
+      "gross_max_rss_mb": 2795.91015625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2395.61328125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.26133450120687485,
+      "name": "trajectory_predictability",
+      "operation_memory_mb": 400.296875,
+      "operation_rss_delta_mb": 400.296875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.296385420486331,
+        0.26133450120687485,
+        0.2831024872139096
       ]
     },
     {
@@ -586,6 +1044,28 @@
       ]
     },
     {
+      "average_seconds": 270.8730170183505,
+      "backend": null,
+      "gross_max_rss_mb": 1553.2734375,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 921.60546875,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 269.08008212409914,
+      "name": "location_frequency",
+      "operation_memory_mb": 631.66796875,
+      "operation_rss_delta_mb": 631.66796875,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        269.5450148829259,
+        269.08008212409914,
+        273.99395404802635
+      ]
+    },
+    {
       "average_seconds": 0.1799562762801846,
       "backend": "pandas",
       "gross_max_rss_mb": 860.734375,
@@ -627,6 +1107,28 @@
         0.16619338188320398,
         0.1563755450770259,
         0.11604244029149413
+      ]
+    },
+    {
+      "average_seconds": 162.3576884708988,
+      "backend": null,
+      "gross_max_rss_mb": 1506.76953125,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.50390625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 160.48725465405732,
+      "name": "frequency_rank",
+      "operation_memory_mb": 600.265625,
+      "operation_rss_delta_mb": 600.265625,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        162.8057776717469,
+        160.48725465405732,
+        163.78003308689222
       ]
     },
     {
@@ -674,6 +1176,28 @@
       ]
     },
     {
+      "average_seconds": 126.45308386332665,
+      "backend": null,
+      "gross_max_rss_mb": 1510.42578125,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.40625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 124.78716840734705,
+      "name": "recency_rank",
+      "operation_memory_mb": 604.01953125,
+      "operation_rss_delta_mb": 604.01953125,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        124.78716840734705,
+        128.4150867718272,
+        126.15699641080573
+      ]
+    },
+    {
       "average_seconds": 0.4818520696523289,
       "backend": "pandas",
       "gross_max_rss_mb": 1076.8671875,
@@ -715,6 +1239,380 @@
         0.1270000273361802,
         0.16082231374457479,
         0.11562317004427314
+      ]
+    },
+    {
+      "average_seconds": 98.39528280387943,
+      "backend": null,
+      "gross_max_rss_mb": 1577.546875,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.5078125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 98.0467612221837,
+      "name": "individual_mobility_network",
+      "operation_memory_mb": 671.0390625,
+      "operation_rss_delta_mb": 671.0390625,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        98.0467612221837,
+        98.98350236238912,
+        98.15558482706547
+      ]
+    },
+    {
+      "average_seconds": 0.6929629255707065,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.4609375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.828125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.6671342058107257,
+      "name": "diversity",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.6678528832271695,
+        0.7439016876742244,
+        0.6671342058107257
+      ]
+    },
+    {
+      "average_seconds": 0.22659371389696994,
+      "backend": "polars",
+      "gross_max_rss_mb": 2731.74609375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2395.15234375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.2178437663242221,
+      "name": "diversity",
+      "operation_memory_mb": 336.59375,
+      "operation_rss_delta_mb": 336.59375,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.23820360004901886,
+        0.2178437663242221,
+        0.22373377531766891
+      ]
+    },
+    {
+      "average_seconds": 0.5885135900850097,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.6953125,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.328125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.5878742905333638,
+      "name": "regularity",
+      "operation_memory_mb": 0.3671875,
+      "operation_rss_delta_mb": 0.3671875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.5894771544262767,
+        0.5881893252953887,
+        0.5878742905333638
+      ]
+    },
+    {
+      "average_seconds": 0.1514798616990447,
+      "backend": "polars",
+      "gross_max_rss_mb": 2395.46875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2419.15234375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.1463430318981409,
+      "name": "regularity",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.15511820651590824,
+        0.15297834668308496,
+        0.1463430318981409
+      ]
+    },
+    {
+      "average_seconds": 17.075779647566378,
+      "backend": "pandas",
+      "gross_max_rss_mb": 6981.69140625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.45703125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 17.05387013591826,
+      "name": "exploration_profiling",
+      "operation_memory_mb": 5127.234375,
+      "operation_rss_delta_mb": 5127.234375,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        17.05387013591826,
+        17.06458268687129,
+        17.108886119909585
+      ]
+    },
+    {
+      "average_seconds": 3.5183171229436994,
+      "backend": "polars",
+      "gross_max_rss_mb": 10493.03515625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2396.12890625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 3.438357719220221,
+      "name": "exploration_profiling",
+      "operation_memory_mb": 8096.90625,
+      "operation_rss_delta_mb": 8096.90625,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        3.4538444876670837,
+        3.6627491619437933,
+        3.438357719220221
+      ]
+    },
+    {
+      "average_seconds": 17.064085292319458,
+      "backend": "pandas",
+      "gross_max_rss_mb": 6921.72265625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.578125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 16.956121714785695,
+      "name": "intermittance_and_degree_of_return",
+      "operation_memory_mb": 5067.14453125,
+      "operation_rss_delta_mb": 5067.14453125,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        17.073609520681202,
+        16.956121714785695,
+        17.162524641491473
+      ]
+    },
+    {
+      "average_seconds": 3.519439055584371,
+      "backend": "polars",
+      "gross_max_rss_mb": 10556.171875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2419.046875,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 3.4116390561684966,
+      "name": "intermittance_and_degree_of_return",
+      "operation_memory_mb": 8137.125,
+      "operation_rss_delta_mb": 8137.125,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        3.4847466498613358,
+        3.661931460723281,
+        3.4116390561684966
+      ]
+    },
+    {
+      "average_seconds": 19.815783737848204,
+      "backend": "pandas",
+      "gross_max_rss_mb": 6271.140625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.8125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 19.724804018624127,
+      "name": "compute_profiles",
+      "operation_memory_mb": 4416.328125,
+      "operation_rss_delta_mb": 4416.328125,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        19.724804018624127,
+        19.917283790186048,
+        19.805263404734433
+      ]
+    },
+    {
+      "average_seconds": 5.579630434823533,
+      "backend": "polars",
+      "gross_max_rss_mb": 8823.140625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2418.92578125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 5.4135735323652625,
+      "name": "compute_profiles",
+      "operation_memory_mb": 6404.21484375,
+      "operation_rss_delta_mb": 6404.21484375,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        5.4135735323652625,
+        5.4877979615703225,
+        5.837519810535014
+      ]
+    },
+    {
+      "average_seconds": 1.6167453282202284,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.5859375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1849.99609375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 1.5984759712591767,
+      "name": "activity_transition_matrix",
+      "operation_memory_mb": 4.58984375,
+      "operation_rss_delta_mb": 4.58984375,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        1.6314375484362245,
+        1.6203224649652839,
+        1.5984759712591767
+      ]
+    },
+    {
+      "average_seconds": 0.10506012352804343,
+      "backend": "polars",
+      "gross_max_rss_mb": 2395.765625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2401.55859375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.10178746562451124,
+      "name": "activity_transition_matrix",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.10178746562451124,
+        0.10754141490906477,
+        0.10585149005055428
+      ]
+    },
+    {
+      "average_seconds": 1.1397667651375134,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.66796875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.52734375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 1.1280000200495124,
+      "name": "daily_activity_distribution",
+      "operation_memory_mb": 0.140625,
+      "operation_rss_delta_mb": 0.140625,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        1.1608483586460352,
+        1.1280000200495124,
+        1.1304519167169929
+      ]
+    },
+    {
+      "average_seconds": 0.9809132609516382,
+      "backend": "polars",
+      "gross_max_rss_mb": 2418.9296875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2419.00390625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.97980653680861,
+      "name": "daily_activity_distribution",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.9799806298688054,
+        0.9829526161774993,
+        0.97980653680861
+      ]
+    },
+    {
+      "average_seconds": 0.272270315947632,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1854.45703125,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1854.5,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.27154971193522215,
+      "name": "visit_purpose_distribution",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.2728673331439495,
+        0.2723939027637243,
+        0.27154971193522215
+      ]
+    },
+    {
+      "average_seconds": 0.031076212724049885,
+      "backend": "polars",
+      "gross_max_rss_mb": 2396.046875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2419.1484375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.03037281334400177,
+      "name": "visit_purpose_distribution",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.03162578586488962,
+        0.03037281334400177,
+        0.031230038963258266
       ]
     },
     {
@@ -762,6 +1660,28 @@
       ]
     },
     {
+      "average_seconds": 60.292920023358114,
+      "backend": null,
+      "gross_max_rss_mb": 1411.45703125,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.5625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 59.02012263890356,
+      "name": "mean_square_displacement",
+      "operation_memory_mb": 504.89453125,
+      "operation_rss_delta_mb": 504.89453125,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        59.93110344186425,
+        61.92753398930654,
+        59.02012263890356
+      ]
+    },
+    {
       "average_seconds": 1.2826012729977567,
       "backend": "pandas",
       "gross_max_rss_mb": 1492.67578125,
@@ -803,6 +1723,28 @@
         0.2149106520228088,
         0.21617523487657309,
         0.1891635861247778
+      ]
+    },
+    {
+      "average_seconds": 1.1783772446215153,
+      "backend": null,
+      "gross_max_rss_mb": 1305.73046875,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.59375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 1.136123507283628,
+      "name": "visits_per_location",
+      "operation_memory_mb": 399.13671875,
+      "operation_rss_delta_mb": 399.13671875,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        1.136123507283628,
+        1.2553274328820407,
+        1.143680793698877
       ]
     },
     {
@@ -850,6 +1792,28 @@
       ]
     },
     {
+      "average_seconds": 156.20616538869217,
+      "backend": null,
+      "gross_max_rss_mb": 1414.234375,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.58203125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 154.66060952609405,
+      "name": "homes_per_location",
+      "operation_memory_mb": 507.65234375,
+      "operation_rss_delta_mb": 507.65234375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        156.28241297975183,
+        154.66060952609405,
+        157.67547366023064
+      ]
+    },
+    {
       "average_seconds": 0.5568527698827287,
       "backend": "pandas",
       "gross_max_rss_mb": 1492.73828125,
@@ -891,6 +1855,28 @@
         0.11466536298394203,
         0.10121277626603842,
         0.09481028281152248
+      ]
+    },
+    {
+      "average_seconds": 1.4463824702737231,
+      "backend": null,
+      "gross_max_rss_mb": 1306.2109375,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.36328125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 1.3066574838012457,
+      "name": "visits_per_time_unit",
+      "operation_memory_mb": 399.84765625,
+      "operation_rss_delta_mb": 399.84765625,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        1.3066574838012457,
+        1.6646832870319486,
+        1.3678066399879754
       ]
     },
     {
@@ -938,6 +1924,28 @@
       ]
     },
     {
+      "average_seconds": 683.8200523254151,
+      "backend": null,
+      "gross_max_rss_mb": 1640.41796875,
+      "iterations_completed": 3,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.68359375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 683.1737788189203,
+      "name": "random_location_entropy",
+      "operation_memory_mb": 733.734375,
+      "operation_rss_delta_mb": 733.734375,
+      "reason": null,
+      "rows": 3999891,
+      "status": "ok",
+      "times_seconds": [
+        683.1737788189203,
+        684.1344400979578,
+        684.1519380593672
+      ]
+    },
+    {
       "average_seconds": 2.1308389524929225,
       "backend": "pandas",
       "gross_max_rss_mb": 1484.1796875,
@@ -979,6 +1987,156 @@
         0.8682651510462165,
         0.8309561377391219,
         0.9799657608382404
+      ]
+    },
+    {
+      "average_seconds": null,
+      "backend": null,
+      "gross_max_rss_mb": null,
+      "iterations_completed": 0,
+      "library": "skmob",
+      "load_baseline_rss_mb": 906.55859375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": null,
+      "name": "uncorrelated_location_entropy",
+      "operation_memory_mb": null,
+      "operation_rss_delta_mb": null,
+      "reason": "case exceeded timeout of 3600 seconds",
+      "rows": 4000000,
+      "status": "timeout",
+      "times_seconds": []
+    },
+    {
+      "average_seconds": 3.094929718412459,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1493.56640625,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1493.75390625,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 3.0887712901458144,
+      "name": "od_matrix",
+      "operation_memory_mb": 0.0,
+      "operation_rss_delta_mb": 0.0,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        3.1027781730517745,
+        3.0932396920397878,
+        3.0887712901458144
+      ]
+    },
+    {
+      "average_seconds": 0.3524388934796055,
+      "backend": "polars",
+      "gross_max_rss_mb": 2605.8203125,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2388.68359375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.3423682516440749,
+      "name": "od_matrix",
+      "operation_memory_mb": 217.13671875,
+      "operation_rss_delta_mb": 217.13671875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        0.3635308863595128,
+        0.3423682516440749,
+        0.3514175424352288
+      ]
+    },
+    {
+      "average_seconds": 3.363099751062691,
+      "backend": "pandas",
+      "gross_max_rss_mb": 1493.83203125,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1485.09375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 3.3512280825525522,
+      "name": "od_metrics_per_area",
+      "operation_memory_mb": 8.73828125,
+      "operation_rss_delta_mb": 8.73828125,
+      "reason": null,
+      "rows": 1530610,
+      "status": "ok",
+      "times_seconds": [
+        3.353261281736195,
+        3.3512280825525522,
+        3.3848098888993263
+      ]
+    },
+    {
+      "average_seconds": 0.3602641550824046,
+      "backend": "polars",
+      "gross_max_rss_mb": 2495.921875,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 2494.2109375,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 0.35520815569907427,
+      "name": "od_metrics_per_area",
+      "operation_memory_mb": 1.7109375,
+      "operation_rss_delta_mb": 1.7109375,
+      "reason": null,
+      "rows": 1530610,
+      "status": "ok",
+      "times_seconds": [
+        0.3567150179296732,
+        0.3688692916184664,
+        0.35520815569907427
+      ]
+    },
+    {
+      "average_seconds": 156.53915017532805,
+      "backend": "pandas",
+      "gross_max_rss_mb": 10388.87109375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1493.546875,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 156.0490818899125,
+      "name": "mean_area_volume",
+      "operation_memory_mb": 8895.32421875,
+      "operation_rss_delta_mb": 8895.32421875,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        156.95952467992902,
+        156.0490818899125,
+        156.60884395614266
+      ]
+    },
+    {
+      "average_seconds": 71.24738881302376,
+      "backend": "polars",
+      "gross_max_rss_mb": 11313.8984375,
+      "iterations_completed": 3,
+      "library": "fastmob",
+      "load_baseline_rss_mb": 1930.20703125,
+      "load_reason": null,
+      "load_status": "ok",
+      "minimum_seconds": 69.2049508234486,
+      "name": "mean_area_volume",
+      "operation_memory_mb": 9383.69140625,
+      "operation_rss_delta_mb": 9383.69140625,
+      "reason": null,
+      "rows": 4000000,
+      "status": "ok",
+      "times_seconds": [
+        71.68889743834734,
+        69.2049508234486,
+        72.84831817727536
       ]
     }
   ]

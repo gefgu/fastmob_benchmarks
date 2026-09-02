@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "data_path": "/home/gustavo/fastmob_benchmarks/data/geolife_sorted_n5.csv",
+    "iterations": 3,
+    "label": "n5",
+    "library": "trackintel",
+    "n_positionfixes": 1455317,
+    "params": {
+      "dist_threshold_m": 100,
+      "epsilon_m": 100,
+      "gap_threshold_min": 15.0,
+      "num_samples": 1,
+      "time_threshold_min": 20.0
+    }
+  },
+  "stages": {
+    "create_activity_flag": {
+      "average_seconds": 0.0002386880417664846,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.00021441001445055008,
+      "status": "ok",
+      "times_seconds": [
+        0.0002803681418299675,
+        0.00022128596901893616,
+        0.00021441001445055008
+      ]
+    },
+    "generate_locations": {
+      "average_seconds": 0.03884942984829346,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.0386869590729475,
+      "status": "ok",
+      "times_seconds": [
+        0.038854680955410004,
+        0.039006649516522884,
+        0.0386869590729475
+      ]
+    },
+    "generate_staypoints": {
+      "average_seconds": 17.543550641586382,
+      "iterations_completed": 3,
+      "minimum_seconds": 17.287819190882146,
+      "status": "ok",
+      "times_seconds": [
+        17.287819190882146,
+        17.594413958489895,
+        17.74841877538711
+      ]
+    },
+    "generate_tours": {
+      "average_seconds": 0.36999480084826547,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.3677492933347821,
+      "status": "ok",
+      "times_seconds": [
+        0.3677492933347821,
+        0.36932544130831957,
+        0.3729096679016948
+      ]
+    },
+    "generate_triplegs": {
+      "average_seconds": 11.911642217387756,
+      "iterations_completed": 3,
+      "minimum_seconds": 11.892653766088188,
+      "status": "ok",
+      "times_seconds": [
+        11.892653766088188,
+        11.910202369093895,
+        11.932070516981184
+      ]
+    },
+    "generate_trips": {
+      "average_seconds": 0.8768148077651858,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.863104791380465,
+      "status": "ok",
+      "times_seconds": [
+        0.9016595128923655,
+        0.865680119022727,
+        0.863104791380465
+      ]
+    }
+  }
+}

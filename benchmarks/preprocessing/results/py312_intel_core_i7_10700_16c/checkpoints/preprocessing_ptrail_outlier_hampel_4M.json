@@ -1,0 +1,25 @@
+{
+  "average_seconds": 50.62614898725102,
+  "backend": null,
+  "gross_max_rss_mb": 6794.27734375,
+  "iterations_completed": 3,
+  "label": "4M",
+  "library": "ptrail",
+  "load_baseline_rss_mb": 6818.81640625,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 49.756214736029506,
+  "operation": "outlier_hampel",
+  "operation_memory_mb": 0.0,
+  "operation_rss_delta_mb": 0.0,
+  "order": "raw",
+  "reason": null,
+  "rows": 4000000,
+  "size": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    50.57387726102024,
+    49.756214736029506,
+    51.54835496470332
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "average_seconds": 0.10318857928117116,
+  "backend": "polars",
+  "gross_max_rss_mb": 2572.25,
+  "iterations_completed": 3,
+  "library": "fastmob",
+  "load_baseline_rss_mb": 2572.12890625,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 0.1011997340247035,
+  "name": "activity_transition_matrix",
+  "operation_memory_mb": 0.12109375,
+  "operation_rss_delta_mb": 0.12109375,
+  "reason": null,
+  "rows": 4000000,
+  "status": "ok",
+  "times_seconds": [
+    0.1011997340247035,
+    0.1043979600071907,
+    0.10396804381161928
+  ]
+}

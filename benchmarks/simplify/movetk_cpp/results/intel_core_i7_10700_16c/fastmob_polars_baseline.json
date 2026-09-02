@@ -1,0 +1,38 @@
+{
+  "benchmark": "fastmob_polars_baseline",
+  "command": [
+    "/home/gustavo/fastmob/.venv/bin/python",
+    "-c",
+    "import polars as pl, sys; df = pl.read_csv(sys.argv[1]); print(len(df))",
+    "/home/gustavo/fastmob_benchmarks/benchmarks/simplify/movetk_cpp/data/geolife_4M.csv"
+  ],
+  "iterations": 3,
+  "runs": [
+    {
+      "status": "ok",
+      "elapsed_seconds": 0.21,
+      "max_rss_kb": 366520
+    },
+    {
+      "status": "ok",
+      "elapsed_seconds": 0.21,
+      "max_rss_kb": 366648
+    },
+    {
+      "status": "ok",
+      "elapsed_seconds": 0.21,
+      "max_rss_kb": 366648
+    }
+  ],
+  "status": "ok",
+  "average_seconds": 0.21,
+  "average_max_rss_kb": 366605.3333333333,
+  "metadata": {
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_cores": 16,
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "data_path": "/home/gustavo/fastmob_benchmarks/benchmarks/simplify/movetk_cpp/data/geolife_4M.csv",
+    "epsilon_km": "0.05",
+    "method": "gnu_time_v_average"
+  }
+}

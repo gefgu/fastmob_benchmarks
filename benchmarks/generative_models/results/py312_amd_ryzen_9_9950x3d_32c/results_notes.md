@@ -53,6 +53,15 @@ cross-host clobbering risk for whichever host runs this script next; if
 `run_table_benchmarks.py`'s `write_tables()` should stop writing to it
 unconditionally.
 
+**Confirmed on merge**: pulling in a concurrent i7 campaign produced a real
+conflict on this exact file (i7's session ran this same script and
+overwrote it with its own numbers). Resolved by keeping this session's
+(Ryzen's) version -- it has real Next-Location numbers where i7's had
+`n/a`, so it's the more complete of the two, but neither is more
+"canonical" than the other. i7's own numbers are not lost: they're
+preserved in its proper per-host location,
+`results/py312_intel_core_i7_10700_16c/tables/model_generation_table.tex`.
+
 Caught and fixed one self-inflicted mistake before it landed: running
 `run_table_benchmarks.py` with the plain `python3` (3.14, this host's
 system interpreter, not any project venv) resolved

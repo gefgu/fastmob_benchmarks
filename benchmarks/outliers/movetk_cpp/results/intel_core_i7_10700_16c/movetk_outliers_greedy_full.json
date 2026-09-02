@@ -1,0 +1,37 @@
+{
+  "benchmark": "movetk_outliers_greedy_full",
+  "command": [
+    "/home/gustavo/fastmob_benchmarks/movetk/build/examples/outliers_greedy",
+    "/home/gustavo/fastmob_benchmarks/benchmarks/outliers/movetk_cpp/data/geolife_4M.csv",
+    "100.0",
+    "/tmp/movetk_greedy_out.json"
+  ],
+  "iterations": 3,
+  "runs": [
+    {
+      "status": "ok",
+      "elapsed_seconds": 4.5,
+      "max_rss_kb": 589580
+    },
+    {
+      "status": "ok",
+      "elapsed_seconds": 4.38,
+      "max_rss_kb": 589360
+    },
+    {
+      "status": "ok",
+      "elapsed_seconds": 4.41,
+      "max_rss_kb": 589524
+    }
+  ],
+  "status": "ok",
+  "average_seconds": 4.43,
+  "average_max_rss_kb": 589488.0,
+  "metadata": {
+    "cpu_model": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "cpu_cores": 16,
+    "platform": "Linux-6.8.0-124-generic-x86_64-with-glibc2.35",
+    "data_path": "/home/gustavo/fastmob_benchmarks/benchmarks/outliers/movetk_cpp/data/geolife_4M.csv",
+    "method": "gnu_time_v_average"
+  }
+}
