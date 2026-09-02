@@ -8,14 +8,14 @@ All 5 sizes and the sort/"presorted" input order mirror fastmob's own benchmark 
 
 | Library | Baseline (mean) | Full (mean) | **Adjusted / compute-only (mean)** | Adjusted (min) | Status |
 |---|---:|---:|---:|---:|---|
-| humobi | 0.44207 | 1.69964 | **1.25757** | 1.13772 | ok |
-| movingpandas | 0.38806 | 0.92989 | **0.54183** | 0.49180 | ok |
-| ptrail | 0.39016 | 2.47727 | **2.08711** | 1.90535 | ok |
-| scikitmobility | 0.42668 | 1.85875 | **1.43207** | 1.20852 | ok |
-| trackintel | 0.39331 | 2.07922 | **1.68591** | 1.60479 | ok |
-| tracktable | 0.38437 | 0.37232 | **-0.01204** | 0.03311 | ok |
-| transbigdata | 0.42798 | 1.28054 | **0.85255** | 0.80762 | ok |
-| movetk | 0.01442 | 0.01469 | **0.00027** | 0.00063 | ok |
+| humobi | 0.30641 | 1.22283 | **0.91642** | 0.90558 | ok |
+| movingpandas | 0.26584 | 1.27019 | **1.00435** | 0.99182 | ok |
+| ptrail | 0.26821 | 1.90351 | **1.63530** | 1.63323 | ok |
+| scikitmobility | 0.32680 | 1.21012 | **0.88331** | 0.86666 | ok |
+| trackintel | 0.26625 | 1.66199 | **1.39574** | 1.38297 | ok |
+| tracktable | 0.27210 | 0.29970 | **0.02760** | 0.01165 | ok |
+| transbigdata | 0.32094 | 1.02634 | **0.70540** | 0.70423 | ok |
+| movetk | 0.00944 | 0.01023 | **0.00079** | 0.00055 | ok |
 | fastmob-pandas | — | — | **0.01189** | 0.00634 | cited_not_measured |
 | fastmob-polars | — | — | **0.00909** | 0.00686 | cited_not_measured |
 
@@ -23,14 +23,14 @@ All 5 sizes and the sort/"presorted" input order mirror fastmob's own benchmark 
 
 | Library | Baseline (mean) | Full (mean) | **Adjusted / compute-only (mean)** | Adjusted (min) | Status |
 |---|---:|---:|---:|---:|---|
-| humobi | 0.44643 | 1.70502 | **1.25859** | 1.14059 | ok |
-| movingpandas | 0.35772 | 2.02429 | **1.66657** | 1.64926 | ok |
-| ptrail | 0.37039 | 2.32529 | **1.95491** | 1.90991 | ok |
-| scikitmobility | 0.41870 | 1.84949 | **1.43079** | 1.29818 | ok |
-| trackintel | 0.38971 | 2.08543 | **1.69572** | 1.63910 | ok |
-| tracktable | 0.35715 | 0.52871 | **0.17156** | 0.17273 | ok |
-| transbigdata | 0.37966 | 1.22654 | **0.84688** | 0.80730 | ok |
-| movetk | 0.03564 | 0.05320 | **0.01757** | 0.00993 | ok |
+| humobi | 0.31172 | 1.25336 | **0.94165** | 0.93380 | ok |
+| movingpandas | 0.27567 | 2.27845 | **2.00278** | 1.98833 | ok |
+| ptrail | 0.28041 | 1.91756 | **1.63715** | 1.61300 | ok |
+| scikitmobility | 0.32786 | 1.24404 | **0.91618** | 0.89642 | ok |
+| trackintel | 0.27320 | 1.67567 | **1.40247** | 1.38828 | ok |
+| tracktable | 0.28018 | 0.40761 | **0.12743** | 0.10749 | ok |
+| transbigdata | 0.31992 | 1.03075 | **0.71083** | 0.71037 | ok |
+| movetk | 0.02819 | 0.04013 | **0.01194** | 0.01425 | ok |
 | fastmob-pandas | — | — | **0.00674** | 0.00662 | cited_not_measured |
 | fastmob-polars | — | — | **0.01171** | 0.00935 | cited_not_measured |
 
@@ -38,14 +38,14 @@ All 5 sizes and the sort/"presorted" input order mirror fastmob's own benchmark 
 
 | Library | Baseline (mean) | Full (mean) | **Adjusted / compute-only (mean)** | Adjusted (min) | Status |
 |---|---:|---:|---:|---:|---|
-| humobi | 0.53169 | 1.93536 | **1.40367** | 1.36921 | ok |
-| movingpandas | 0.44167 | 12.78652 | **12.34486** | 12.11136 | ok |
-| ptrail | 0.45070 | 3.29105 | **2.84035** | 2.59671 | ok |
-| scikitmobility | 0.49607 | 2.39090 | **1.89482** | 1.72167 | ok |
-| trackintel | 0.42269 | 2.28171 | **1.85902** | 1.79115 | ok |
-| tracktable | 0.42719 | 2.33824 | **1.91104** | 1.71860 | ok |
-| transbigdata | 0.46216 | 1.34028 | **0.87812** | 0.86158 | ok |
-| movetk | 0.16593 | 0.21682 | **0.05090** | 0.05910 | ok |
+| humobi | 0.36664 | 1.53150 | **1.16485** | 1.14884 | ok |
+| movingpandas | 0.33381 | 11.41944 | **11.08564** | 10.91171 | ok |
+| ptrail | 0.34315 | 2.31669 | **1.97353** | 1.96469 | ok |
+| scikitmobility | 0.39879 | 1.77944 | **1.38065** | 1.35921 | ok |
+| trackintel | 0.33756 | 1.90247 | **1.56491** | 1.54477 | ok |
+| tracktable | 0.33885 | 1.62787 | **1.28902** | 1.28140 | ok |
+| transbigdata | 0.39545 | 1.12713 | **0.73168** | 0.73026 | ok |
+| movetk | 0.13038 | 0.16563 | **0.03524** | 0.02893 | ok |
 | fastmob-pandas | — | — | **0.02338** | 0.01288 | cited_not_measured |
 | fastmob-polars | — | — | **0.01418** | 0.01081 | cited_not_measured |
 
@@ -53,14 +53,14 @@ All 5 sizes and the sort/"presorted" input order mirror fastmob's own benchmark 
 
 | Library | Baseline (mean) | Full (mean) | **Adjusted / compute-only (mean)** | Adjusted (min) | Status |
 |---|---:|---:|---:|---:|---|
-| humobi | 1.33375 | 6.39962 | **5.06587** | 4.78483 | ok |
-| movingpandas | 1.22080 | 109.02363 | **107.80284** | 107.76250 | ok |
-| ptrail | 1.26189 | 8.59716 | **7.33526** | 6.74355 | ok |
-| scikitmobility | 1.30710 | 8.55544 | **7.24834** | 6.89533 | ok |
-| trackintel | 1.21781 | 5.30209 | **4.08427** | 3.84662 | ok |
-| tracktable | 1.36487 | 18.36629 | **17.00142** | 16.41320 | ok |
-| transbigdata | 1.21519 | 3.23620 | **2.02101** | 1.97975 | ok |
-| movetk | 0.73935 | 1.17156 | **0.43221** | 0.41422 | ok |
+| humobi | 0.96971 | 5.25801 | **4.28829** | 4.24139 | ok |
+| movingpandas | 0.96308 | 99.02717 | **98.06408** | 97.09625 | ok |
+| ptrail | 0.96583 | 6.01844 | **5.05261** | 4.99477 | ok |
+| scikitmobility | 1.04044 | 8.23468 | **7.19424** | 7.10705 | ok |
+| trackintel | 0.96026 | 4.11320 | **3.15294** | 3.14890 | ok |
+| tracktable | 0.95049 | 13.86961 | **12.91912** | 12.86267 | ok |
+| transbigdata | 1.08301 | 2.27988 | **1.19687** | 1.19229 | ok |
+| movetk | 0.60879 | 0.93487 | **0.32608** | 0.33759 | ok |
 | fastmob-pandas | — | — | **0.04253** | 0.03956 | cited_not_measured |
 | fastmob-polars | — | — | **0.03535** | 0.03382 | cited_not_measured |
 
@@ -68,14 +68,14 @@ All 5 sizes and the sort/"presorted" input order mirror fastmob's own benchmark 
 
 | Library | Baseline (mean) | Full (mean) | **Adjusted / compute-only (mean)** | Adjusted (min) | Status |
 |---|---:|---:|---:|---:|---|
-| humobi | 3.91515 | 30.79045 | **26.87530** | 26.38322 | ok |
-| movingpandas | 3.94460 | 432.28127 | **428.33667** | 427.35726 | ok |
-| ptrail | 4.05494 | 96.86729 | **92.81235** | 90.49627 | ok |
-| scikitmobility | 4.09209 | 35.33868 | **31.24659** | 30.65804 | ok |
-| trackintel | 3.99280 | 14.19308 | **10.20028** | 10.01207 | ok |
-| tracktable | 3.97366 | 75.72564 | **71.75198** | 70.70801 | ok |
-| transbigdata | 4.09330 | 11.31414 | **7.22083** | 7.26282 | ok |
-| movetk | 2.81353 | 4.48738 | **1.67384** | 1.64428 | ok |
+| humobi | 2.94722 | 27.14237 | **24.19515** | 23.98609 | ok |
+| movingpandas | 3.00718 | 394.18723 | **391.18005** | 389.36626 | ok |
+| ptrail | 3.00232 | 71.93103 | **68.92871** | 68.46817 | ok |
+| scikitmobility | 3.16753 | 46.00225 | **42.83472** | 42.35008 | ok |
+| trackintel | 3.00665 | 11.13494 | **8.12828** | 8.09185 | ok |
+| tracktable | 3.01877 | 58.72984 | **55.71106** | 55.20748 | ok |
+| transbigdata | 3.33167 | 6.43227 | **3.10060** | 3.07065 | ok |
+| movetk | 2.20775 | 3.41169 | **1.20394** | 1.21937 | ok |
 | fastmob-pandas | — | — | **0.40390** | 0.32640 | cited_not_measured |
 | fastmob-polars | — | — | **0.15993** | 0.15346 | cited_not_measured |
 

@@ -6,6 +6,15 @@
 # from the commands in each project's README.md.
 .conda-env/
 
+# Dedicated conda env for the `hyperfine` CLI (jump_lengths benchmark) —
+# kept isolated from the user's own anaconda3 base env, reproducible via
+# `conda create -y -p .hyperfine-env --override-channels -c conda-forge hyperfine`.
+.hyperfine-env/
+
+# Miniconda/Anaconda installer scripts — large, not part of the repo.
+Miniconda3-*.sh
+Anaconda3-*.sh
+
 # movetk: cloned upstream source (git clone --recursive) and CMake build
 # output — both reproducible via movetk/README.md and movetk/build.sh.
 movetk/src-repo/

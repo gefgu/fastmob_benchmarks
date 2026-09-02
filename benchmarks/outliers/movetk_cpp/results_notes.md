@@ -1,5 +1,36 @@
 # MoveTK outliers — coverage notes
 
+## Now also on Core i7-10700, as of 2026-09-01
+
+`results/intel_core_i7_10700_16c/` added. Two real gaps had to be closed
+first, neither of which was a rerun of anything that used to work:
+
+1. **No MoveTK toolchain existed on this host at all.** `movetk/.conda-env`
+   had to be built from scratch (conda wasn't even installed on this host
+   until partway through this session). First attempt failed to link
+   anything (`undefined reference to memcpy@GLIBC_2.14` etc.) because
+   `~/.condarc` lists both `conda-forge` and `defaults`, and without
+   `--override-channels`, the classic solver (no working libmamba here --
+   missing `libarchive.so.19`) pulled `gcc_impl_linux-64`/`gxx_impl_linux-64`
+   from `defaults` while `libstdc++`/`sysroot_linux-64` came from
+   `conda-forge` -- an ABI mismatch. Fixed by adding `--override-channels`
+   to `scripts/setup_movetk.sh`'s `conda create` call; rebuilt clean, all 99
+   MoveTK unit tests pass.
+2. **`data/geolife_4M.csv` was never committed** (gitignored data, evidently
+   only ever present locally on whichever host first ran this suite).
+   Regenerated from `data/geolife_sorted_full.csv` (first 4M rows,
+   `uid,row_index,lat,lon,timestamp_s` per `outliers_baseline.cpp`'s
+   hand-rolled parser) -- see `scripts/campaign_logs_i7/` for the one-off
+   prep script used.
+
+i7 numbers (same GNU-time/avg-of-3 method): baseline 2.08s, greedy 4.43s,
+zheng 4.67s, fastmob-pandas-baseline 1.33s, fastmob-polars-baseline 0.22s.
+Every row is faster than Xeon's (baseline 3.23s/greedy 8.16s/zheng 7.80s/
+pandas 2.41s/polars 0.36s) despite fewer cores (16c vs 40c) -- consistent
+with these being single-threaded, per-core-speed-bound workloads (MoveTK's
+drivers and fastmob's plain CSV read are not parallelized), where the i7's
+higher per-core clock matters more than Xeon's extra core count.
+
 ## Xeon-only, as of 2026-08-30
 
 `results/raw/` is legacy: hyperfine output from the Xeon Silver 4316 host,

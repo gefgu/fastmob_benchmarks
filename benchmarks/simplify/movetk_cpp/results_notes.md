@@ -1,5 +1,29 @@
 # MoveTK simplify — coverage notes
 
+## Now also on Core i7-10700, as of 2026-09-01
+
+`results/intel_core_i7_10700_16c/` added, same session/fixes as
+`../../outliers/movetk_cpp/results_notes.md`'s i7 entry (conda toolchain
+built from scratch with `--override-channels` to avoid a `defaults`/
+`conda-forge` ABI mismatch; `data/geolife_4M.csv` regenerated since it was
+never committed). This suite's variant of that CSV is the
+`uid,row_index,x_km,y_km` local-planar-km projection, not outliers'
+`lat,lon,timestamp_s` -- regenerated separately using fastmob-core's own
+`project_local_planar_km` formula (`x = R*lng_rad*cos(mean_lat_rad)`,
+`y = R*lat_rad`, `R=6371.0088`km, mean latitude taken over this same 4M-row
+slice) so the coordinates genuinely match what fastmob's own simplify
+operations would see, not an approximation.
+
+i7 numbers (same GNU-time/avg-of-3 method): baseline 2.17s,
+douglas_peucker 2.95s, chan_chin 16.09s, imai_iri 16.34s,
+fastmob-pandas-baseline 1.39s, fastmob-polars-baseline 0.21s. Faster than
+Xeon across the board (baseline 3.33s/douglas_peucker 5.29s/chan_chin
+30.93s/imai_iri 29.40s/pandas 2.02s/polars 0.27s) despite fewer cores --
+same single-threaded-workload/higher-per-core-clock explanation as the
+outliers suite's i7 entry. chan_chin and imai_iri stay close to each other
+here too (16.09s vs 16.34s), consistent with the same "same underlying
+edge-creation functor" relationship noted below.
+
 ## Xeon-only, as of 2026-08-30
 
 `results/raw/` is legacy: from the Xeon Silver 4316 host, unlabeled (no

@@ -629,3 +629,64 @@ those runs are on different CPUs (`py312_intel_core_i7_10700_16c` /
 `py313_intel_xeon_silver_4316_40c` results, so mixing them into one table
 means the numbers aren't from the same machine — a real methodological
 question, not just a convenience, same as before.
+
+## 2026-09-02: i7 measure-set now matches Xeon's 37 exactly (was 22)
+
+`REMAINING_BENCHMARKS_PLAN.md` flagged i7 as needing "an explicit
+reconciliation pass, not a blind 'run more'" against Xeon's 37-fastmob-
+measure set (`py313_intel_xeon_silver_4316_40c/checkpoints/`). Diffed the
+two checkpoint directories' distinct `fastmob_*` names directly
+(stripping the `pandas`/`polars` backend and `_sorted` order suffixes) --
+i7 had exactly 22, a clean subset of Xeon's 37, no extras. The 15 missing:
+`activity_transition_matrix`, `compute_profiles`,
+`daily_activity_distribution`, `diversity`, `exploration_profiling`,
+`intermittance_and_degree_of_return`, `mean_area_volume`, `od_matrix`,
+`od_metrics_per_area`, `real_entropy`, `regularity`, `trajectory_entropy`,
+`trajectory_predictability`, `visit_purpose_distribution`, `work_location`.
+Cross-checked Xeon's own `skmob_*` checkpoint list against those 15 --
+only `real_entropy` has a real skmob analogue there; the other 14 are
+fastmob-only measures with no comparison-library equivalent on Xeon
+either, so no skmob gap to fill for them.
+
+Ran the gap-fill for exactly those 15 names, `--case-libraries fastmob
+skmob`, twice: `--order raw --data-path data/brightkite_unsorted_4M.csv`
+(the genuinely unsorted file -- see the Indexed-vs-Presorted section
+above, still the load-bearing rule), then `--order sorted` (default
+data-path, already the sorted file). 30/31 and 30/31 fastmob+skmob cases
+`ok`; the one exception both times was `measures_skmob_real_entropy`
+(`_sorted` on the second pass) hitting the 900s timeout -- consistent
+with skmob's entropy computations being slow at this scale generally
+(`uncorrelated_location_entropy` already had the same pre-existing
+timeout on this host before this session touched anything, confirmed via
+`git diff` showing it predates this pass). Not a bug, not chased further.
+
+i7's checkpoint directory now has all 37 fastmob measure names, in both
+orders, exactly matching Xeon's set (verified with the same diff
+command). Checkpoints are the authoritative source here -- the
+`measures_benchmarks.json` aggregate in each host's results directory has
+**never** combined orders into one file (confirmed via `git show HEAD:...`
+on the pre-session i7 file: 44 entries, `raw`-order fastmob-only, matching
+exactly what `--order raw` alone would produce -- this is the suite's
+existing design, not something this session changed). `--order` has no
+`both` option here the way `preprocessing/run_table_benchmarks.py` does,
+so the aggregate JSON always reflects whichever single order was last
+run; don't read that as incomplete relative to the checkpoints.
+
+**Footgun hit and avoided, same class as `preprocessing_table_notes.md`'s
+finding**: a first attempt to regenerate the aggregate ran the suite with
+*no* `--names`/`--case-libraries` filter at all, intending a full-checkpoint
+regen. Because the default `--case-libraries` isn't just `fastmob`+`skmob`
+-- it silently includes `movingpandas`/`humobi`/`ptrail`/`trackintel`/
+`tracktable`/`transbigdata`/`pymove` too, none of which were ever in scope
+for this reconciliation -- it started computing a fresh
+`movingpandas_distance_straight_line` case at `--order raw` using the
+*default* (sorted) `--data-path`, since no override was given this time.
+That would have silently written a raw-order checkpoint built from sorted
+data -- exactly the bug CLAUDE.md's Indexed-vs-Presorted section exists to
+prevent. Killed before the write completed (confirmed no
+`measures_*movingpandas*` checkpoint landed). The safe regen pattern for
+this suite: always pass the same explicit `--case-libraries` scope you
+actually intend, and always pass the matching `--data-path` for whichever
+`--order` you're running -- an "unrestricted" regen isn't actually safe
+here the way it is for `preprocessing`, because the default library set is
+much wider and the raw/sorted file choice isn't automatic.

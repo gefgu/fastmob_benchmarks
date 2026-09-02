@@ -1,0 +1,81 @@
+{
+  "metadata": {
+    "data_path": "/home/gustavo/fastmob_benchmarks/data/geolife_sorted_n20.csv",
+    "iterations": 3,
+    "label": "n20",
+    "library": "trackintel",
+    "n_positionfixes": 4997092,
+    "params": {
+      "dist_threshold_m": 100,
+      "epsilon_m": 100,
+      "gap_threshold_min": 15.0,
+      "num_samples": 1,
+      "time_threshold_min": 20.0
+    }
+  },
+  "stages": {
+    "create_activity_flag": {
+      "average_seconds": 0.00025093865891297656,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.00022368226200342178,
+      "status": "ok",
+      "times_seconds": [
+        0.0003003263846039772,
+        0.00022880733013153076,
+        0.00022368226200342178
+      ]
+    },
+    "generate_locations": {
+      "average_seconds": 0.07905454716334741,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.07900098990648985,
+      "status": "ok",
+      "times_seconds": [
+        0.07900098990648985,
+        0.07911885250359774,
+        0.07904379907995462
+      ]
+    },
+    "generate_staypoints": {
+      "average_seconds": 71.57038699090481,
+      "iterations_completed": 3,
+      "minimum_seconds": 71.0831311615184,
+      "status": "ok",
+      "times_seconds": [
+        72.10080802161247,
+        71.52722178958356,
+        71.0831311615184
+      ]
+    },
+    "generate_tours": {
+      "average_seconds": null,
+      "iterations_completed": 0,
+      "minimum_seconds": null,
+      "reason": "dtype of started_at is object but has to be datetime64 and timezone aware",
+      "status": "error",
+      "times_seconds": []
+    },
+    "generate_triplegs": {
+      "average_seconds": 44.553277034933366,
+      "iterations_completed": 3,
+      "minimum_seconds": 43.945007687434554,
+      "status": "ok",
+      "times_seconds": [
+        45.52880625426769,
+        43.945007687434554,
+        44.18601716309786
+      ]
+    },
+    "generate_trips": {
+      "average_seconds": 1.7402662249902885,
+      "iterations_completed": 3,
+      "minimum_seconds": 1.7316879266873002,
+      "status": "ok",
+      "times_seconds": [
+        1.7316879266873002,
+        1.7474618395790458,
+        1.7416489087045193
+      ]
+    }
+  }
+}
