@@ -25,9 +25,8 @@
       "name": "location_memory_gap",
       "profile": "memory",
       "result": {
-        "elapsed_seconds": 1.0523007831070572,
         "path": "/home/gustavo/fastmob_benchmarks/benchmarks/generative_models/results/py312_amd_ryzen_9_9950x3d_32c/skmob_models_memory_location_large_scale.json",
-        "status": "ok"
+        "status": "reused"
       },
       "sizes": [
         1000,

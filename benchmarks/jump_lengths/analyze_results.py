@@ -4,11 +4,15 @@ and emit the final CSV + Markdown deliverable pair.
 """
 import glob
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RESULTS_RAW = HERE / "results" / "raw"
-RESULTS_DIR = HERE / "results"
+# RESULTS_ROOT mirrors run_hyperfine.sh's own env var, so a per-host run's
+# results/<slug>/raw/*.json can be analyzed without touching the committed
+# host-unknown results/ output (see results_notes.md).
+RESULTS_DIR = HERE / os.environ.get("RESULTS_ROOT", "results")
+RESULTS_RAW = RESULTS_DIR / "raw"
 
 SIZE_LABELS = {
     "brightkite_sorted_1k.csv": (1_000, "1k"),

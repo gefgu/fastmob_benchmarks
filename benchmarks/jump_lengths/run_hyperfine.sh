@@ -20,7 +20,11 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 REPO_ROOT="../.."
-mkdir -p results/raw
+# RESULTS_ROOT lets a per-host run avoid clobbering the committed
+# host-unknown results/raw/ (see results_notes.md) -- e.g.
+# RESULTS_ROOT=results/py312_amd_ryzen_9_9950x3d_32c ./run_hyperfine.sh
+RESULTS_ROOT="${RESULTS_ROOT:-results}"
+mkdir -p "$RESULTS_ROOT/raw"
 
 D1K="$REPO_ROOT/data/brightkite_sorted_1k.csv"
 D10K="$REPO_ROOT/data/brightkite_sorted_10k.csv"
@@ -38,7 +42,7 @@ run_python_lib() {
   hyperfine \
     --warmup "$warmup" --min-runs "$min_runs" \
     --parameter-list data_file "$sizes" \
-    --export-json "results/raw/${lib}_${out_suffix}_baseline.json" \
+    --export-json "$RESULTS_ROOT/raw/${lib}_${out_suffix}_baseline.json" \
     --command-name "{data_file}" \
     "timeout 300 $venv baseline_pandas.py --data {data_file}"
 
@@ -46,7 +50,7 @@ run_python_lib() {
   hyperfine \
     --warmup "$warmup" --min-runs "$min_runs" \
     --parameter-list data_file "$sizes" \
-    --export-json "results/raw/${lib}_${out_suffix}_full.json" \
+    --export-json "$RESULTS_ROOT/raw/${lib}_${out_suffix}_full.json" \
     --command-name "{data_file}" \
     "timeout 300 $venv compute_${lib}.py --data {data_file}"
 }
@@ -73,7 +77,7 @@ MP_VENV="$REPO_ROOT/movingpandas/.venv/bin/python"
 hyperfine \
   --warmup 1 --min-runs 10 \
   --parameter-list data_file "$LARGE_SIZES" \
-  --export-json "results/raw/movingpandas_large_baseline.json" \
+  --export-json "$RESULTS_ROOT/raw/movingpandas_large_baseline.json" \
   --command-name "{data_file}" \
   "timeout 300 $MP_VENV baseline_pandas.py --data {data_file}"
 
@@ -81,28 +85,36 @@ echo "=== movingpandas (large) full ==="
 hyperfine \
   --runs 2 \
   --parameter-list data_file "$LARGE_SIZES" \
-  --export-json "results/raw/movingpandas_large_full.json" \
+  --export-json "$RESULTS_ROOT/raw/movingpandas_large_full.json" \
   --command-name "{data_file}" \
   "timeout 900 $MP_VENV compute_movingpandas.py --data {data_file}"
 
-# MoveTK: compiled binaries, default tier, all 5 sizes
-echo "=== movetk (all) baseline ==="
+# MoveTK: compiled binaries, default tier, all 5 sizes. Skipped gracefully
+# if the binaries aren't built yet (e.g. movetk/movetk_cpp's toolchain is
+# still bootstrapping on this host) -- run this section standalone later via
+# scripts/run_jump_lengths_movetk_only.sh once they exist, rather than
+# re-paying the whole Python-library sweep's time cost a second time.
 MOVETK_BASELINE="$REPO_ROOT/movetk/build/examples/jump_lengths_baseline"
 MOVETK_BENCH="$REPO_ROOT/movetk/build/examples/jump_lengths_bench"
-hyperfine \
-  --warmup 1 --min-runs 10 \
-  --parameter-list data_file "$ALL_SIZES" \
-  --export-json "results/raw/movetk_all_baseline.json" \
-  --command-name "{data_file}" \
-  "timeout 300 $MOVETK_BASELINE {data_file}"
+if [ -x "$MOVETK_BASELINE" ] && [ -x "$MOVETK_BENCH" ]; then
+  echo "=== movetk (all) baseline ==="
+  hyperfine \
+    --warmup 1 --min-runs 10 \
+    --parameter-list data_file "$ALL_SIZES" \
+    --export-json "$RESULTS_ROOT/raw/movetk_all_baseline.json" \
+    --command-name "{data_file}" \
+    "timeout 300 $MOVETK_BASELINE {data_file}"
 
-echo "=== movetk (all) full ==="
-hyperfine \
-  --warmup 1 --min-runs 10 \
-  --parameter-list data_file "$ALL_SIZES" \
-  --export-json "results/raw/movetk_all_full.json" \
-  --command-name "{data_file}" \
-  "timeout 300 $MOVETK_BENCH {data_file}"
+  echo "=== movetk (all) full ==="
+  hyperfine \
+    --warmup 1 --min-runs 10 \
+    --parameter-list data_file "$ALL_SIZES" \
+    --export-json "$RESULTS_ROOT/raw/movetk_all_full.json" \
+    --command-name "{data_file}" \
+    "timeout 300 $MOVETK_BENCH {data_file}"
+else
+  echo "=== movetk: binaries not built yet, skipping (see movetk_cpp/build.sh) ==="
+fi
 
 echo ""
-echo "Done. Results in results/raw/*.json"
+echo "Done. Results in $RESULTS_ROOT/raw/*.json"

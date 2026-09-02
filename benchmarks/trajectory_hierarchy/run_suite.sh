@@ -26,6 +26,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-/mnt/raid5/gustavo/fastmob/.venv/bin/python}"
 TRACKINTEL_PYTHON="../../trackintel/.venv/bin/python"
 DATA_DIR="$(cd ../.. && pwd)/data"
+# RESULTS_ROOT lets a per-host run avoid clobbering the committed
+# host-unknown results/raw/ (see MULTI_CPU_BENCHMARKS.md's "Known traps" --
+# this suite's provenance was never recorded). Passed straight through to
+# compute_trackintel.py/compute_fastmob.py's own --output-dir.
+RESULTS_ROOT="${RESULTS_ROOT:-results}"
+OUTPUT_DIR="$RESULTS_ROOT/raw"
+mkdir -p "$OUTPUT_DIR"
 
 TRACKINTEL_TIMEOUT=1800
 FASTMOB_TIMEOUT=300
@@ -42,17 +49,17 @@ run() {
 
 for tier in n5 n20; do
     run "$TRACKINTEL_TIMEOUT" "$TRACKINTEL_PYTHON" compute_trackintel.py \
-        --data "$DATA_DIR/geolife_sorted_${tier}.csv" --label "$tier" --iterations 3
+        --data "$DATA_DIR/geolife_sorted_${tier}.csv" --label "$tier" --iterations 3 --output-dir "$OUTPUT_DIR"
 done
 for tier in n60 full; do
     run "$TRACKINTEL_TIMEOUT" "$TRACKINTEL_PYTHON" compute_trackintel.py \
-        --data "$DATA_DIR/geolife_sorted_${tier}.csv" --label "$tier" --iterations 1
+        --data "$DATA_DIR/geolife_sorted_${tier}.csv" --label "$tier" --iterations 1 --output-dir "$OUTPUT_DIR"
 done
 
 for tier in n5 n20 n60 full; do
     for backend in pandas polars; do
         run "$FASTMOB_TIMEOUT" "$FASTMOB_PYTHON" compute_fastmob.py \
-            --data "$DATA_DIR/geolife_sorted_${tier}.csv" --label "$tier" --backend "$backend" --iterations 3
+            --data "$DATA_DIR/geolife_sorted_${tier}.csv" --label "$tier" --backend "$backend" --iterations 3 --output-dir "$OUTPUT_DIR"
     done
 done
 

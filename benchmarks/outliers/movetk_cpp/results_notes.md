@@ -1,5 +1,28 @@
 # MoveTK outliers — coverage notes
 
+## Ryzen 9 9950X3D added, 2026-09-01
+
+`results/amd_ryzen_9_9950x3d_32c/` now exists, same 5 cases, all `ok`.
+`data/geolife_4M.csv` didn't exist on this host and no prep script for it
+was found committed anywhere -- reconstructed via a new
+`prepare_data.py` in this directory (first 4M rows of `data/
+geolife_sorted_full.csv`, mapped to this driver's `uid,row_index,lat,lon,
+timestamp_s` schema; `row_index` is just a 0-based sequential index, not
+used in any computation by the C++ drivers). The MoveTK C++ toolchain
+itself (`../../../movetk/.conda-env`, `.../build`) also didn't exist on
+this host -- bootstrapped via `scripts/setup_movetk_ryzen.sh` (Miniconda,
+since GitHub's release-asset CDN was unreachable from this host but
+`repo.anaconda.com`/`conda.anaconda.org` were fine).
+
+Results: baseline 1.03s, greedy 2.3s, zheng 2.8s (all close to Xeon's
+3.23s/8.16s/7.80s despite Ryzen's higher single-core clocks -- MoveTK's
+hand-rolled I/O-bound baseline and greedy/zheng's own algorithmic cost
+apparently don't scale down as much as fastmob's own numbers do on this
+host). fastmob_pandas_baseline 0.80s, fastmob_polars_baseline 0.20s (vs.
+Xeon's 2.41s/0.36s) -- consistent with Ryzen's stronger single-thread
+pandas performance and comparable polars performance already seen
+elsewhere in this repo's Ryzen column.
+
 ## Xeon-only, as of 2026-08-30
 
 `results/raw/` is legacy: hyperfine output from the Xeon Silver 4316 host,

@@ -12,6 +12,10 @@ movetk/src-repo/
 movetk/build/
 movetk/install/
 
+# movetk: local conda bootstrap (this host had no system conda) — large,
+# reproducible via scripts/setup_movetk_ryzen.sh.
+movetk/.miniforge3/
+
 # Brightkite dataset: raw download + derived size-sliced CSVs — large,
 # reproducible via benchmarks/jump_lengths/prepare_data.py.
 data/raw/

@@ -1,5 +1,25 @@
 # MoveTK simplify — coverage notes
 
+## Ryzen 9 9950X3D added, 2026-09-01
+
+`results/amd_ryzen_9_9950x3d_32c/` now exists, same 6 cases, all `ok`.
+Same missing-`data/geolife_4M.csv` situation as `../../outliers/movetk_cpp`
+(see that directory's notes for the shared MoveTK-toolchain-bootstrap
+story) but with this suite's own `x_km,y_km` planar-projected schema
+instead of raw lat/lon -- reconstructed via a new `prepare_data.py` here
+that replicates fastmob-core's `project_local_planar_km`
+(`fastmob-core/src/utils/haversine.rs`) exactly, **per user** (each user's
+own mean latitude as the projection reference, matching how every fastmob
+simplify_* caller actually uses it): `x_km = 6371.0088 * lng_rad *
+cos(mean_lat_rad)`, `y_km = 6371.0088 * lat_rad`.
+
+Results: baseline 1.1s, douglas_peucker 1.9s, chan_chin 18.01s, imai_iri
+18.07s (vs. Xeon's 3.23s/1.9s-ish/~30s/~30s from the douglas_peucker-only
+legacy run plus the later chan_chin/imai_iri backfill -- chan_chin/imai_iri
+are noticeably faster here than Xeon's ~30s, consistent with this host's
+generally stronger single-thread performance elsewhere in the repo).
+fastmob_pandas_baseline 0.83s, fastmob_polars_baseline 0.20s.
+
 ## Xeon-only, as of 2026-08-30
 
 `results/raw/` is legacy: from the Xeon Silver 4316 host, unlabeled (no

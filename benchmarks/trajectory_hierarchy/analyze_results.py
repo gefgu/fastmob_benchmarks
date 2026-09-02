@@ -7,11 +7,15 @@ per-stage timings (see the module docstrings of the two compute_*.py scripts and
 import csv
 import glob
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RESULTS_RAW = HERE / "results" / "raw"
-RESULTS_DIR = HERE / "results"
+# RESULTS_ROOT mirrors compute_trackintel.py/compute_fastmob.py's own
+# --output-dir default so a per-host run's results/<slug>/raw/*.json can be
+# analyzed without touching the committed host-unknown results/raw/ output.
+RESULTS_DIR = HERE / os.environ.get("RESULTS_ROOT", "results")
+RESULTS_RAW = RESULTS_DIR / "raw"
 
 STAGES = [
     "generate_staypoints",

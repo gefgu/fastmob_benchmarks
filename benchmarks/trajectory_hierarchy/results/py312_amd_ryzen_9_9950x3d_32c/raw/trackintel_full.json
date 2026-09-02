@@ -1,0 +1,71 @@
+{
+  "metadata": {
+    "data_path": "/home/gustavo/fastmob_benchmarks/data/geolife_sorted_full.csv",
+    "iterations": 1,
+    "label": "full",
+    "library": "trackintel",
+    "n_positionfixes": 24876978,
+    "params": {
+      "dist_threshold_m": 100,
+      "epsilon_m": 100,
+      "gap_threshold_min": 15.0,
+      "num_samples": 1,
+      "time_threshold_min": 20.0
+    }
+  },
+  "stages": {
+    "create_activity_flag": {
+      "average_seconds": 0.000163189135491848,
+      "iterations_completed": 1,
+      "minimum_seconds": 0.000163189135491848,
+      "status": "ok",
+      "times_seconds": [
+        0.000163189135491848
+      ]
+    },
+    "generate_locations": {
+      "average_seconds": 0.141790266148746,
+      "iterations_completed": 1,
+      "minimum_seconds": 0.141790266148746,
+      "status": "ok",
+      "times_seconds": [
+        0.141790266148746
+      ]
+    },
+    "generate_staypoints": {
+      "average_seconds": 99.84324626298621,
+      "iterations_completed": 1,
+      "minimum_seconds": 99.84324626298621,
+      "status": "ok",
+      "times_seconds": [
+        99.84324626298621
+      ]
+    },
+    "generate_tours": {
+      "average_seconds": null,
+      "iterations_completed": 0,
+      "minimum_seconds": null,
+      "reason": "dtype of started_at is object but has to be datetime64 and timezone aware",
+      "status": "error",
+      "times_seconds": []
+    },
+    "generate_triplegs": {
+      "average_seconds": 91.65871459804475,
+      "iterations_completed": 1,
+      "minimum_seconds": 91.65871459804475,
+      "status": "ok",
+      "times_seconds": [
+        91.65871459804475
+      ]
+    },
+    "generate_trips": {
+      "average_seconds": 2.336377038154751,
+      "iterations_completed": 1,
+      "minimum_seconds": 2.336377038154751,
+      "status": "ok",
+      "times_seconds": [
+        2.336377038154751
+      ]
+    }
+  }
+}

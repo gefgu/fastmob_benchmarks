@@ -1,0 +1,86 @@
+{
+  "metadata": {
+    "backend": "pandas",
+    "data_path": "/home/gustavo/fastmob_benchmarks/data/geolife_sorted_n20.csv",
+    "iterations": 3,
+    "label": "n20",
+    "library": "fastmob",
+    "n_positionfixes": 4997092,
+    "params": {
+      "epsilon_km": 0.1,
+      "gap_threshold_min": 15.0,
+      "min_samples": 1,
+      "minutes_for_a_stop": 20.0,
+      "spatial_radius_km": 0.1,
+      "time_threshold_min": 20.0
+    }
+  },
+  "stages": {
+    "create_activity_flag": {
+      "average_seconds": 0.0008651365836461385,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.000846050214022398,
+      "status": "ok",
+      "times_seconds": [
+        0.0008840323425829411,
+        0.0008653271943330765,
+        0.000846050214022398
+      ]
+    },
+    "generate_locations": {
+      "average_seconds": 0.004733162155995767,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.004533624742180109,
+      "status": "ok",
+      "times_seconds": [
+        0.004938600584864616,
+        0.0047272611409425735,
+        0.004533624742180109
+      ]
+    },
+    "generate_staypoints": {
+      "average_seconds": 0.13570047464842597,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.1332368990406394,
+      "status": "ok",
+      "times_seconds": [
+        0.13820977415889502,
+        0.1356547507457435,
+        0.1332368990406394
+      ]
+    },
+    "generate_tours": {
+      "average_seconds": 0.005010209511965513,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.004970450885593891,
+      "status": "ok",
+      "times_seconds": [
+        0.00500158965587616,
+        0.005058587994426489,
+        0.004970450885593891
+      ]
+    },
+    "generate_triplegs": {
+      "average_seconds": 1.7163281650282443,
+      "iterations_completed": 3,
+      "minimum_seconds": 1.693640423938632,
+      "status": "ok",
+      "times_seconds": [
+        1.7534677688963711,
+        1.693640423938632,
+        1.7018763022497296
+      ]
+    },
+    "generate_trips": {
+      "average_seconds": 0.005459850033124288,
+      "iterations_completed": 3,
+      "minimum_seconds": 0.005415522959083319,
+      "status": "ok",
+      "times_seconds": [
+        0.005484323017299175,
+        0.00547970412299037,
+        0.005415522959083319
+      ]
+    }
+  }
+}
