@@ -35,6 +35,17 @@ MEASURE_LIBRARY_PALETTE = (
     "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9",
     "#F0E442", "#332288", "#AA4499", "#117733", "#882255", "#44AA99",
 )
+# Fixed library -> color assignment shared across every dot-plot suite (currently
+# preprocessing and measures) so the same library reads as the same color no
+# matter which other libraries happen to appear alongside it in a given plot.
+# Indexing MEASURE_LIBRARY_PALETTE by each suite's own locally-sorted library
+# list would give "movingpandas" a different color in preprocessing than in
+# measures, since the two suites don't share the same set of libraries.
+LIBRARY_COLOR_ORDER = (
+    "MoveTK", "fastmob pandas", "fastmob polars", "humobi", "movingpandas",
+    "ptrail", "skmob", "trackintel", "tracktable", "transbigdata",
+)
+LIBRARY_COLORS = {library: MEASURE_LIBRARY_PALETTE[index % len(MEASURE_LIBRARY_PALETTE)] for index, library in enumerate(LIBRARY_COLOR_ORDER)}
 MEMORY_FIELDS = ("average_peak_memory_mb", "operation_memray_peak_mb", "operation_memory_mb", "average_peak_memory")
 CONTEXT_KEYS = {
     "library", "backend", "operation", "name", "benchmark", "algorithm", "stage", "size", "rows",
@@ -365,7 +376,7 @@ def plot_preprocessing_dots(rows: list[dict[str, Any]], output: Path, metric: st
     library_order = sorted({library for library, _, _ in series_info.values()})
     marker_order = [(cpu, order) for cpu in ("Ryzen", "Core i7", "Xeon") for order in ("Indexed", "Presorted")]
     marker_order.extend(sorted({(cpu, order) for _, cpu, order in series_info.values()} - set(marker_order)))
-    library_colors = {library: MEASURE_LIBRARY_PALETTE[index] for index, library in enumerate(library_order)}
+    library_colors = {library: LIBRARY_COLORS.get(library, MEASURE_LIBRARY_PALETTE[index % len(MEASURE_LIBRARY_PALETTE)]) for index, library in enumerate(library_order)}
     cpu_markers = {
         ("Ryzen", "Indexed"): "^", ("Ryzen", "Presorted"): "v",
         ("Core i7", "Indexed"): "s", ("Core i7", "Presorted"): "D",
@@ -555,7 +566,7 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
         if (cpu, order) in {(cpu, order) for _, cpu, order in series_info.values()}
     ]
     cpu_order.extend(sorted({(cpu, order) for _, cpu, order in series_info.values()} - set(cpu_order)))
-    library_colors = {library: MEASURE_LIBRARY_PALETTE[index] for index, library in enumerate(library_order)}
+    library_colors = {library: LIBRARY_COLORS.get(library, MEASURE_LIBRARY_PALETTE[index % len(MEASURE_LIBRARY_PALETTE)]) for index, library in enumerate(library_order)}
     cpu_markers = {
         ("Ryzen", "Indexed"): "^", ("Ryzen", "Presorted"): "v",
         ("Core i7", "Indexed"): "s", ("Core i7", "Presorted"): "D",
