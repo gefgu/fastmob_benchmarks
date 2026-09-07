@@ -422,9 +422,22 @@ def plot_preprocessing_dots(rows: list[dict[str, Any]], output: Path, metric: st
 
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    library_handles = [Patch(facecolor=library_colors[library], edgecolor="black", label=library) for library in library_order]
+    # matplotlib's legend fills column-major: with N columns, each column's
+    # first `ceil(len/N)` slot is row 0, so interleaving one fastmob entry
+    # after every other-library entry (and setting ncol to the other-library
+    # count) pushes "fastmob pandas"/"fastmob polars" onto row 2 while every
+    # other library stays on row 1.
+    fastmob_libraries = [library for library in library_order if library.startswith("fastmob")]
+    other_libraries = [library for library in library_order if not library.startswith("fastmob")]
+    legend_library_order: list[str] = []
+    for index, library in enumerate(other_libraries):
+        legend_library_order.append(library)
+        if index < len(fastmob_libraries):
+            legend_library_order.append(fastmob_libraries[index])
+    legend_library_order.extend(fastmob_libraries[len(other_libraries):])
+    library_handles = [Patch(facecolor=library_colors[library], edgecolor="black", label=library) for library in legend_library_order]
     cpu_handles = [Line2D([], [], color="black", marker=cpu_markers[marker], markerfacecolor="white", markeredgecolor="black", linestyle="none", label=f"{marker[0]} / {marker[1]}") for marker in marker_order]
-    figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 1.02), ncol=min(5, len(library_handles)), fontsize=12, title="Library", title_fontsize=13.5)
+    figure.legend(library_handles, [handle.get_label() for handle in library_handles], loc="upper center", bbox_to_anchor=(0.28, 1.02), ncol=max(1, len(other_libraries)), fontsize=12, title="Library", title_fontsize=13.5)
     figure.legend(cpu_handles, [handle.get_label() for handle in cpu_handles], loc="upper center", bbox_to_anchor=(0.75, 1.02), ncol=min(3, len(cpu_handles)), fontsize=12, title="CPU + input order", title_fontsize=13.5)
     save_figure(figure, output, plt)
     return True
