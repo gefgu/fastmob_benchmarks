@@ -7,20 +7,11 @@ done in. fastmob-only (daily motif creation has no direct analogue in the
 comparison libraries this repo benchmarks against elsewhere), so unlike the
 preprocessing suite there is no external-library comparison here.
 
-KNOWN ISSUE carried over unchanged from the pre-split script: this still
-imports ``benchmarks.individual.speed_suite`` (for ``make_visit_input``),
-``benchmarks.benchmark_env``, and ``benchmarks.utils`` -- all of which only
-exist in the *sibling* ``../fastmob`` repo's own ``benchmarks/`` package, not
-in this repo's ``benchmarks/`` package. This script currently only runs
-correctly if ``sys.path``/import resolution happens to pick up fastmob's
-``benchmarks`` package (e.g. via ``FASTMOB_BENCH_VENV`` pointing there, or
-being invoked from within that checkout) -- unlike every other
-``run_table_benchmarks.py`` in this repo (``mobility_laws``,
-``generative_models``, ``network``), which were deliberately made
-self-contained specifically to avoid this collision (both repos have a
-top-level ``benchmarks`` package with the same name). Fixing this -- e.g. by
-vendoring a local copy of the needed helpers, the same way the other suites
-did -- is follow-up work, not done as part of this split.
+Dependency note: this suite still imports ``benchmarks.individual.speed_suite``
+(for ``make_visit_input`` and the Brightkite loaders), ``benchmarks.benchmark_env``
+and ``benchmarks.utils``. They live in this repo (merged from fastmob's old
+harness) and are listed as "legacy engines" in ``docs/coverage_matrix.md``;
+porting motifs onto ``benchmarks/_common`` (METHODOLOGY.md) is pending.
 """
 
 from __future__ import annotations
@@ -50,8 +41,6 @@ from benchmarks.utils import call_benchmark_func, size_label, summarize_times, w
 
 BRIGHTKITE_FILE = "loc-brightkite_totalCheckins.txt.gz"
 DEFAULT_DATA_PATH = REPO_ROOT / "data" / "raw" / BRIGHTKITE_FILE
-if not DEFAULT_DATA_PATH.exists():
-    DEFAULT_DATA_PATH = REPO_ROOT.parent / "fastmob" / "tests" / "shared" / "data" / BRIGHTKITE_FILE
 TIME_BIN = Path("/usr/bin/time")
 RESULT_MARKER = "__FASTMOB_MOTIF_BENCH_RESULT__="
 
@@ -249,18 +238,9 @@ def run_child(args: argparse.Namespace) -> int:
 def venv_python(library: str) -> Path | None:
     if library != "fastmob":
         return None
-    candidates = [
-        os.environ.get("FASTMOB_BENCH_VENV"),
-        str(REPO_ROOT / ".venv"),
-        str(REPO_ROOT.parent / "fastmob" / ".venv"),
-    ]
-    for env in candidates:
-        if not env:
-            continue
-        python = Path(env) / "bin" / "python"
-        if python.exists():
-            return python
-    return None
+    from benchmarks._common import env as common_env
+
+    return common_env.resolve_python("fastmob")
 
 
 def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> dict[str, Any]:
@@ -367,6 +347,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     run_status = run.get("status")
     operation_memory_mb = memray_peak_mb if run_status == "ok" and memray_peak_mb is not None else (delta_mb if run_status == "ok" else None)
     result = {
+        "operation": "daily_motifs",
         "library": case.library,
         "backend": case.backend,
         "size": case.size,
@@ -528,7 +509,7 @@ def fmt_pair(row: dict[str, Any] | None) -> str:
     if row.get("status") != "ok":
         return row.get("status") or "n/a"
     memory = row.get("operation_memory_mb", row.get("operation_rss_delta_mb"))
-    return f"{fmt_seconds(row.get('minimum_seconds'))} / {fmt_memory(memory)}"
+    return f"{fmt_seconds(row.get('average_seconds'))} / {fmt_memory(memory)}"
 
 
 def row_map(rows: list[dict[str, Any]]) -> dict[tuple[str, str | None, int], dict[str, Any]]:

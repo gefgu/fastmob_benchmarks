@@ -1,0 +1,23 @@
+\begin{table*}[htbp]
+\scriptsize
+\centering
+\caption{Runtime and memory benchmark for daily motif creation on YJMob-backed inputs across CPU architectures.}
+\label{tab:motif_creation_benchmark}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Size} & \textbf{Ryzen pandas s / MB} & \textbf{Ryzen polars s / MB} & \textbf{Core i7 pandas s / MB} & \textbf{Core i7 polars s / MB} & \textbf{Xeon pandas s / MB} & \textbf{Xeon polars s / MB} \\
+\midrule
+100k & 0.0078 / 1.3 & 0.0020 / 0.5 & 0.0093 / 1.3 & 0.0028 / 0.5 & 0.2281 / 0.5 & 0.0291 / 0.5 \\
+1M & 0.0426 / 12.9 & 0.0059 / 5.3 & 0.0604 / 12.9 & 0.0120 / 5.3 & 0.2224 / 5.3 & 0.4387 / 5.3 \\
+10M & 0.4245 / 130.6 & 0.0482 / 54.3 & 0.5463 / 130.6 & 0.1010 / 54.3 & 0.9736 / 54.2 & 2.3248 / 54.2 \\
+100M & 3.5762 / 1326.5 & 0.4404 / 563.5 & 5.4790 / 1326.7 & 1.1329 / 563.6 & 21.5799 / 562.2 & 6.7546 / 562.2 \\
+full & 3.9537 / 1484.2 & 0.4606 / 633.2 & 6.0839 / 1484.2 & 1.2062 / 633.2 & 11.0479 / 631.7 & timeout \\
+\bottomrule
+\end{tabular}%
+}
+\begin{minipage}{\linewidth}
+\vspace{1ex}
+\footnotesize{\textit{Note:} Memory is measured in a separate Memray native-trace invocation. Timings are average operation-only perf\_counter measurements (3 iterations) after input construction; YJMob uses the presorted motif path. `timeout` indicates the case exceeded its 1800s budget.}
+\end{minipage}
+\end{table*}
