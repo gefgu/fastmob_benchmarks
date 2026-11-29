@@ -6,7 +6,7 @@ labelled `<pyXYZ>_<cpu>_<N>c[_variant]/`, and short paper-ready tables with a co
 - **Protocol:** [`../METHODOLOGY.md`](../METHODOLOGY.md). Shared code: [`_common/`](_common/)
   (`measure`, `metadata`, `env`, `datasets`).
 - **What exists and who owns it:** [`../docs/coverage_matrix.md`](../docs/coverage_matrix.md).
-- **Following the protocol today:** `preprocessing/`, `measures/`; the others are pending port (see the matrix).
+- **Protocol:** every harness runs on `_common` (see the implementation table in the methodology); results older than the protocol are re-measured automatically.
 - **Figures:** `plot_benchmarks.py` (paper figures; legend rules in `../CLAUDE.md`); `../scripts/make_benchmark_figures.py`
   builds fastmob's docs figures from the same raw results.
 - **Legacy engines** (`individual/`, `collective/`, `evaluation/`, `models/`, `privacy/speed_suite.py`, the

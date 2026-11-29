@@ -48,6 +48,16 @@ def reset_peak_rss() -> bool:
         return False
 
 
+def release_freed_memory() -> None:
+    """Ask glibc to return freed heap to the OS so a prior warm-up cannot pre-pay the measured call's allocations."""
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
 def measure_peak_rss(call: Callable[[], Any]) -> dict[str, Any]:
     """Peak RSS of one ``call()``, relative to the RSS just before it.
 
@@ -57,6 +67,7 @@ def measure_peak_rss(call: Callable[[], Any]) -> dict[str, Any]:
     mark every value is ``None`` and ``method`` says why -- no silent fallback.
     """
     gc.collect()
+    release_freed_memory()
     before = current_rss_kb()
     if not reset_peak_rss() or before is None:
         call()
@@ -185,3 +196,140 @@ def digests_disagree(reference: dict[str, Any] | None, other: dict[str, Any] | N
     if reference.get("kind") != "table" or other.get("kind") != "table":
         return False
     return reference.get("rows") != other.get("rows")
+
+
+# ---------------------------------------------------------------------------- factory-style rounds
+# For the engines (legacy speed suites, privacy, generative models) that already build a fresh input per call.
+
+
+def timed_rounds(
+    call: Callable[[Any], Any],
+    make_input: Callable[[], Any],
+    *,
+    iterations: int,
+    sleep_seconds: float = 0.0,
+    before: Callable[[], None] | None = None,
+    log: Callable[[str], None] = print,
+) -> dict[str, Any]:
+    """Warm up once, then ``iterations`` timed calls, each on ``make_input()`` built outside the timer."""
+    if before:
+        before()
+    log("    Warming up...")
+    value = make_input()
+    start = time.perf_counter()
+    output = call(value)
+    warmup = time.perf_counter() - start
+    del value
+    times: list[float] = []
+    for i in range(iterations):
+        if sleep_seconds:
+            time.sleep(sleep_seconds)
+        value = make_input()
+        if before:
+            before()
+        gc.collect()
+        start = time.perf_counter()
+        call(value)
+        times.append(time.perf_counter() - start)
+        del value
+        log(f"    Round {i + 1}: {times[-1]:.4f} seconds")
+    summary = summarize_times(times)
+    if times:
+        log(f"    Average Time: {summary['average_seconds']:.4f} s")
+    return {
+        "status": "ok",
+        "times_seconds": times,
+        "warmup_seconds": warmup,
+        "iterations_completed": len(times),
+        "output_digest": output_digest(output),
+        "fresh_input_per_call": True,
+        **summary,
+    }
+
+
+def memory_rounds(
+    call: Callable[[Any], Any],
+    make_input: Callable[[], Any],
+    *,
+    sleep_seconds: float = 0.0,
+    before: Callable[[], None] | None = None,
+    log: Callable[[str], None] = print,
+) -> dict[str, Any]:
+    """One warm-up, then ONE measured call (peak-RSS increase). Repeating in-process would let the allocator hide later calls."""
+    if sleep_seconds:
+        time.sleep(sleep_seconds)
+    if before:
+        before()
+    call(make_input())  # untracked warm-up
+    target = make_input()
+    if before:
+        before()
+    peak = measure_peak_rss(lambda: call(target))
+    delta = peak["delta_mb"]
+    log(f"    Peak RSS increase: {delta if delta is None else round(delta, 4)} MB ({peak['method']})")
+    values = [] if delta is None else [delta]
+    return {
+        "status": "ok",
+        "peak_memory_mb": values,
+        "current_memory_mb": [],
+        "iterations_completed": len(values),
+        "average_peak_memory_mb": delta,
+        "minimum_peak_memory_mb": delta,
+        "maximum_peak_memory_mb": delta,
+        "operation_memory_mb": delta,
+        "gross_max_rss_mb": peak["peak_rss_mb"],
+        "load_baseline_rss_mb": peak["rss_before_mb"],
+        "memory_method": peak["method"],
+    }
+
+
+def measure_tree_peak_rss(call: Callable[[], Any], *, interval: float = 0.02) -> dict[str, Any]:
+    """Peak summed RSS over this process *and all descendants* during one call, relative to the pre-call sum.
+
+    For subjects whose memory lives in child processes (a Spark JVM is a grandchild), where the per-process
+    kernel counter of ``measure_peak_rss`` cannot see it. Sampled with psutil, so short spikes between samples can
+    be missed; ``method`` says ``psutil_tree_peak_over_pre_call``.
+    """
+    import threading
+
+    import psutil
+
+    gc.collect()
+    release_freed_memory()
+    root = psutil.Process()
+
+    def tree_kb() -> int:
+        total = 0
+        try:
+            for proc in [root, *root.children(recursive=True)]:
+                try:
+                    total += proc.memory_info().rss
+                except psutil.Error:
+                    pass
+        except psutil.Error:
+            pass
+        return total // 1024
+
+    before = tree_kb()
+    peak = [before]
+    stop = threading.Event()
+
+    def sample() -> None:
+        while not stop.is_set():
+            peak[0] = max(peak[0], tree_kb())
+            stop.wait(interval)
+
+    thread = threading.Thread(target=sample, daemon=True)
+    thread.start()
+    try:
+        call()
+    finally:
+        stop.set()
+        thread.join(timeout=2)
+        peak[0] = max(peak[0], tree_kb())
+    return {
+        "method": "psutil_tree_peak_over_pre_call",
+        "rss_before_mb": before / 1024,
+        "peak_rss_mb": peak[0] / 1024,
+        "delta_mb": (peak[0] - before) / 1024,
+    }

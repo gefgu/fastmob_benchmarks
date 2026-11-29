@@ -100,44 +100,25 @@ def test_expand_tessellation_repeats_with_unique_tile_ids():
     assert expanded["tile_id"].tolist() == ["a_0", "b_0", "a_1", "b_1", "a_2"]
 
 
-def test_run_memory_call_tracks_each_iteration_with_memray(monkeypatch):
-    calls = {"func": 0, "tracker_enter": 0, "tracker_exit": 0, "reader": 0}
+def test_run_memory_call_uses_one_peak_rss_measurement():
+    """Protocol memory (METHODOLOGY.md section 4): one warm-up + ONE measured call, peak-RSS increase."""
+    calls = {"func": 0}
+    held = []
 
     def fake_func():
         calls["func"] += 1
+        held.append(bytearray(60_000_000))  # resident allocation the measurement must see
 
-    class FakeRecord:
-        def __init__(self, size):
-            self.size = size
+    result = suite.run_memory_call(fake_func, iterations=3, sleep_seconds=0.0)
 
-    class FakeTracker:
-        def __init__(self, path, native_traces=False):
-            self.path = path
-            self.native_traces = native_traces
-
-        def __enter__(self):
-            calls["tracker_enter"] += 1
-
-        def __exit__(self, exc_type, exc, tb):
-            calls["tracker_exit"] += 1
-
-    class FakeReader:
-        def __init__(self, path):
-            calls["reader"] += 1
-            self.path = path
-
-        def get_high_watermark_allocation_records(self, merge_threads=True):
-            return [FakeRecord(calls["reader"] * 1024 * 1024)]
-
-    fake_memray = types.SimpleNamespace(Tracker=FakeTracker, FileReader=FakeReader)
-    monkeypatch.setitem(sys.modules, "memray", fake_memray)
-
-    result = suite.run_memory_call(fake_func, iterations=2, sleep_seconds=0.0)
-
-    assert calls == {"func": 2, "tracker_enter": 2, "tracker_exit": 2, "reader": 2}
+    assert calls["func"] == 2  # untracked warm-up + one measured call, regardless of ``iterations``
     assert result["status"] == "ok"
-    assert result["peak_memory_mb"] == [1.0, 2.0]
-    assert result["average_peak_memory_mb"] == pytest.approx(1.5)
+    if result["memory_method"] == "unavailable":
+        pytest.skip("kernel cannot reset the RSS high-water mark here")
+    assert result["memory_method"] == "vmhwm_reset"
+    assert len(result["peak_memory_mb"]) == 1
+    assert result["peak_memory_mb"][0] > 40
+    assert result["average_peak_memory_mb"] == result["peak_memory_mb"][0]
     assert "times_seconds" not in result
 
 

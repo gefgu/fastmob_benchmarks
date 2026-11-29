@@ -42,11 +42,20 @@ Reported figure: the **mean** (`average_seconds`). Also stored: `stdev_seconds`,
 The timed state is **warm, steady-state**: caches of the library itself are warm, the page cache holds the data
 file (loading happens before the first timed call).
 
+**Input reuse.** The comparison harnesses (`preprocessing`, `measures`) and the engine suites copy the input per call.
+Harnesses whose input is captured in a closure or is a previous stage's output (`mobility_laws`, `motifs` above 10M rows,
+`social_recast`, `stvd_emd`, `trajectory_hierarchy`, `next_location`) reuse it because the operations are pure functions
+of it (and a copy would not fit in RAM at 100M rows); the result records `fresh_input_per_call: false`.
+**Cold single-call cases** (`network`: Overture fetch, graph build, one-shot queries) have no warm-up: the first call is
+both the first timed sample and the memory-measured call (`cold_single_call: true`).
+
 ## 4. Peak memory
 
 Measured in a **separate child pass** (so sampling cannot perturb timing), single call:
 
-1. load input, run one untracked warm-up on a fresh copy, make a second fresh copy, `gc.collect()`;
+1. load input, run one untracked warm-up on a fresh copy, make a second fresh copy, `gc.collect()`, then
+   `malloc_trim(0)` so glibc returns the warm-up's freed heap and cannot pre-pay the measured call's allocations
+   (allocators that retain memory themselves, such as jemalloc, can still understate it; see section 11);
 2. read `VmRSS`, reset the kernel's peak-RSS counter (`echo 5 > /proc/self/clear_refs`), run the call once, read `VmHWM`.
 
 Reported: `operation_memory_mb` = peak − pre-call RSS (the memory the operation itself added), plus
@@ -60,8 +69,10 @@ Plots draw measured values below 0.1 MB at 0.1 MB (log axes cannot show 0); they
 Python-heap tools (memray, tracemalloc) are diagnostics only and are not used in cross-library tables: they do not
 see native allocators uniformly (polars, C++, Spark).
 
-Non-Python subjects: Spark uses `psutil` process-tree polling (`benchmarks/sparkmobility/`); MoveTK C++ drivers use
-GNU `time -v` and are compared **end to end against end to end** (see section 9).
+Non-Python subjects: Spark's memory lives in a JVM grandchild process, so `sparkmobility` uses
+`common_measure.measure_tree_peak_rss` (summed RSS over the process tree, 20 ms psutil sampling, increase over the
+pre-call sum; `memory_method: psutil_tree_peak_over_pre_call`). MoveTK C++ drivers reset and read the same kernel
+counter inside the driver (section 9).
 
 ## 5. Parallelism
 
@@ -105,11 +116,21 @@ A checkpoint is **reused only if it was produced by this protocol** (`data_order
 
 ## 9. Non-Python and pipeline comparisons
 
-- MoveTK drivers time the whole process (including C++ CSV parsing) with GNU `time -v`, average of 3. Compare them only
-  against Python rows measured end to end (read + operation), not against operation-only rows. Adding
-  `std::chrono` timers around the algorithm inside the drivers is required before any operation-only claim.
-- Staged pipelines (`trajectory_hierarchy`, `next_location`) are end-to-end workflows and are reported per stage with
-  their own tier definitions; they are not mixed into operation-level tables.
+- MoveTK drivers include `_common/cpp/bench_protocol.hpp`: `bench::begin()` after the input is loaded (returns freed
+  heap, reads `VmRSS`, resets the kernel peak counter) and `bench::end()` right after the operation (reads `VmHWM`,
+  prints `__FASTMOB_CPP_BENCH__=` on stderr). `_common/process_bench.py` runs one warm-up process plus N measured
+  processes (default 5) under `time -v` and records **both** views: whole-process `average_seconds` /
+  `average_max_rss_kb` (compare with end-to-end rows) and `operation_average_seconds` / `operation_memory_mb` (compare
+  with the Python rows). No baseline subtraction. `measurement_scope` says which views a result has; the `*_baseline`
+  drivers and the fastmob read baselines are end-to-end only.
+- `jump_lengths`: the hyperfine sweep (whole process minus a load-only process) is retired. Python libraries are
+  measured by `measures --names jump_lengths`; MoveTK by `jump_lengths/movetk_cpp/run_benchmarks.py`.
+- stplanr/OSRM (`network`): the R client's whole-process RSS (`memory_method: gnu_time_max_rss_whole_process`) is not an
+  operation delta and must not be tabulated against fastmob's.
+- Staged pipelines (`trajectory_hierarchy`, `next_location`) are timed per stage with the protocol's warm-up and mean
+  but record **no memory**: stages run in one process, where the allocator would carry earlier stages' memory into later
+  ones. They are reported per stage with their own tier definitions and not mixed into operation-level tables.
+- `stvd_emd` is a two-build regression tool (before/after median report): timing only, no memory.
 - Criterion benches in `rust/` are fastmob-internal micro-benchmarks and never appear in cross-library tables.
 
 ## 10. Reporting
@@ -133,14 +154,25 @@ A checkpoint is **reused only if it was produced by this protocol** (`data_order
 
 ## Implementation status
 
+Every harness below runs on `benchmarks/_common` (timing, memory, provenance, interpreter resolution, `--threads 1`,
+stale-checkpoint detection that re-measures anything produced by an older method). Exceptions are the ones named in
+sections 3, 4 and 9.
+
 | Harness | Protocol status |
 |---|---|
-| `benchmarks/preprocessing/run_table_benchmarks.py` | **Implemented**: sections 1–8, 10 (both orders for all libraries, tables per order) |
-| `benchmarks/measures/run_table_benchmarks.py` | **Implemented**: sections 1–8 |
-| `benchmarks/plot_benchmarks.py` | Section 10 implemented (all samples, per-CPU series, no unknown host, memory floor) |
-| `mobility_laws`, `generative_models`, `network`, `motifs`, `privacy`, `social_recast`, `sparkmobility` | **Pending port**: still use their own timing/memory (memray or two-process RSS), 3 iterations, no digests. Env resolution already unified through `_common.env` |
-| `outliers`, `simplify`, `jump_lengths`, `preprocessing` `movetk_cpp/` | GNU `time -v` end to end (section 9); in-driver timers pending |
-| `trajectory_hierarchy`, `next_location`, `jump_lengths` (Python parts) | Stage-timed / hyperfine pipelines; hyperfine → GNU time pending |
+| `preprocessing`, `measures` | Full: two passes (timing, memory), copy per call, both orders for every library, tables per order, digests |
+| `mobility_laws`, `motifs`, `social_recast`, `sparkmobility` (fastmob side) | Two passes via `common_runner.two_pass`; input reused (section 3) |
+| `sparkmobility` (Spark side) | Two passes; memory via process-tree sampler |
+| `network` | Cold single call per case; time and peak RSS from the same call; stplanr/OSRM rows whole-process |
+| `generative_models`, `privacy`, legacy `*/speed_suite.py` engines | Engines call `common_measure.timed_rounds` / `memory_rounds` (copy per call, one warm-up, one measured memory call) |
+| `outliers`, `simplify`, `preprocessing`, `jump_lengths` `movetk_cpp/` | In-driver probes + `process_bench` (section 9) |
+| `trajectory_hierarchy`, `next_location` | Timing only, protocol warm-up and mean |
+| `stvd_emd` | Timing only |
+| `plot_benchmarks.py` | Section 10 |
+
+**Not yet exercised on real campaigns:** these ports were smoke-tested on small cases; no full-scale campaign has been
+run with them on any host. The Spark path (JVM) was not run here. Nothing outside `preprocessing`/`measures` has a
+per-host results tree produced by the new code, so old results are history until re-run.
 
 Results produced before this protocol (no `data_order` field) were measured on the sorted file for every library and
 with the two-process RSS subtraction; they are retained as history and must be re-run before use in a paper.

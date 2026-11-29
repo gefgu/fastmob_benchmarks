@@ -59,13 +59,16 @@ Result directories present, from `benchmarks/*/results/`:
 
 ## 4. Protocol status and what must be re-run
 
-Implemented per [METHODOLOGY.md](../METHODOLOGY.md): `preprocessing`, `measures` (both orders for all libraries,
-unified memory method, digests, provenance, thread control).
+Every harness now runs on the shared protocol (see the implementation table in [METHODOLOGY.md](../METHODOLOGY.md)).
+The legacy engines inherit it through `benchmarks/utils.py`, `privacy/speed_suite.py`, `generative_models/speed_suite.py`
+and `models/speed_suite.py`, so the YJMob large-scale scripts, privacy and `generative_models` use the same timing and
+memory rules. The MoveTK drivers gained in-driver probes (rebuilt locally; `build.sh` copies
+`benchmarks/_common/cpp/bench_protocol.hpp`), and `jump_lengths/movetk_cpp/run_benchmarks.py` is new.
 
-Pending port (use their own timing/memory today): `mobility_laws`, `generative_models`, `network`, `motifs`, `privacy`,
-`social_recast`, `sparkmobility`; MoveTK `movetk_cpp` drivers need in-driver timers; hyperfine-based pipelines
-(`jump_lengths`, `trajectory_hierarchy`, `next_location`) need GNU `time`.
+**Re-run required before any paper use** (their checkpoints predate the protocol; the harnesses re-measure them
+automatically and announce `stale checkpoint`): every suite on every host. Priority: `preprocessing` and `measures`
+comparison libraries on the unsorted file, then the suites whose memory was memray heap numbers
+(`mobility_laws`, `network`, `generative_models`, `privacy`, `motifs`).
 
-**Re-run required before any paper use** (checkpoints lack `data_order` or used the old memory method; the harnesses now
-re-measure them automatically and announce `stale checkpoint`): all of `preprocessing` and `measures` on all three hosts,
-and in particular every comparison-library case on the unsorted file.
+Still open: `jump_lengths/movetk_cpp` has never produced a results tree; hosts without results (section 3) need runs;
+`sparkmobility` on Ryzen/i7; `stvd_emd` has no results.

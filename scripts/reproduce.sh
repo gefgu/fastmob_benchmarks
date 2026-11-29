@@ -2,7 +2,7 @@
 # One entry point for the paper pipeline. See METHODOLOGY.md.
 #
 #   bash scripts/reproduce.sh setup            # fastmob env + frozen comparison environments
-#   bash scripts/reproduce.sh tables [suites]  # preprocessing, measures (default) -- ONE global queue
+#   bash scripts/reproduce.sh tables [suites]  # preprocessing measures mobility_laws network motifs generative_models privacy social_recast movetk (default: preprocessing measures)
 #   bash scripts/reproduce.sh figures          # paper figures from the checkpoints
 #   bash scripts/reproduce.sh test             # unit tests (no benchmark runs)
 #
@@ -30,7 +30,11 @@ case "$cmd" in
         measures)
           "$PY" benchmarks/measures/run_table_benchmarks.py --order raw
           "$PY" benchmarks/measures/run_table_benchmarks.py --order sorted ;;
-        *) echo "suite '$suite' has not been ported to the protocol yet (docs/coverage_matrix.md)"; exit 2 ;;
+        mobility_laws|network|motifs|generative_models|privacy)
+          "$PY" "benchmarks/$suite/run_table_benchmarks.py" ;;
+        social_recast) "$PY" benchmarks/social_recast/run_recast_benchmark.py ;;
+        movetk) for d in outliers simplify preprocessing jump_lengths; do "$PY" "benchmarks/$d/movetk_cpp/run_benchmarks.py"; done ;;
+        *) echo "unknown suite '$suite' (see docs/coverage_matrix.md)"; exit 2 ;;
       esac
     done
     ;;

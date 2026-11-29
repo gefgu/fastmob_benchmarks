@@ -1,0 +1,195 @@
+"""Child- and parent-side helpers so every harness runs the same two-pass protocol.
+
+Child side: ``child_payload(mode, ...)`` runs the "run" (timing + digest) or "memory" (single-call peak RSS) pass.
+Parent side: ``two_pass(...)`` launches the two child processes, enforces the timeout, and ``result_fields``
+flattens both into the checkpoint schema used by ``preprocessing`` and ``measures`` (so plotting and tables read
+the same field names everywhere). Stdlib-only at import time.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from benchmarks._common import measure, metadata
+
+TIME_BIN = Path("/usr/bin/time")
+DEFAULT_ITERATIONS = 5
+THREAD_LIMIT_ENV = {
+    "POLARS_MAX_THREADS": "1",
+    "RAYON_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+}
+MEMORY_METHOD_NAME = "vmhwm_reset_single_call_delta_over_pre_call_rss"
+
+
+def add_protocol_args(parser: Any, *, iterations: int = DEFAULT_ITERATIONS) -> None:
+    """The protocol's common CLI switches (METHODOLOGY.md sections 3 and 5)."""
+    if not any("--iterations" in a.option_strings for a in parser._actions):
+        parser.add_argument("--iterations", type=int, default=iterations)
+    parser.add_argument(
+        "--threads", choices=["default", "1"], default="default",
+        help="'1' pins every library to one thread and writes to a *_threads1 results directory.",
+    )
+    parser.add_argument("--no-fresh-input", action="store_true", help="Reuse one input object across iterations.")
+
+
+def threads_suffix(threads: str) -> str:
+    return "" if threads == "default" else f"_threads{threads}"
+
+
+# ----------------------------------------------------------------------------- child side
+
+
+def child_payload(
+    mode: str,
+    call: Callable[[Any], Any],
+    *,
+    input_value: Any = None,
+    iterations: int,
+    fresh_input: bool = True,
+    packages: list[str],
+    rows: int | None = None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run one pass and return the payload to emit.
+
+    ``call(value)`` is the operation. Closure-style harnesses pass ``input_value=None`` and
+    ``fresh_input=False`` (their inputs are captured by the closure); that is recorded in the result.
+    """
+    provenance = metadata.child_provenance(packages)
+    base: dict[str, Any] = {"status": "ok", "rows": rows, "provenance": provenance, **(extra or {})}
+    if mode == "memory":
+        call(measure.fresh_copy(input_value) if fresh_input else input_value)  # untracked warm-up
+        target = measure.fresh_copy(input_value) if fresh_input else input_value
+        base["memory"] = measure.measure_peak_rss(lambda: call(target))
+        return base
+    times, warmup, output = measure.time_calls(call, input_value, iterations=iterations, fresh_input=fresh_input)
+    return {
+        **base,
+        "times_seconds": times,
+        "warmup_seconds": warmup,
+        "iterations_completed": len(times),
+        "output_digest": measure.output_digest(output),
+        "fresh_input_per_call": fresh_input,
+        **measure.summarize_times(times),
+    }
+
+
+def error_payload(exc: BaseException) -> dict[str, Any]:
+    return {"status": "error", "reason": f"{type(exc).__name__}: {exc}", "rows": 0, "times_seconds": [],
+            "iterations_completed": 0, **measure.summarize_times([])}
+
+
+# ---------------------------------------------------------------------------- parent side
+
+
+def parse_marker(stdout: str, marker: str) -> dict[str, Any]:
+    for line in stdout.splitlines():
+        if line.startswith(marker):
+            return json.loads(line[len(marker):])
+    return {}
+
+
+def run_child_process(
+    cmd: list[str], marker: str, *, timeout: float, env: dict[str, str] | None = None,
+    cwd: Path | None = None, use_time: bool = False,
+) -> dict[str, Any]:
+    if use_time:
+        if not TIME_BIN.exists():
+            return {"status": "skipped", "reason": "/usr/bin/time not found", "child": {}}
+        cmd = [str(TIME_BIN), "-v", *cmd]
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    timed_out = False
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        os.killpg(proc.pid, signal.SIGKILL)
+        stdout, stderr = proc.communicate()
+    match = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", stderr)
+    child = parse_marker(stdout, marker)
+    out = {"child": child, "returncode": proc.returncode, "stdout": stdout, "stderr": stderr,
+           "maximum_rss_kb": int(match.group(1)) if match else None}
+    if timed_out:
+        return {"status": "timeout", "reason": f"case exceeded timeout of {timeout:g} seconds", **out}
+    status = child.get("status", "error" if proc.returncode else "unknown")
+    reason = child.get("reason")
+    if proc.returncode != 0 and status == "unknown":
+        status, reason = "error", stderr.strip()[-500:]
+    return {"status": status, "reason": reason, **out}
+
+
+def child_env(python: Path | None, threads: str, base: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(base if base is not None else os.environ)
+    env.pop("CONDA_PREFIX", None)
+    if python is not None:
+        venv = str(python.parents[1])
+        env["VIRTUAL_ENV"] = venv
+        env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
+    if threads == "1":
+        env.update(THREAD_LIMIT_ENV)
+    return env
+
+
+def two_pass(
+    build_cmd: Callable[[str], list[str]], marker: str, *, timeout: float, env: dict[str, str] | None = None,
+    cwd: Path | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Run the "run" pass (under GNU time) then, only if it succeeded, the "memory" pass."""
+    run = run_child_process(build_cmd("run"), marker, timeout=timeout, env=env, cwd=cwd, use_time=True)
+    if run.get("status") != "ok":
+        return run, {"status": run.get("status"), "child": {}}
+    mem = run_child_process(build_cmd("memory"), marker, timeout=timeout, env=env, cwd=cwd)
+    return run, mem
+
+
+def result_fields(run: dict[str, Any], mem: dict[str, Any], *, threads: str, python: Path | str | None = None) -> dict[str, Any]:
+    """Flatten the two passes into the common checkpoint schema."""
+    child = run.get("child", {})
+    memory = mem.get("child", {}).get("memory") or {}
+    process_rss = run.get("maximum_rss_kb")
+    delta = memory.get("delta_mb")
+    ok = run.get("status") == "ok"
+    return {
+        "status": run.get("status"),
+        "reason": run.get("reason"),
+        "rows": child.get("rows"),
+        "average_seconds": child.get("average_seconds"),
+        "stdev_seconds": child.get("stdev_seconds"),
+        "minimum_seconds": child.get("minimum_seconds"),
+        "warmup_seconds": child.get("warmup_seconds"),
+        "iterations_completed": child.get("iterations_completed", 0),
+        "times_seconds": child.get("times_seconds", []),
+        "output_digest": child.get("output_digest"),
+        "process_max_rss_mb": process_rss / 1024 if isinstance(process_rss, int) else None,
+        "gross_max_rss_mb": memory.get("peak_rss_mb"),
+        "load_baseline_rss_mb": memory.get("rss_before_mb"),
+        "operation_rss_delta_mb": delta,
+        "operation_memory_mb": delta if ok else None,
+        "memory_method": memory.get("method", "unavailable"),
+        "memory_status": mem.get("status"),
+        "memory_reason": mem.get("reason"),
+        "provenance": child.get("provenance"),
+        "python_executable": str(python) if python else None,
+        "threads": threads,
+        "fresh_input_per_call": child.get("fresh_input_per_call"),
+    }
+
+
+def is_current_checkpoint(old: dict[str, Any], *, threads: str, **expected: Any) -> bool:
+    """A reusable checkpoint matches the current protocol; extra ``expected`` fields must equal."""
+    return (
+        old.get("memory_method") in {"vmhwm_reset", "unavailable"}
+        and old.get("threads", "default") == threads
+        and all(old.get(k) == v for k, v in expected.items())
+    )

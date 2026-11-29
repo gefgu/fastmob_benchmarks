@@ -53,3 +53,43 @@ def resolve_python(library: str, *, warn: bool = True) -> Path | None:
             )
         return _LEGACY_SIBLING_FASTMOB_VENV / "bin" / "python"
     return None
+
+
+def python_tag(library: str = "fastmob") -> str:
+    """``py313``-style tag of the interpreter ``library`` is actually measured with (not the driver's)."""
+    import subprocess
+
+    python = resolve_python(library, warn=False)
+    if python is not None:
+        try:
+            out = subprocess.run(
+                [str(python), "-c", "import sys; print(f'{sys.version_info[0]}{sys.version_info[1]}')"],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+            return f"py{out.stdout.strip()}"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return f"py{sys.version_info.major}{sys.version_info.minor}"
+
+
+def host_slug(library: str = "fastmob", threads: str = "default") -> str:
+    """``py313_intel_xeon_silver_4316_40c`` (+ ``_threads1``): the results-directory label for this host."""
+    import re
+
+    model, cores = "unknown", os.cpu_count() or 1
+    try:
+        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
+        for line in text.splitlines():
+            if re.match(r"model name\s*:", line, re.IGNORECASE):
+                model = line.split(":", 1)[1].strip()
+                break
+        cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or cores
+    except OSError:
+        pass
+    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", model, flags=re.IGNORECASE)
+    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
+    normalized = re.sub(r"_+", "_", normalized)[:40]
+    suffix = "" if threads == "default" else f"_threads{threads}"
+    return f"{python_tag(library)}_{normalized}_{cores}c{suffix}"

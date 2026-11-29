@@ -165,3 +165,83 @@ def test_stale_checkpoints_are_not_reused(tmp_path: Path):
         "threads": "default", "fresh_input_per_call": True,
     }))
     assert not runner.checkpoint_is_current(path, case, args)  # sorted data must not satisfy an Indexed case
+
+
+def test_timed_rounds_builds_fresh_inputs_and_reports_warmup():
+    inputs: list[list[int]] = []
+
+    def call(value: list[int]) -> int:
+        inputs.append(value)
+        value.append(1)
+        return len(value)
+
+    result = measure.timed_rounds(call, lambda: [0], iterations=3, log=lambda _m: None)
+    assert result["iterations_completed"] == 3 and result["warmup_seconds"] >= 0
+    assert result["fresh_input_per_call"] is True
+    assert len({id(v) for v in inputs}) == 4
+    assert result["output_digest"]["kind"] == "scalar"  # the call returns an int
+
+
+@pytest.mark.skipif(not Path("/proc/self/clear_refs").exists(), reason="needs Linux clear_refs")
+def test_memory_rounds_makes_exactly_one_measured_call():
+    calls = []
+    held = []
+
+    def call(_value):
+        calls.append(1)
+        held.append(bytearray(60_000_000))
+
+    result = measure.memory_rounds(call, lambda: None, log=lambda _m: None)
+    assert len(calls) == 2  # warm-up + one measured call
+    if result["memory_method"] != "unavailable":
+        assert result["operation_memory_mb"] > 40
+
+
+def test_tree_peak_rss_sees_a_child_process():
+    pytest.importorskip("psutil")
+    import subprocess
+
+    def run_child():
+        subprocess.run([sys.executable, "-c", "import time; b = bytearray(150_000_000); time.sleep(0.6)"], check=True)
+
+    result = measure.measure_tree_peak_rss(run_child, interval=0.02)
+    assert result["method"] == "psutil_tree_peak_over_pre_call"
+    assert result["delta_mb"] > 100  # the child's memory is visible although it is not this process's RSS
+
+
+def test_two_pass_runs_child_in_both_modes(tmp_path: Path):
+    from benchmarks._common import runner
+
+    script = tmp_path / "child.py"
+    script.write_text(
+        "import sys, json\n"
+        f"sys.path.insert(0, {str(Path(__file__).resolve().parents[2])!r})\n"
+        "from benchmarks._common import runner\n"
+        "mode = sys.argv[1]\n"
+        "payload = runner.child_payload(mode, lambda v: sum(v), input_value=[1, 2, 3], iterations=2, packages=['pytest'], rows=3)\n"
+        "print('__M__=' + json.dumps(payload))\n"
+    )
+    run, mem = runner.two_pass(lambda mode: [sys.executable, str(script), mode], "__M__=", timeout=60)
+    fields = runner.result_fields(run, mem, threads="default", python=sys.executable)
+    assert fields["status"] == "ok" and fields["iterations_completed"] == 2
+    assert fields["average_seconds"] is not None and fields["rows"] == 3
+    assert fields["memory_method"] in {"vmhwm_reset", "unavailable"}
+    assert runner.is_current_checkpoint({**fields}, threads="default")
+    assert not runner.is_current_checkpoint({"memory_method": None}, threads="default")
+
+
+def test_bench_process_reports_end_to_end_and_probe(tmp_path: Path):
+    from benchmarks._common import process_bench
+
+    script = tmp_path / "drv.py"
+    script.write_text(
+        "import sys, json\n"
+        "sys.stderr.write('__FASTMOB_CPP_BENCH__=' + json.dumps({'elapsed_seconds': 0.25, 'rss_before_kb': 1000, 'peak_rss_kb': 3048}) + '\\n')\n"
+    )
+    if not Path("/usr/bin/time").exists():
+        pytest.skip("GNU time not available")
+    result = process_bench.bench_process("t", [sys.executable, str(script)], iterations=2, timeout=30, log=lambda _m: None)
+    assert result["status"] == "ok" and result["memory_method"] == "vmhwm_reset_in_driver"
+    assert result["operation_average_seconds"] == 0.25
+    assert result["operation_memory_mb"] == 2.0  # (3048 - 1000) kB
+    assert result["average_seconds"] > 0  # whole-process time is recorded separately
