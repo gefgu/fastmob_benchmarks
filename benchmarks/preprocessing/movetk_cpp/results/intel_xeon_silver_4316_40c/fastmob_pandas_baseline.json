@@ -1,0 +1,43 @@
+{
+  "benchmark": "fastmob_pandas_baseline",
+  "command": [
+    "/mnt/raid5/gustavo/fastmob/.venv/bin/python",
+    "-c",
+    "import pandas as pd, sys; a = pd.read_csv(sys.argv[1]); b = pd.read_csv(sys.argv[2]); print(len(a) + len(b))",
+    "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/preprocessing/movetk_cpp/data/trajectory_a.csv",
+    "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/preprocessing/movetk_cpp/data/trajectory_b.csv"
+  ],
+  "iterations": 3,
+  "runs": [
+    {
+      "status": "ok",
+      "elapsed_seconds": 0.92,
+      "max_rss_kb": 109800
+    },
+    {
+      "status": "ok",
+      "elapsed_seconds": 0.43,
+      "max_rss_kb": 109592
+    },
+    {
+      "status": "ok",
+      "elapsed_seconds": 0.41,
+      "max_rss_kb": 109484
+    }
+  ],
+  "status": "ok",
+  "average_seconds": 0.5866666666666667,
+  "average_max_rss_kb": 109625.33333333333,
+  "metadata": {
+    "cpu_model": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "cpu_cores": 40,
+    "platform": "Linux-5.15.0-181-generic-x86_64-with-glibc2.35",
+    "trajectory_a_path": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/preprocessing/movetk_cpp/data/trajectory_a.csv",
+    "trajectory_b_path": "/mnt/raid5/gustavo/fastmob_benchmarks/benchmarks/preprocessing/movetk_cpp/data/trajectory_b.csv",
+    "method": "gnu_time_v_average",
+    "env_overrides": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    }
+  }
+}
