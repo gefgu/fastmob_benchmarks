@@ -1,0 +1,26 @@
+{
+  "average_seconds": 213.22844381878772,
+  "backend": null,
+  "gross_max_rss_mb": 1544.43359375,
+  "iterations_completed": 3,
+  "library": "sparkmobility",
+  "load_baseline_rss_mb": 149.41015625,
+  "load_reason": null,
+  "load_status": "ok",
+  "minimum_seconds": 210.50071361847222,
+  "name": "gravity",
+  "operation_memory_mb": 1395.0234375,
+  "operation_rss_delta_mb": 1395.0234375,
+  "order": "raw",
+  "output_rows": 3998000,
+  "reason": null,
+  "rows": 17830,
+  "size": -1,
+  "status": "ok",
+  "stderr_tail": null,
+  "times_seconds": [
+    213.83164832182229,
+    215.3529695160687,
+    210.50071361847222
+  ]
+}

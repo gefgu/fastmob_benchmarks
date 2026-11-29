@@ -1,0 +1,939 @@
+#!/usr/bin/env python3
+"""fastmob vs sparkmobility benchmark on GeoLife.
+
+Self-contained (helpers vendored from benchmarks/measures/run_table_benchmarks.py,
+per the repo convention that suites never import each other -- the top-level
+``benchmarks`` package name collides with fastmob's own).
+
+Libraries
+  fastmob (pandas | polars backend)   venv: ../fastmob/.venv  (or $FASTMOB_BENCH_VENV)
+  sparkmobility                        venv: sparkmobility/.venv  (local-mode Spark)
+
+Cases (one per sparkmobility public computation; see CASES below)
+  Cases that consume stays (user_selection, home_work_od, od_matrix, od_flow,
+  stay_count, summarize) read a *staged* stay-point result produced once per
+  (order, size) by each library's own stay detection in an unmeasured
+  ``--child-mode stage`` process, so the prerequisite's peak RSS never leaks
+  into the measured case.
+
+Order (see repo CLAUDE.md, "Indexed vs Presorted")
+  raw    -> genuinely shuffled file (data/geolife_unsorted_full.csv / parquet),
+            no presorted kwarg for any library.
+  sorted -> data/geolife_sorted_full.csv / parquet; fastmob gets presorted=True
+            where the function accepts it.
+
+fastmob work across the whole campaign must stay one global sequential queue:
+use run_all.sh, which runs every fastmob case before any Spark case.
+"""
+from __future__ import annotations
+
+import argparse
+import inspect
+import json
+import os
+import platform
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+
+DATA = REPO_ROOT / "data"
+TIME_BIN = Path("/usr/bin/time")
+RESULT_MARKER = "__FASTMOB_SPARKMOBILITY_BENCH_RESULT__="
+JAVA_HOME = os.environ.get("SPARKMOBILITY_JAVA_HOME", "/usr/lib/jvm/java-11-openjdk-amd64")
+
+FASTMOB_BACKENDS = ("pandas", "polars")
+LIBRARIES = ("fastmob", "sparkmobility")
+FULL_SIZE = -1
+
+SORTED_CSV = DATA / "geolife_sorted_full.csv"
+RAW_CSV = DATA / "geolife_unsorted_full.csv"
+SORTED_PQ = DATA / "geolife_sparkmobility_sorted.parquet"
+RAW_PQ = DATA / "geolife_sparkmobility_unsorted.parquet"
+
+# Aligned parameters (documented in sparkmobility_comparison_notes.md).
+STAY_MINUTES = 5.0            # sparkmobility temporal_threshold=300 s
+STAY_RADIUS_KM = 0.3          # sparkmobility spatial_threshold=300 m
+CLUSTER_STAY_RADIUS_KM = 0.02  # ClusterStayDetection distance_threshold=20 m
+H3_RES = 8                    # sparkmobility hex_resolution default
+HW_OD_RES = 7                 # coarser than 8 as required by get_home_work_od_matrix
+TIME_ZONE = "Asia/Shanghai"
+START_DT = "1990-01-01 00:00:00"  # GeoLife has year-2000 timestamps; sparkmobility's 2020 default drops everything
+END_DT = "2030-12-31 23:59:59"
+USER_SEL_STAYS = (10, 10**9)
+USER_SEL_DAYS = (0, 10**6)
+MODEL_TOP_K = 2000      # tessellation size for Gravity/EPR (Gravity generate is O(cells^2))
+MODEL_AGENTS = 1000
+MODEL_START, MODEL_END = "2008-10-23", "2008-11-22"  # 30 simulated days
+
+
+# --------------------------------------------------------------------------- helpers
+def size_label(size: int) -> str:
+    if size == FULL_SIZE:
+        return "full"
+    if size >= 1_000_000 and size % 1_000_000 == 0:
+        return f"{size // 1_000_000}M"
+    if size >= 1_000 and size % 1_000 == 0:
+        return f"{size // 1_000}k"
+    return str(size)
+
+
+def summarize_times(times: list[float]) -> dict[str, float | None]:
+    if not times:
+        return {"average_seconds": None, "minimum_seconds": None}
+    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
+
+
+def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        json.dump(payload, f, indent=2, sort_keys=True)
+        f.write("\n")
+        tmp_name = f.name
+    Path(tmp_name).replace(path)
+
+
+def detect_cpu_info() -> dict[str, Any]:
+    try:
+        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1}
+    model = ""
+    for line in text.splitlines():
+        if re.match(r"model name\s*:", line, re.IGNORECASE):
+            model = line.split(":", 1)[1].strip()
+            break
+    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
+    return {"model": model or "unknown", "cores": cores}
+
+
+def build_env_slug(cpu_info: dict[str, Any]) -> str:
+    # py slug follows the fastmob venv (the primary interpreter), matching other suites' naming.
+    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
+    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
+    normalized = re.sub(r"_+", "_", normalized)[:40]
+    return f"py{sys.version_info.major}{sys.version_info.minor}_{normalized}_{cpu_info['cores']}c"
+
+
+def emit_child_result(payload: dict[str, Any]) -> None:
+    print(RESULT_MARKER + json.dumps(payload), flush=True)
+
+
+class SkippedMetric(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Case:
+    library: str
+    name: str
+    backend: str | None
+    order: str
+
+    @property
+    def label(self) -> str:
+        backend = f"/{self.backend}" if self.backend else ""
+        return f"{self.library}{backend}:{self.name}[{self.order}]"
+
+    def checkpoint_name(self, size: int) -> str:
+        backend = f"_{self.backend}" if self.backend else ""
+        return f"sparkmob_{self.library}{backend}_{self.name}_{size_label(size)}_{self.order}.json"
+
+
+# --------------------------------------------------------------------------- inputs
+def input_paths(order: str, size: int, stage_dir: Path) -> dict[str, Path]:
+    """CSV (fastmob) and parquet (sparkmobility) input for an order/size. Subsets are cached."""
+    csv = SORTED_CSV if order == "sorted" else RAW_CSV
+    pq = SORTED_PQ if order == "sorted" else RAW_PQ
+    if size == FULL_SIZE:
+        return {"csv": csv, "parquet": pq}
+    import pandas as pd
+
+    sub_csv = stage_dir / f"input_{order}_{size_label(size)}.csv"
+    sub_pq = stage_dir / f"input_{order}_{size_label(size)}.parquet"
+    if not sub_csv.exists():
+        pd.read_csv(csv, nrows=size, dtype={"user": str}).to_csv(sub_csv, index=False)
+    if not sub_pq.exists():
+        pd.read_parquet(pq).head(size).to_parquet(sub_pq, index=False)
+    return {"csv": sub_csv, "parquet": sub_pq}
+
+
+def load_fastmob_traj(csv: Path, backend: str) -> Any:
+    if backend == "pandas":
+        import pandas as pd
+
+        return pd.read_csv(csv, dtype={"user": str}, parse_dates=["check-in_time"])
+    import polars as pl
+
+    return pl.read_csv(csv, schema_overrides={"user": pl.Utf8}, try_parse_dates=True)
+
+
+def staged_fm_stays_path(stage_dir: Path, order: str, size: int) -> Path:
+    return stage_dir / f"fm_stays_{order}_{size_label(size)}.parquet"
+
+
+def staged_sm_dir(stage_dir: Path, order: str, size: int) -> Path:
+    return stage_dir / f"sm_grid_{order}_{size_label(size)}"
+
+
+def model_artifact(stage_dir: Path, kind: str, order: str, size: int) -> Path:
+    return stage_dir / f"models_{kind}_{order}_{size_label(size)}.parquet"
+
+
+def write_model_artifacts(stays: Any, stage_dir: Path, order: str, size: int) -> None:
+    """Top-K H3 tessellation, consecutive-stay flows and stay table, derived once from fastmob's
+    stays and read by *both* libraries so the model cases see identical input."""
+    import numpy as np
+    import pandas as pd
+    from fastmob import preprocessing as P
+
+    st = P.latlng_to_h3(stays, H3_RES, output_col="cell")
+    cnt = st.groupby("cell").size().sort_values(ascending=False).head(MODEL_TOP_K)
+    cells = cnt.index.to_numpy()
+    centers = P.h3_to_latlng(pd.DataFrame({"h3_cell": cells}))
+    tess = pd.DataFrame({
+        "tile_id": np.arange(len(cells)),
+        "h3": [format(int(c), "x") for c in cells],
+        "relevance": cnt.to_numpy().astype(float),
+        "tot_outflow": cnt.to_numpy().astype("int64"),
+        "lat": centers["center_lat"].to_numpy(),
+        "lng": centers["center_lng"].to_numpy(),
+    })
+    pos = {int(c): i for i, c in enumerate(cells)}
+    sub = st[st["cell"].isin(pos)].copy()
+    sub["i"] = sub["cell"].map(pos)
+    sub["prev"] = sub.groupby("user")["i"].shift(1)
+    flows = (sub.dropna(subset=["prev"]).groupby(["prev", "i"]).size().reset_index(name="flow"))
+    flows.columns = ["origin", "destination", "flow"]
+    flows[["origin", "destination"]] = flows[["origin", "destination"]].astype("int64")
+    stay_tbl = pd.DataFrame({"caid": sub["user"].astype(str).to_numpy(),
+                             "stay_start_timestamp": sub["check-in_time"].to_numpy(),
+                             "h3_id_region": tess["h3"].to_numpy()[sub["i"].to_numpy().astype(int)]})
+    tess.to_parquet(model_artifact(stage_dir, "tess", order, size), index=False)
+    flows.to_parquet(model_artifact(stage_dir, "flows", order, size), index=False)
+    stay_tbl.to_parquet(model_artifact(stage_dir, "stays", order, size), index=False)
+
+
+def load_fastmob_stays(path: Path, backend: str) -> Any:
+    if backend == "pandas":
+        import pandas as pd
+
+        return pd.read_parquet(path)
+    import polars as pl
+
+    return pl.read_parquet(path)
+
+
+# --------------------------------------------------------------------------- sparkmobility glue
+def configure_sparkmobility(args: argparse.Namespace) -> None:
+    import sparkmobility as sm
+
+    tmp = Path(args.stage_dir) / "spark_tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    sm.config["CORES"] = args.spark_cores
+    sm.config["MEMORY"] = args.spark_memory_gb
+    sm.config["LOG_LEVEL"] = "ERROR"
+    sm.config["TEMP_DIR"] = str(tmp)
+    from sparkmobility.utils.session import create_spark_session
+
+    create_spark_session()  # session start-up is excluded from every timed region
+
+
+def sm_dataset(raw_path: Path, out_dir: Path) -> Any:
+    from sparkmobility.dataset import MobilityDataset
+
+    return MobilityDataset(
+        dataset_name="geolife",
+        raw_data_path=str(raw_path),
+        processed_data_path=str(out_dir),
+        column_mappings={"caid": "caid", "utc_timestamp": "utc_timestamp", "latitude": "latitude", "longitude": "longitude"},
+        start_datetime=START_DT,
+        end_datetime=END_DT,
+        longitude=[-180, 180],
+        latitude=[-90, 90],
+        time_zone=TIME_ZONE,
+        time_format="UNIX",
+    )
+
+
+def parquet_rows(path: Path) -> int | None:
+    try:
+        import pyarrow.dataset as ds
+
+        return int(ds.dataset(str(path)).count_rows())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+# --------------------------------------------------------------------------- case definitions
+@dataclass
+class Prepared:
+    run: Callable[[], Any]                       # timed
+    reset: Callable[[], None] = lambda: None     # untimed, before every call
+    summarize: Callable[[Any], dict] = lambda r: {}  # untimed, after the last call
+
+
+def df_len(x: Any) -> int | None:
+    try:
+        return int(len(x)) if hasattr(x, "__len__") else int(x.height)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def fm_presorted_kwargs(func: Callable[..., Any], order: str) -> dict[str, Any]:
+    if order != "sorted":
+        return {}
+    params = inspect.signature(func).parameters
+    for key in ("presorted", "is_sorted"):
+        if key in params:
+            return {key: True}
+    return {}
+
+
+def fm_home_work(traj: Any) -> tuple[Any, Any]:
+    from fastmob.measures import individual as I
+
+    return I.home_location(traj), I.work_location(traj)
+
+
+def fm_prepare(case: Case, args: argparse.Namespace, ctx: dict) -> Prepared:
+    from fastmob import preprocessing as P
+    from fastmob.measures import collective as C
+    from fastmob.measures import individual as I
+
+    be = case.backend
+    name = case.name
+    if name in ("stay_grid", "stay_grid_home_work", "stay_cluster_home_work"):
+        traj = ctx["traj"]
+        if name == "stay_grid":
+            return Prepared(lambda: P.stay_locations(traj, minutes_for_a_stop=STAY_MINUTES, spatial_radius_km=STAY_RADIUS_KM),
+                            summarize=lambda r: {"output_rows": df_len(r)})
+
+        if name == "stay_grid_home_work":
+            def run():
+                stays = P.stay_locations(traj, minutes_for_a_stop=STAY_MINUTES, spatial_radius_km=STAY_RADIUS_KM)
+                return stays, *fm_home_work(stays)
+        else:
+            def run():
+                stays = P.stay_locations(traj, minutes_for_a_stop=STAY_MINUTES, spatial_radius_km=CLUSTER_STAY_RADIUS_KM)
+                clustered = P.cluster(stays, cluster_radius_km=CLUSTER_STAY_RADIUS_KM, min_samples=2)
+                return clustered, *fm_home_work(clustered)
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r[0]), "home_users": df_len(r[1]), "work_users": df_len(r[2])})
+
+    stays = ctx["stays"]
+    if name == "user_selection":
+        def run():
+            visits = I.number_of_visits(stays)
+            if be == "pandas":
+                g = stays.groupby("user")["check-in_time"].agg(["min", "max"])
+                span = (g["max"] - g["min"]).dt.total_seconds() / 86400
+                keep = visits.set_index(visits.columns[0]) if visits.columns[0] == "user" else visits
+                return span[(span >= USER_SEL_DAYS[0]) & (span <= USER_SEL_DAYS[1])], keep
+            import polars as pl
+
+            span = stays.group_by("user").agg(((pl.col("check-in_time").max() - pl.col("check-in_time").min()).dt.total_seconds() / 86400).alias("span_days"))
+            return span.filter((pl.col("span_days") >= USER_SEL_DAYS[0]) & (pl.col("span_days") <= USER_SEL_DAYS[1])), visits
+
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r[0])})
+
+    if name == "home_work_od":
+        def run():
+            homes, works = fm_home_work(stays)
+            homes = P.latlng_to_h3(homes, HW_OD_RES, output_col="origin")
+            works = P.latlng_to_h3(works, HW_OD_RES, output_col="destination")
+            if be == "pandas":
+                trips = homes[["user", "origin"]].merge(works[["user", "destination"]], on="user")
+            else:
+                trips = homes.select(["user", "origin"]).join(works.select(["user", "destination"]), on="user")
+            return C.od_matrix(trips, origin_col="origin", destination_col="destination")
+
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
+
+    if name in ("od_matrix", "od_flow"):
+        kw = fm_presorted_kwargs(P.trajectory_to_od, case.order)
+        # od_matrix = full pipeline (consecutive stays -> OD -> matrix); od_flow additionally
+        # mirrors load_od_flow's per-pair distance column via H3 centroids is not provided by
+        # fastmob, so both map to trajectory_to_od + od_matrix.
+        def run():
+            trips = P.trajectory_to_od(stays, resolution=H3_RES, **kw)
+            return C.od_matrix(trips, origin_col="origin", destination_col="destination")
+
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
+
+    if name == "stay_count":
+        def run():
+            cells = P.latlng_to_h3(stays, H3_RES, output_col="h3_cell")
+            return C.visits_per_location(cells, location_id_col="h3_cell", uid_col="user", datetime_col="check-in_time")
+
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
+
+    if name == "summarize":
+        def run():
+            return I.waiting_times(stays), I.number_of_locations(stays)
+
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r[0])})
+
+    raise SkippedMetric(f"fastmob has no case {name}")
+
+
+def sm_prepare(case: Case, args: argparse.Namespace, ctx: dict) -> Prepared:
+    from sparkmobility.processing import ClusterStayDetection, GridStayDetection, UserSelection
+
+    name = case.name
+    work = Path(args.stage_dir) / f"sm_work_{name}_{case.order}_{size_label(args.size)}"
+    raw = ctx["parquet"]
+
+    if name in ("stay_grid", "stay_grid_home_work", "stay_cluster_home_work"):
+        ds = sm_dataset(raw, work)
+        if name == "stay_cluster_home_work":
+            det = ClusterStayDetection(ds)
+            kw = dict(find_home_and_work=True)
+            final = work / "StayPointsWithHomeWork"
+        else:
+            det = GridStayDetection(ds)
+            kw = dict(find_home_and_work=(name == "stay_grid_home_work"))
+            final = work / ("StayPointsWithHomeWork" if kw["find_home_and_work"] else "StayPoints")
+
+        def reset():
+            shutil.rmtree(work, ignore_errors=True)
+            work.mkdir(parents=True, exist_ok=True)
+
+        def run():
+            return det.get_stays(hex_resolution=H3_RES, **kw)
+
+        return Prepared(run, reset, lambda r: {"output_rows": parquet_rows(final)})
+
+    # Dependent cases read the staged grid result; copy it so the staged dir stays pristine.
+    staged = ctx["sm_staged"]
+    ds = sm_dataset(raw, work)
+
+    def reset():
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(staged / "StayPointsWithHomeWork", work / "StayPointsWithHomeWork")
+        shutil.copy(staged / "config.json", work / "config.json")
+
+    if name == "user_selection":
+        import matplotlib
+
+        matplotlib.use("Agg")
+        sel = UserSelection(ds)
+
+        def run():
+            fig, _ = sel.filter_users(USER_SEL_STAYS, USER_SEL_DAYS)
+            import matplotlib.pyplot as plt
+
+            plt.close(fig)
+
+        return Prepared(run, reset, lambda r: {"output_rows": parquet_rows(work / "FilteredUserStayPoints"),
+                                               "users_total": getattr(ds, "num_total_users", None),
+                                               "users_kept": getattr(ds, "num_filtered_users", None)})
+    if name == "home_work_od":
+        det = GridStayDetection(ds)
+        return Prepared(lambda: det.get_home_work_od_matrix(HW_OD_RES), reset,
+                        lambda r: {"output_rows": parquet_rows(work / f"HomeWorkODMatrix/Resolution{HW_OD_RES}")})
+    if name == "od_matrix":
+        det = GridStayDetection(ds)
+        out = work / "FullODMatrix"
+        return Prepared(lambda: det.get_od_matrix(str(work / "StayPointsWithHomeWork"), str(out), H3_RES), reset,
+                        lambda r: {"output_rows": parquet_rows(out)})
+    if name == "od_flow":
+        return Prepared(lambda: ds.load_od_flow(H3_RES), reset, lambda r: {"output_rows": df_len(r)})
+    if name == "stay_count":
+        return Prepared(lambda: ds.load_stay_count(H3_RES), reset, lambda r: {"output_rows": df_len(r)})
+    if name == "summarize":
+        det = GridStayDetection(ds)
+        return Prepared(lambda: det.summarize(), reset,
+                        lambda r: {"output_rows": sum(parquet_rows(work / "Metrics" / m) or 0
+                                                       for m in ("StayDurationDistribution", "DepartureTimeDistribution", "DailyVisitedLocations"))})
+    raise SkippedMetric(f"sparkmobility has no case {name}")
+
+
+def fm_model_ctx(case: Case, args: argparse.Namespace) -> dict:
+    from fastmob.core import FlowDataFrame, Locations
+
+    stage_dir = Path(args.stage_dir)
+    reader = __import__("pandas").read_parquet if case.backend == "pandas" else __import__("polars").read_parquet
+    tess = reader(model_artifact(stage_dir, "tess", case.order, args.size))
+    flows = reader(model_artifact(stage_dir, "flows", case.order, args.size))
+    locs = Locations.from_tessellation(tess, tile_id_col="tile_id", lat_col="lat", lng_col="lng")
+    return {"locs": locs, "fdf": FlowDataFrame(flows, locations=locs), "rows": df_len(flows)}
+
+
+def sm_model_ctx(case: Case, args: argparse.Namespace) -> dict:
+    import geopandas as gpd
+    import h3
+    import numpy as np
+    import pandas as pd
+    from shapely.geometry import Polygon
+
+    stage_dir = Path(args.stage_dir)
+    tess = pd.read_parquet(model_artifact(stage_dir, "tess", case.order, args.size))
+    fl = pd.read_parquet(model_artifact(stage_dir, "flows", case.order, args.size))
+    cells = tess["h3"].tolist()
+    lat, lng = np.radians(tess["lat"].to_numpy()), np.radians(tess["lng"].to_numpy())
+    o, d = fl["origin"].to_numpy(), fl["destination"].to_numpy()
+    a = np.sin((lat[d] - lat[o]) / 2) ** 2 + np.cos(lat[o]) * np.cos(lat[d]) * np.sin((lng[d] - lng[o]) / 2) ** 2
+    flow = pd.DataFrame({"origin": [cells[i] for i in o], "destination": [cells[i] for i in d],
+                         "flow": fl["flow"].to_numpy(), "distance": 2 * 6371.0 * np.arcsin(np.sqrt(a))})
+    rel = pd.DataFrame({"index": cells, "relevance": tess["relevance"].to_numpy()})
+    gdf = gpd.GeoDataFrame({"index": cells, "relevance": tess["relevance"].to_numpy(),
+                            "total_outflow": tess["tot_outflow"].to_numpy(),
+                            "geometry": [Polygon([(lo, la) for la, lo in h3.cell_to_boundary(c)]) for c in cells]},
+                           crs="EPSG:4326")
+    stays = pd.read_parquet(model_artifact(stage_dir, "stays", case.order, args.size))
+    return {"flow": flow, "rel": rel, "gdf": gdf, "model_stays": stays, "rows": len(flow)}
+
+
+def fm_model_prepare(case: Case, ctx: dict) -> Prepared:
+    import pandas as pd
+    from fastmob.models import EPR, Gravity
+
+    if case.name == "gravity":
+        def run():
+            Gravity(gravity_type="globally constrained").fit(ctx["fdf"], relevance_column="relevance")
+            return Gravity(gravity_type="singly constrained").generate(
+                ctx["locs"], tot_outflows_column="tot_outflow", relevance_column="relevance", out_format="flows", random_state=0)
+    else:
+        def run():
+            return EPR().generate(pd.Timestamp(MODEL_START), pd.Timestamp(MODEL_END), ctx["locs"],
+                                  n_agents=MODEL_AGENTS, random_state=0)
+    return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
+
+
+def sm_model_prepare(case: Case, ctx: dict) -> Prepared:
+    import pandas as pd
+    from sparkmobility.models.epr import EPR
+    from sparkmobility.models.gravity import Gravity
+
+    if case.name == "gravity":
+        def run():
+            Gravity(gravity_type="global").fit(ctx["flow"], ctx["rel"], "relevance")
+            return Gravity(gravity_type="single").generate(ctx["gdf"], "index", "relevance", "total_outflow", "flows")
+    else:
+        def run():
+            model = EPR()
+            model.fit(ctx["model_stays"])
+            return model.generate(pd.Timestamp(MODEL_START), pd.Timestamp(MODEL_END), n_agents=MODEL_AGENTS,
+                                  random_state=0, show_progress=False)
+    return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
+
+
+CASES = (
+    "stay_grid",               # GridStayDetection.get_stays(find_home_and_work=False)   | stay_locations
+    "stay_grid_home_work",     # GridStayDetection.get_stays(find_home_and_work=True)    | stay_locations + home/work_location
+    "stay_cluster_home_work",  # ClusterStayDetection.get_stays                          | stay_locations + cluster + home/work
+    "user_selection",          # UserSelection.filter_users                              | number_of_visits + span filter
+    "home_work_od",            # GridStayDetection.get_home_work_od_matrix               | home/work -> h3 -> od_matrix
+    "od_matrix",               # GridStayDetection.get_od_matrix                         | trajectory_to_od + od_matrix
+    "od_flow",                 # MobilityDataset.load_od_flow                            | trajectory_to_od + od_matrix
+    "stay_count",              # MobilityDataset.load_stay_count                         | latlng_to_h3 + visits_per_location
+    "summarize",               # GridStayDetection.summarize                             | waiting_times + number_of_locations
+    "gravity",                 # Gravity.fit + generate                                  | Gravity.fit + generate
+    "epr",                     # EPR.fit + generate                                      | EPR.generate (fastmob's EPR has no fit)
+    "timegeo",                 # TimeGeo.fit + generate (native C++ binary)              | no analogue
+)
+MODEL_CASES = {"gravity", "epr"}
+NEEDS_STAGE = {"user_selection", "home_work_od", "od_matrix", "od_flow", "stay_count", "summarize"}
+
+
+# --------------------------------------------------------------------------- child processes
+def run_child(args: argparse.Namespace) -> int:
+    case = Case(args.library, args.name, args.backend, args.order)
+    stage_dir = Path(args.stage_dir)
+    try:
+        if case.name == "timegeo":
+            raise SkippedMetric("no fastmob analogue" if case.library == "fastmob" else
+                                "TimeGeo needs the compiled module_2_3_1 binary (Arrow/Parquet/H3 C++ libs); not built on this host")
+        paths = input_paths(case.order, args.size, stage_dir)
+        ctx: dict[str, Any] = {"parquet": paths["parquet"]}
+        if case.library == "fastmob" and case.name in MODEL_CASES and args.child_mode != "stage":
+            ctx.update(fm_model_ctx(case, args))
+            rows = ctx["rows"]
+            if args.child_mode == "load-only":
+                emit_child_result({"status": "ok", "rows": ctx["rows"], "times_seconds": [], "iterations_completed": 0})
+                return 0
+            prepared = fm_model_prepare(case, ctx)
+        elif case.library == "sparkmobility" and case.name in MODEL_CASES and args.child_mode != "stage":
+            ctx.update(sm_model_ctx(case, args))
+            rows = ctx["rows"]
+            if args.child_mode == "load-only":
+                emit_child_result({"status": "ok", "rows": ctx["rows"], "times_seconds": [], "iterations_completed": 0})
+                return 0
+            prepared = sm_model_prepare(case, ctx)
+        elif case.library == "fastmob":
+            if args.child_mode == "stage":
+                traj = load_fastmob_traj(paths["csv"], "pandas")
+                from fastmob import preprocessing as P
+
+                stays = P.stay_locations(traj, minutes_for_a_stop=STAY_MINUTES, spatial_radius_km=STAY_RADIUS_KM)
+                stays.to_parquet(staged_fm_stays_path(stage_dir, case.order, args.size), index=False)
+                write_model_artifacts(stays, stage_dir, case.order, args.size)
+                emit_child_result({"status": "ok", "rows": len(stays)})
+                return 0
+            if case.name in NEEDS_STAGE:
+                ctx["stays"] = load_fastmob_stays(staged_fm_stays_path(stage_dir, case.order, args.size), case.backend)
+                rows = df_len(ctx["stays"])
+            else:
+                ctx["traj"] = load_fastmob_traj(paths["csv"], case.backend)
+                rows = df_len(ctx["traj"])
+            if args.child_mode == "load-only":
+                emit_child_result({"status": "ok", "rows": rows, "times_seconds": [], "iterations_completed": 0})
+                return 0
+            prepared = fm_prepare(case, args, ctx)
+        else:
+            configure_sparkmobility(args)
+            if args.child_mode == "stage":
+                from sparkmobility.processing import GridStayDetection
+
+                out = staged_sm_dir(stage_dir, case.order, args.size)
+                shutil.rmtree(out, ignore_errors=True)
+                GridStayDetection(sm_dataset(paths["parquet"], out)).get_stays(hex_resolution=H3_RES, find_home_and_work=True)
+                emit_child_result({"status": "ok", "rows": parquet_rows(out / "StayPointsWithHomeWork")})
+                return 0
+            ctx["sm_staged"] = staged_sm_dir(stage_dir, case.order, args.size)
+            rows = parquet_rows(ctx["sm_staged"] / "StayPointsWithHomeWork") if case.name in NEEDS_STAGE else parquet_rows(paths["parquet"])
+            if args.child_mode == "load-only":
+                emit_child_result({"status": "ok", "rows": rows, "times_seconds": [], "iterations_completed": 0})
+                return 0
+            prepared = sm_prepare(case, args, ctx)
+
+        times: list[float] = []
+        prepared.reset()
+        prepared.run()  # untimed warm-up
+        result = None
+        for _ in range(args.iterations):
+            prepared.reset()
+            start = time.perf_counter()
+            result = prepared.run()
+            times.append(time.perf_counter() - start)
+        extra = prepared.summarize(result)
+        emit_child_result({"status": "ok", "rows": rows, "times_seconds": times, "iterations_completed": len(times),
+                           **summarize_times(times), **extra})
+        return 0
+    except SkippedMetric as exc:
+        emit_child_result({"status": "skipped", "reason": str(exc), "rows": 0, "times_seconds": [], "iterations_completed": 0,
+                           **summarize_times([])})
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        import traceback
+
+        traceback.print_exc(file=sys.stderr)
+        emit_child_result({"status": "error", "reason": f"{type(exc).__name__}: {exc}", "rows": 0, "times_seconds": [],
+                           "iterations_completed": 0, **summarize_times([])})
+        return 0
+
+
+# --------------------------------------------------------------------------- parent
+def venv_python(library: str) -> Path | None:
+    return common_env.resolve_python(library)
+
+
+def parse_max_rss_kb(stderr: str) -> int | None:
+    match = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", stderr)
+    return int(match.group(1)) if match else None
+
+
+class TreeRssSampler(threading.Thread):
+    """Peak of summed RSS over a process and all its descendants, sampled every 50 ms."""
+
+    def __init__(self, pid: int, interval: float = 0.05) -> None:
+        super().__init__(daemon=True)
+        self.pid, self.interval, self.peak_kb = pid, interval, 0
+        self._stop_event = threading.Event()
+
+    def run(self) -> None:
+        import psutil
+
+        try:
+            root = psutil.Process(self.pid)
+        except psutil.Error:
+            return
+        while not self._stop_event.is_set():
+            total = 0
+            try:
+                for p in [root, *root.children(recursive=True)]:
+                    try:
+                        total += p.memory_info().rss
+                    except psutil.Error:
+                        pass
+            except psutil.Error:
+                pass
+            self.peak_kb = max(self.peak_kb, total // 1024)
+            self._stop_event.wait(self.interval)
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        self.join(timeout=2)
+
+
+def parse_child_result(stdout: str) -> dict[str, Any]:
+    for line in stdout.splitlines():
+        if line.startswith(RESULT_MARKER):
+            return json.loads(line[len(RESULT_MARKER):])
+    return {}
+
+
+def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, timeout: float | None = None) -> dict[str, Any]:
+    python = venv_python(case.library)
+    if python is None:
+        return {"status": "skipped", "reason": f"venv python not found for {case.library}", "maximum_rss_kb": None, "child": {}}
+    cmd = [str(TIME_BIN), "-v", str(python), str(Path(__file__).resolve()), "--child-mode", child_mode,
+           "--library", case.library, "--name", case.name, "--iterations", str(args.iterations),
+           "--size", str(args.size), "--order", case.order, "--stage-dir", str(args.stage_dir),
+           "--spark-cores", str(args.spark_cores), "--spark-memory-gb", str(args.spark_memory_gb)]
+    if case.backend:
+        cmd += ["--backend", case.backend]
+    env = os.environ.copy()
+    venv = str(python.parents[1])
+    env.pop("CONDA_PREFIX", None)
+    env["VIRTUAL_ENV"] = venv
+    env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
+    if case.library == "sparkmobility":
+        env["JAVA_HOME"] = JAVA_HOME
+        env["PATH"] = f"{JAVA_HOME}/bin:{env['PATH']}"
+    timeout = timeout or args.case_timeout_seconds
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    timed_out = False
+    sampler = TreeRssSampler(proc.pid)
+    sampler.start()
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        os.killpg(proc.pid, signal.SIGKILL)
+        stdout, stderr = proc.communicate()
+    sampler.stop()
+    stderr = stderr.split("\tCommand being timed:")[0][-2000:] + "\n" + stderr[stderr.find("Maximum resident"):][:60] \
+        if "\tCommand being timed:" in stderr else stderr[-2000:]
+    # GNU time's ru_maxrss only sees the largest reaped process; Spark's JVM is a grandchild
+    # that it misses, so also take the peak of summed RSS over the whole process tree.
+    ru_rss = parse_max_rss_kb(stderr)
+    rss = max([v for v in (ru_rss, sampler.peak_kb) if v], default=None)
+    child = parse_child_result(stdout)
+    if timed_out:
+        return {"status": "timeout", "reason": f"case exceeded timeout of {timeout:g} seconds", "maximum_rss_kb": rss,
+                "stderr": stderr[-2000:], "child": child}
+    status = child.get("status", "error" if proc.returncode else "unknown")
+    reason = child.get("reason")
+    if proc.returncode != 0 and status == "unknown":
+        status, reason = "error", stderr.strip()[-500:]
+    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr[-2000:], "child": child}
+
+
+def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
+    print(f"starting {case.label}", flush=True)
+    load = run_timed_child(case, "load-only", args)
+    run = run_timed_child(case, "run", args)
+    load_rss, run_rss = load.get("maximum_rss_kb"), run.get("maximum_rss_kb")
+    load_mb = load_rss / 1024 if isinstance(load_rss, int) else None
+    gross_mb = run_rss / 1024 if isinstance(run_rss, int) else None
+    delta_mb = max(0.0, gross_mb - load_mb) if gross_mb is not None and load_mb is not None else None
+    child = run.get("child", {})
+    status = run.get("status")
+    result = {
+        "library": case.library, "backend": case.backend, "name": case.name, "order": case.order, "size": args.size,
+        "rows": child.get("rows") or load.get("child", {}).get("rows"),
+        "status": status, "reason": run.get("reason"),
+        "average_seconds": child.get("average_seconds"), "minimum_seconds": child.get("minimum_seconds"),
+        "iterations_completed": child.get("iterations_completed", 0), "times_seconds": child.get("times_seconds", []),
+        "gross_max_rss_mb": gross_mb, "load_baseline_rss_mb": load_mb, "operation_rss_delta_mb": delta_mb,
+        "operation_memory_mb": delta_mb if status == "ok" else None,
+        "load_status": load.get("status"), "load_reason": load.get("reason"),
+        "stderr_tail": run.get("stderr") if status not in ("ok",) else None,
+    }
+    for key in ("output_rows", "home_users", "work_users", "users_total", "users_kept"):
+        if key in child:
+            result[key] = child[key]
+    avg = result["average_seconds"]
+    mem = result["operation_memory_mb"]
+    print(f"finished {case.label}: {status} avg={f'{avg:.3f}s' if isinstance(avg, (int, float)) else 'n/a'} "
+          f"memory={f'{mem:.1f}MB' if isinstance(mem, (int, float)) else 'n/a'}", flush=True)
+    return result
+
+
+def ensure_stage(library: str, order: str, args: argparse.Namespace) -> bool:
+    """Run each library's own stay detection once, unmeasured, for cases that consume stays."""
+    stage_dir = Path(args.stage_dir)
+    backend = "pandas" if library == "fastmob" else None
+    done = (model_artifact(stage_dir, "stays", order, args.size) if library == "fastmob"
+            else staged_sm_dir(stage_dir, order, args.size) / "StayPointsWithHomeWork")
+    if done.exists() and not args.restage:
+        return True
+    print(f"staging {library} stays [{order}]", flush=True)
+    res = run_timed_child(Case(library, "stage", backend, order), "stage", args, timeout=args.stage_timeout_seconds)
+    ok = res.get("status") == "ok" and done.exists()
+    if not ok:
+        print(f"staging FAILED for {library} [{order}]: {res.get('status')} {res.get('reason')}", flush=True)
+    return ok
+
+
+def build_cases(args: argparse.Namespace) -> list[Case]:
+    cases: list[Case] = []
+    names = args.names or list(CASES)
+    for order in args.orders:
+        for name in names:
+            if "fastmob" in args.case_libraries:
+                for be in FASTMOB_BACKENDS:
+                    cases.append(Case("fastmob", name, be, order))
+        for name in names:
+            if "sparkmobility" in args.case_libraries:
+                cases.append(Case("sparkmobility", name, None, order))
+    return cases
+
+
+def should_rerun_status(path: Path, args: argparse.Namespace) -> bool:
+    if not args.rerun_statuses or not path.exists():
+        return False
+    try:
+        return json.loads(path.read_text()).get("status") in set(args.rerun_statuses)
+    except (OSError, ValueError):
+        return True
+
+
+def run_suite(args: argparse.Namespace) -> int:
+    output_dir = Path(args.output_dir)
+    ckpt_dir = output_dir / "checkpoints"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    Path(args.stage_dir).mkdir(parents=True, exist_ok=True)
+    cases = build_cases(args)
+    staged_ok: dict[tuple[str, str], bool] = {}
+    results = []
+    for idx, case in enumerate(cases, start=1):
+        path = ckpt_dir / case.checkpoint_name(args.size)
+        if path.exists() and not (args.rerun or should_rerun_status(path, args)):
+            result = json.loads(path.read_text())
+            print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
+        else:
+            print(f"[{idx}/{len(cases)}]", flush=True)
+            stage_lib = "fastmob" if case.name in MODEL_CASES else case.library
+            if (case.name in NEEDS_STAGE or case.name in MODEL_CASES) and not staged_ok.setdefault(
+                    (stage_lib, case.order), ensure_stage(stage_lib, case.order, args)):
+                result = {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
+                          "size": args.size, "status": "error", "reason": "staging of stay-point input failed",
+                          "average_seconds": None, "operation_memory_mb": None}
+            else:
+                result = measure_case(case, args)
+            atomic_write_json(result, path)
+        results.append(result)
+    cpu = detect_cpu_info()
+    payload = {"metadata": {"suite": "sparkmobility_benchmarks", "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                            "cpu_model": cpu["model"], "cpu_cores": cpu["cores"], "size": args.size,
+                            "iterations": args.iterations, "spark_cores": args.spark_cores,
+                            "spark_memory_gb": args.spark_memory_gb, "orders": args.orders,
+                            "memory_method": "max(gnu_time_ru_maxrss, process_tree_summed_rss_50ms) minus load-only baseline"},
+               "results": results}
+    atomic_write_json(payload, output_dir / "sparkmobility_benchmarks.json")
+    write_tables(results, output_dir / "tables")
+    print(f"Wrote {output_dir / 'sparkmobility_benchmarks.json'}", flush=True)
+    return 0
+
+
+# --------------------------------------------------------------------------- tables
+def fmt_cell(r: dict | None) -> str:
+    if not r:
+        return "n/a"
+    if r.get("status") == "timeout":
+        return "timeout"
+    if r.get("status") != "ok" or r.get("average_seconds") is None:
+        return "n/a"
+    mem = r.get("operation_memory_mb")
+    return f"{r['average_seconds']:.2f} / {mem:.0f}" if isinstance(mem, (int, float)) else f"{r['average_seconds']:.2f} / n/a"
+
+
+def fmt_speedup(sm: dict | None, fm: dict | None) -> str:
+    if sm and fm and sm.get("status") == "ok" and fm.get("status") == "ok" and fm.get("average_seconds"):
+        return f"{sm['average_seconds'] / fm['average_seconds']:.1f}x"
+    return "n/a"
+
+
+def write_tables(results: list[dict], out: Path) -> None:
+    import csv
+
+    out.mkdir(parents=True, exist_ok=True)
+    idx = {(r["library"], r.get("backend"), r["name"], r["order"]): r for r in results}
+    orders = sorted({r["order"] for r in results})
+    names = [n for n in CASES if any(r["name"] == n for r in results)]
+    header = ["operation", "order", "sparkmobility", "fastmob_pandas", "fastmob_polars", "speedup_pandas", "speedup_polars"]
+    rows = []
+    for order in orders:
+        for n in names:
+            sm = idx.get(("sparkmobility", None, n, order))
+            fp, fl = idx.get(("fastmob", "pandas", n, order)), idx.get(("fastmob", "polars", n, order))
+            rows.append([n, order, fmt_cell(sm), fmt_cell(fp), fmt_cell(fl), fmt_speedup(sm, fp), fmt_speedup(sm, fl)])
+    with (out / "sparkmobility_comparison.csv").open("w", newline="") as f:
+        csv.writer(f).writerows([header, *rows])
+    esc = lambda s: s.replace("_", r"\_")  # noqa: E731
+    lines = [r"\begin{table}[t]", r"\centering", r"\small",
+             r"\begin{tabular}{llrrrrr}", r"\hline",
+             r"Operation & Order & sparkmobility & fastmob (pandas) & fastmob (polars) & Speedup (pd) & Speedup (pl) \\", r"\hline"]
+    for r in rows:
+        lines.append(" & ".join(esc(c) for c in r) + r" \\")
+    lines += [r"\hline", r"\end{tabular}",
+              r"\caption{Full GeoLife (24.9M points). Cells: average seconds / peak memory MB; speedup = sparkmobility time over fastmob time; n/a = unsupported or failed.}",
+              r"\end{table}"]
+    (out / "sparkmobility_comparison.tex").write_text("\n".join(lines) + "\n")
+
+
+# --------------------------------------------------------------------------- cli
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--child-mode", choices=("run", "load-only", "stage"))
+    p.add_argument("--library", choices=LIBRARIES)
+    p.add_argument("--name")
+    p.add_argument("--backend", choices=FASTMOB_BACKENDS)
+    p.add_argument("--order", choices=("raw", "sorted"), default="sorted")
+    p.add_argument("--orders", nargs="+", choices=("raw", "sorted"), default=["raw", "sorted"])
+    p.add_argument("--names", nargs="+", choices=CASES)
+    p.add_argument("--case-libraries", nargs="+", choices=LIBRARIES, default=list(LIBRARIES))
+    p.add_argument("--size", type=int, default=FULL_SIZE, help="rows (-1 = full GeoLife)")
+    p.add_argument("--iterations", type=int, default=3)
+    p.add_argument("--output-dir", type=Path)
+    p.add_argument("--stage-dir", type=Path)
+    p.add_argument("--spark-cores", type=int, default=40)
+    p.add_argument("--spark-memory-gb", type=int, default=128)
+    p.add_argument("--case-timeout-seconds", type=float, default=10800)
+    p.add_argument("--stage-timeout-seconds", type=float, default=21600)
+    p.add_argument("--rerun", action="store_true")
+    p.add_argument("--restage", action="store_true")
+    p.add_argument("--rerun-statuses", nargs="*", default=[])
+    p.add_argument("--tables-from", type=Path, help="regenerate tables from an aggregate JSON and exit")
+    args = p.parse_args(argv)
+    here = Path(__file__).resolve().parent
+    if args.output_dir is None:
+        args.output_dir = here / "results" / build_env_slug(detect_cpu_info())
+    if args.stage_dir is None:
+        args.stage_dir = Path(os.environ.get("SPARKMOBILITY_STAGE_DIR", "/mnt/raid5/tmp/sparkmobility_stage"))
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.tables_from:
+        payload = json.loads(args.tables_from.read_text())
+        write_tables(payload["results"], Path(args.output_dir) / "tables")
+        return 0
+    if args.child_mode:
+        return run_child(args)
+    return run_suite(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,25 @@
+operation,order,sparkmobility,fastmob_pandas,fastmob_polars,speedup_pandas,speedup_polars
+stay_grid,raw,36.17 / 34254,3.12 / 942,1.72 / 3242,11.6x,21.0x
+stay_grid_home_work,raw,40.56 / 35740,3.12 / 1001,1.78 / 3174,13.0x,22.8x
+stay_cluster_home_work,raw,45.63 / 39246,3.64 / 562,2.00 / 3231,12.5x,22.8x
+user_selection,raw,2.57 / 16054,0.01 / 20,0.00 / 123,223.6x,624.1x
+home_work_od,raw,0.58 / 2084,0.04 / 26,0.02 / 101,15.7x,36.6x
+od_matrix,raw,4.26 / 6300,0.06 / 27,0.02 / 114,76.7x,218.0x
+od_flow,raw,1.86 / 3442,0.06 / 29,0.02 / 116,29.3x,95.3x
+stay_count,raw,2.34 / 4355,0.01 / 21,0.00 / 86,207.0x,490.3x
+summarize,raw,1.72 / 3575,0.02 / 18,0.00 / 115,106.6x,351.2x
+gravity,raw,213.23 / 1395,0.39 / 432,0.37 / 360,550.7x,571.7x
+epr,raw,186.68 / 296,0.24 / 161,0.09 / 150,770.9x,2156.3x
+timegeo,raw,n/a,n/a,n/a,n/a,n/a
+stay_grid,sorted,31.75 / 31061,2.50 / 341,1.14 / 2370,12.7x,28.0x
+stay_grid_home_work,sorted,33.41 / 29462,2.41 / 478,1.15 / 2353,13.8x,29.0x
+stay_cluster_home_work,sorted,47.99 / 43354,2.62 / 273,1.79 / 2516,18.3x,26.8x
+user_selection,sorted,2.41 / 12388,0.01 / 19,0.00 / 123,223.6x,621.1x
+home_work_od,sorted,0.58 / 2100,0.03 / 23,0.01 / 99,17.5x,46.4x
+od_matrix,sorted,4.32 / 5275,0.04 / 27,0.01 / 99,97.1x,330.0x
+od_flow,sorted,1.82 / 3249,0.03 / 25,0.01 / 98,58.6x,153.2x
+stay_count,sorted,2.29 / 3720,0.01 / 18,0.00 / 87,200.4x,527.3x
+summarize,sorted,1.67 / 3528,0.02 / 18,0.01 / 115,107.0x,297.0x
+gravity,sorted,213.57 / 1395,0.42 / 432,0.38 / 363,508.9x,558.2x
+epr,sorted,187.88 / 296,0.24 / 159,0.09 / 150,779.8x,2013.4x
+timegeo,sorted,n/a,n/a,n/a,n/a,n/a
