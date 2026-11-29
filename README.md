@@ -102,3 +102,37 @@ MoveTK) broaden that comparison set. `benchmarks/jump_lengths/` (see above)
 mimics fastmob's own dataset/sizing conventions and cites fastmob's
 existing results directly, so the two comparisons sit side by side without
 duplicating fastmob's benchmark runs.
+
+## Fastmob workload runners
+
+Run scripts from this repository root. Create the standard environment with
+`bash scripts/setup_env.sh` (Python 3.12 or newer), or install the candidate
+Fastmob wheel into that environment before running the workload. External
+comparison libraries have separate, potentially incompatible environments:
+`bash scripts/setup_benchmark_env.sh skmob` (or `movingpandas`, `ptrail`,
+`transbigdata`, `pymove`). Those environments install only the comparison
+library stack; they do not install Fastmob.
+
+Place the Brightkite gzip file at `data/raw/loc-brightkite_totalCheckins.txt.gz`, or set `BRIGHTKITE_DATA` to its path.
+The speed suites and Rust harness use this location by default; Python speed
+suites also accept `--data-path`. For the cross-library CSV slices run
+`python benchmarks/jump_lengths/prepare_data.py`, or pass `--source PATH`.
+
+- Python speed suites are grouped under `benchmarks/` by workload. Run
+  `python -m benchmarks.individual.speed_suite --help` for the individual suite.
+- Use `python scripts/bench_fastmob_rs.py --help` for cross-language jump
+  lengths and radius of gyration. Put the Brightkite gzip file at
+  `data/raw/loc-brightkite_totalCheckins.txt.gz`, or set `BRIGHTKITE_DATA` to its path.
+- Run Criterion from `rust/` with `cargo bench --bench jump_lengths` so Cargo loads the harness configuration.
+  Once the Rust Git repository is accessible, override it with
+  `--config 'patch."https://github.com/gefgu/fastmob-rs".fastmob-rs.path="../../fastmob-rs"'`.
+  Before that repository exists, Cargo still tries to fetch the Git source even
+  with the override: use a temporary copy of `rust/` and change its `fastmob-rs`
+  dependency to `{ path = "../fastmob-rs" }`. Before `fastmob-core` 0.2.1 is
+  published, also pass `--config 'patch.crates-io.fastmob-core.path="../../fastmob-core"'`.
+  These override paths assume sibling checkouts and commands run from `rust/`.
+  Adjust the paths for a temporary harness copy. A local preview lockfile can seed the temporary harness lockfile
+  for offline resolution.
+- Profiler launchers are in `scripts/`. Use controlled machines for full runs
+  and record package versions, commit SHAs, Rust features, dataset version,
+  CPU, and thread count alongside results.

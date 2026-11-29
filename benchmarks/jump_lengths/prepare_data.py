@@ -14,13 +14,14 @@
 Run once, untimed, with any modern Python (not part of the hyperfine sweep):
     movingpandas/.venv/bin/python benchmarks/jump_lengths/prepare_data.py
 """
+import argparse
 import shutil
 from pathlib import Path
 
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SOURCE_GZ = Path("/home/gustavo/fastmob/tests/shared/data/loc-brightkite_totalCheckins.txt.gz")
+SOURCE_GZ = REPO_ROOT / "data" / "loc-brightkite_totalCheckins.txt.gz"
 RAW_DIR = REPO_ROOT / "data" / "raw"
 RAW_GZ = RAW_DIR / "loc-brightkite_totalCheckins.txt.gz"
 DATA_DIR = REPO_ROOT / "data"
@@ -37,10 +38,13 @@ SIZES = [
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=SOURCE_GZ, help="Path to the Brightkite gzip file")
+    args = parser.parse_args()
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     if not RAW_GZ.exists():
-        print(f"Copying {SOURCE_GZ} -> {RAW_GZ}")
-        shutil.copy2(SOURCE_GZ, RAW_GZ)
+        print(f"Copying {args.source} -> {RAW_GZ}")
+        shutil.copy2(args.source, RAW_GZ)
     else:
         print(f"Reusing existing {RAW_GZ}")
 
