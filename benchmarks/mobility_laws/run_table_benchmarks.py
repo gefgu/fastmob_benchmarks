@@ -41,6 +41,11 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+
 FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 RESULT_MARKER = "__FASTMOB_MOBILITY_LAW_BENCH_RESULT__="
 
@@ -145,14 +150,10 @@ def get_default_output_dir() -> Path:
 
 
 def fastmob_python() -> Path:
-    candidates = [os.environ.get("FASTMOB_BENCH_VENV"), str(FASTMOB_ROOT / ".venv")]
-    for env in candidates:
-        if not env:
-            continue
-        python = Path(env) / "bin" / "python"
-        if python.exists():
-            return python
-    raise SystemExit(f"fastmob .venv python not found (looked under {FASTMOB_ROOT / '.venv'})")
+    python = common_env.resolve_python("fastmob")
+    if python is None:
+        raise SystemExit("fastmob interpreter not found: run scripts/setup_env.sh or set FASTMOB_PYTHON")
+    return python
 
 
 def yjmob_data_path(args: argparse.Namespace) -> Path | None:
@@ -332,7 +333,7 @@ def run_case_subprocess(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     if args.yjmob_data_path:
         cmd.extend(["--yjmob-data-path", str(args.yjmob_data_path)])
 
-    proc = subprocess.Popen(cmd, cwd=FASTMOB_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
     except subprocess.TimeoutExpired:

@@ -31,6 +31,11 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+
 FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 NET_DIR = Path(__file__).resolve().parent
 CACHE_DIR = NET_DIR / "cache"
@@ -73,9 +78,9 @@ COMPETITOR_QUERY_COUNTS = [1_000, 10_000]
 
 
 def fastmob_python() -> Path:
-    python = FASTMOB_ROOT / ".venv" / "bin" / "python"
-    if not python.exists():
-        raise SystemExit(f"fastmob .venv python not found at {python}")
+    python = common_env.resolve_python("fastmob")
+    if python is None:
+        raise SystemExit("fastmob interpreter not found: run scripts/setup_env.sh or set FASTMOB_PYTHON")
     return python
 
 

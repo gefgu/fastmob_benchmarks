@@ -10,7 +10,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO_ROOT="$(pwd)"
 
-FASTMOB_PYTHON="/home/gustavo/fastmob/.venv/bin/python"
+FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 export FASTMOB_YJMOB_DATA_PATH="$REPO_ROOT/data/raw/yjmob_wgs84_simple.parquet"
 
 LOG_DIR="$REPO_ROOT/scripts/campaign_logs"

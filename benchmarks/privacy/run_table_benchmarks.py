@@ -23,7 +23,12 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+
+DEFAULT_FASTMOB_ROOT = REPO_ROOT  # this repo hosts the privacy speed suite and reference fixtures
 ATTACKS = (
     "location_kl2",
     "location_sequence_kl2",
@@ -79,7 +84,7 @@ def run_suite(args: argparse.Namespace) -> None:
     suite = args.fastmob_root / "benchmarks" / "privacy" / "speed_suite.py"
     if not suite.is_file():
         raise SystemExit(f"Fastmob privacy suite not found: {suite}")
-    fastmob_python = args.fastmob_root / ".venv" / "bin" / "python"
+    fastmob_python = common_env.resolve_python("fastmob") or (args.fastmob_root / ".venv" / "bin" / "python")
     skmob_python = args.skmob_venv / "bin" / "python"
     runs = (
         (fastmob_python, "fastmob", "pandas"),
@@ -200,7 +205,7 @@ def render_order(results_dir: Path, tables_dir: Path, order: str, input_label: s
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fastmob-root", type=Path, default=DEFAULT_FASTMOB_ROOT)
-    parser.add_argument("--skmob-venv", type=Path, default=DEFAULT_FASTMOB_ROOT / ".venv-skmob")
+    parser.add_argument("--skmob-venv", type=Path, default=Path(common_env.resolve_python("skmob") or DEFAULT_FASTMOB_ROOT / ".venv-skmob" / "bin" / "python").parents[1])
     parser.add_argument("--output-dir", type=Path, default=host_output_dir())
     parser.add_argument("--iterations", type=int, default=5)
     parser.add_argument("--sleep", type=float, default=0.5)

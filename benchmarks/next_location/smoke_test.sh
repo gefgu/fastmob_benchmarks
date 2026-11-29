@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-FASTMOB_PYTHON="${FASTMOB_PYTHON:-/mnt/raid5/gustavo/fastmob/.venv/bin/python}"
+FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 HUMOBI_PYTHON="../../humobi/.venv/bin/python"
 DATA="$(cd ../.. && pwd)/data/brightkite_users_n500.csv"
 

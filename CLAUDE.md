@@ -1,5 +1,13 @@
 # fastmob_benchmarks — project conventions
 
+## Methodology lives in METHODOLOGY.md
+
+The measurement protocol (child process per case, mean of N fresh-input iterations, peak RSS via kernel
+high-water-mark reset, genuine Indexed/Presorted data, thread control, provenance, output digests) is defined in
+`METHODOLOGY.md`; `docs/coverage_matrix.md` says which suites follow it. Shared code: `benchmarks/_common/`. New
+benchmarks follow the "Adding a benchmark" checklist there. The sections below stay authoritative for the
+conventions they state; where they conflict with METHODOLOGY.md, METHODOLOGY.md wins (see the scheduling note below).
+
 ## Table notes: keep them journal-short
 
 This repo's benchmark tables are meant to slot directly into a Computers,
@@ -101,6 +109,10 @@ driver for all fastmob work across every suite, only then a concurrent
 skmob phase — never independent per-suite "sequential" background jobs
 launched all at once.
 
+**Amendment (2026-11-29, METHODOLOGY.md section 6):** the concurrent skmob phase is for exploratory sweeps only.
+Final paper runs execute one case at a time for every library, with the `performance` CPU governor, because
+concurrent skmob cases contend for memory bandwidth and turbo headroom and inflate fastmob's apparent speedup.
+
 ## "Indexed" vs "Presorted" must vary the actual data order, not just a flag
 
 Every dataset committed to this repo (`data/*_sorted_*.csv`, `data/geolife_sorted_full.csv`,
@@ -123,11 +135,10 @@ skmob's sorted-data checkpoint as the "Indexed" skmob baseline silently
 handed skmob its best case in exactly the comparison meant to show its worst
 case.
 
-The fix, applied first in `benchmarks/measures/run_table_benchmarks.py`
-(`--order {raw,sorted}` on `Case`, threaded through the child subprocess and
-into checkpoint filenames) and due for the same treatment in
-`benchmarks/preprocessing/run_table_benchmarks.py`'s existing (currently
-data-invariant) `--order` flag:
+The fix, now implemented in both `benchmarks/measures/run_table_benchmarks.py`
+and `benchmarks/preprocessing/run_table_benchmarks.py` (`--order {raw,sorted}`;
+the unsorted file is derived from the sorted one by `benchmarks/_common/datasets.py`,
+and checkpoints without a `data_order` field are re-measured, not reused):
 
 - **Indexed** = load a genuinely unsorted file (rows shuffled, not grouped by
   user — e.g. `data/brightkite_unsorted_4M.csv`, built once via

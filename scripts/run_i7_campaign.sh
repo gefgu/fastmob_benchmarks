@@ -18,7 +18,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO_ROOT="$(pwd)"
 
-FASTMOB_PYTHON="/home/gustavo/fastmob/.venv/bin/python"
+FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 MOVINGPANDAS_PYTHON="$REPO_ROOT/movingpandas/.venv/bin/python"
 
 LOG_DIR="$REPO_ROOT/scripts/campaign_logs_i7"

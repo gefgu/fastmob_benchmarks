@@ -25,13 +25,14 @@ suggests):
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GEOLIFE_SOURCE_DIR = Path(
-    "/home/gustavo/fastmob/tests/shared/data/Geolife Trajectories 1.3/Data"
+    os.environ.get("GEOLIFE_RAW_DIR", REPO_ROOT / "data" / "raw" / "Geolife Trajectories 1.3" / "Data")
 )
 DATA_DIR = REPO_ROOT / "data"
 

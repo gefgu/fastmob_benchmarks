@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-FASTMOB_PYTHON="${FASTMOB_PYTHON:-/mnt/raid5/gustavo/fastmob/.venv/bin/python}"
+FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 DATA="$(cd ../.. && pwd)/data/geolife_sorted_n5.csv"
 
 echo "=== trackintel (n5, 1 iteration) ==="

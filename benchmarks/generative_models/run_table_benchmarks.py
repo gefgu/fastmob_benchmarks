@@ -42,9 +42,14 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+
 FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 GEN_DIR = Path(__file__).resolve().parent
-_LEGACY_RESULTS_BASE = FASTMOB_ROOT / "benchmarks" / "results"
+_LEGACY_RESULTS_BASE = REPO_ROOT / "benchmarks" / "results"
 # Coverage is uneven across these three legacy sources (e.g. fastmob's own
 # large-scale runs are complete under py311 but were cut short under py312,
 # while skmob's memory_large_scale only exists under py312) -- load_legacy()
@@ -163,9 +168,9 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
 
 
 def fastmob_python() -> Path:
-    python = FASTMOB_ROOT / ".venv" / "bin" / "python"
-    if not python.exists():
-        raise SystemExit(f"fastmob .venv python not found at {python}")
+    python = common_env.resolve_python("fastmob")
+    if python is None:
+        raise SystemExit("fastmob interpreter not found: run scripts/setup_env.sh or set FASTMOB_PYTHON")
     return python
 
 

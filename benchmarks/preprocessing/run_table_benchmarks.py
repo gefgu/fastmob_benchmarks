@@ -1,10 +1,16 @@
 """Run pre-processing/post-processing benchmarks with process-level memory measurements.
 
+Methodology: see ``METHODOLOGY.md`` at the repo root. Each case runs in a fresh
+child process; the operation alone is timed (mean of N iterations, fresh input
+copy per call) and peak memory is a separate single-call pass using the
+kernel's resettable RSS high-water mark. "Indexed" loads a genuinely unsorted
+file for every library; "Presorted" loads the sorted file.
+
 Split out of this file's own former combined self (previously
 ``preprocessing_postprocessing/run_table_benchmarks.py``, which also handled
 the motif suite -- now at ``../motifs/run_table_benchmarks.py``). Measures
-cases with ``/usr/bin/time -v`` max RSS minus an operation-specific
-load-only baseline, comparing fastmob against whichever of
+cases (mean time; peak RSS from a single-call kernel high-water-mark reset),
+comparing fastmob against whichever of
 skmob/movingpandas/ptrail has an equivalent for each operation.
 
 Self-contained (no cross-repo imports): both ``fastmob_benchmarks/benchmarks``
@@ -41,6 +47,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import datasets as common_datasets  # noqa: E402
+from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
 
 # GeoLife, not Brightkite: this suite used to run against Brightkite
 # check-in data (sparse, event-based -- median ~105min/mean ~5.8h gap
@@ -55,7 +68,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # elsewhere in this repo (../trajectory_hierarchy, ../network) for exactly
 # this reason.
 GEOLIFE_FILE = "geolife_sorted_full.csv"
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / GEOLIFE_FILE
+DEFAULT_DATA_PATH = REPO_ROOT / "data" / GEOLIFE_FILE  # the *sorted* file; "raw" order derives the unsorted one
+DEFAULT_ITERATIONS = 5
+PROVENANCE_PACKAGES = {
+    "fastmob": ["fastmob", "polars", "pandas", "numpy"],
+    "skmob": ["scikit-mobility", "pandas", "numpy"],
+    "movingpandas": ["movingpandas", "geopandas", "pandas", "numpy"],
+    "ptrail": ["ptrail", "pandas", "numpy"],
+}
 TIME_BIN = Path("/usr/bin/time")
 RESULT_MARKER = "__FASTMOB_PREPROCESSING_BENCH_RESULT__="
 GEOLIFE_COLUMNS = ["user", "check-in_time", "latitude", "longitude"]
@@ -115,10 +135,7 @@ def case_size_label(size: int) -> str:
     return "full" if size == FULL_SIZE else size_label(size)
 
 
-def summarize_times(times: list[float]) -> dict[str, float | None]:
-    if not times:
-        return {"average_seconds": None, "minimum_seconds": None}
-    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
+summarize_times = common_measure.summarize_times
 
 
 def write_json(payload: dict[str, Any], output_path: Path) -> Path:
@@ -153,17 +170,33 @@ def detect_cpu_info() -> dict[str, Any]:
     return {"model": model, "cores": cores, "vendor_slug": vendor_slug}
 
 
+def measured_python_tag() -> str:
+    """``py313``-style tag of the interpreter fastmob is actually measured with."""
+    python = common_env.resolve_python("fastmob", warn=False)
+    if python is not None:
+        try:
+            out = subprocess.run(
+                [str(python), "-c", "import sys; print(f'{sys.version_info[0]}{sys.version_info[1]}')"],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+            return f"py{out.stdout.strip()}"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return f"py{sys.version_info.major}{sys.version_info.minor}"
+
+
 def build_env_slug(cpu_info: dict[str, Any]) -> str:
     normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
     normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
     normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"py{sys.version_info.major}{sys.version_info.minor}_{normalized}_{cpu_info['cores']}c"
+    return f"{measured_python_tag()}_{normalized}_{cpu_info['cores']}c"
 
 
-def get_default_output_dir() -> Path:
-    return Path(__file__).resolve().parent / "results" / build_env_slug(detect_cpu_info())
+def get_default_output_dir(threads: str = "default") -> Path:
+    suffix = "" if threads == "default" else f"_threads{threads}"
+    return Path(__file__).resolve().parent / "results" / (build_env_slug(detect_cpu_info()) + suffix)
 
 
 def call_benchmark_func(func: Callable[..., Any], input_value: Any, kwargs: dict[str, Any]) -> Any:
@@ -414,11 +447,9 @@ class Case:
         if self.backend:
             parts.append(self.backend)
         parts.extend([self.operation, case_size_label(self.size)])
-        # Comparison libraries never get the presorted kwarg (see
-        # PRESORTED_KWARG_NAME) so their checkpoint is order-invariant --
-        # only fastmob cases get a "_sorted" suffix, keeping the existing
-        # (order="raw"/Indexed) checkpoint filenames unchanged.
-        if self.library == "fastmob" and self.order == "sorted":
+        # Every library runs on both orderings (Indexed = unsorted file,
+        # Presorted = sorted file); "raw"/Indexed keeps the unsuffixed name.
+        if self.order == "sorted":
             parts.append("sorted")
         return "_".join(parts)
 
@@ -478,6 +509,37 @@ def head_or_full(df: Any, size: int) -> Any:
     return df if size == FULL_SIZE else df.head(size)
 
 
+def count_data_rows(path: Path) -> int:
+    """Data rows in a CSV (newline count minus the header)."""
+    lines = 0
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 24), b""):
+            lines += block.count(b"\n")
+    return max(lines - 1, 0)
+
+
+def load_ordered_frame(load: Callable[[Path], Any], data_path: Path, size: int, order: str) -> Any:
+    """The benchmark input frame for ``order`` ("sorted"=Presorted, "raw"=Indexed).
+
+    Presorted reads ``data_path`` (the on-disk sorted file). Indexed reads its
+    genuinely unsorted counterpart on disk when ``size`` covers the whole file;
+    for a smaller ``size`` it takes the same first ``size`` rows as Presorted
+    (identical content) and shuffles them with a fixed seed, so both orders
+    always process the same logical data. Never a flag against one sorted file.
+    """
+    if order == "sorted":
+        return head_or_full(load(data_path), size)
+    unsorted_path = common_datasets.unsorted_counterpart(data_path)
+    if not unsorted_path.exists():
+        raise FileNotFoundError(f"Indexed order needs the unsorted file {unsorted_path} (see METHODOLOGY.md)")
+    if size == FULL_SIZE or size >= count_data_rows(data_path):
+        return load(unsorted_path)
+    frame = head_or_full(load(data_path), size)
+    if hasattr(frame, "sample") and type(frame).__module__.startswith("polars"):
+        return frame.sample(fraction=1.0, shuffle=True, seed=42)
+    return frame.sample(frac=1.0, random_state=42).reset_index(drop=True)
+
+
 def load_geolife_pandas(data_path: Path) -> Any:
     import pandas as pd
 
@@ -501,24 +563,24 @@ def clean_comparison_pandas(df: Any) -> Any:
     return cleaned
 
 
-def load_clean_geolife_movingpandas(data_path: Path, size: int) -> Any:
+def load_clean_geolife_movingpandas(data_path: Path, size: int, order: str = "sorted") -> Any:
     import geopandas as gpd
     import pandas as pd
 
     import movingpandas as mpd
 
-    df = clean_comparison_pandas(head_or_full(load_geolife_pandas(data_path), size))
+    df = clean_comparison_pandas(load_ordered_frame(load_geolife_pandas, data_path, size, order))
     gdf = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df["longitude"], df["latitude"]), crs="EPSG:4326")
     gdf["check-in_time"] = pd.to_datetime(gdf["check-in_time"])
     gdf = gdf.set_index("check-in_time")
     return mpd.TrajectoryCollection(gdf, traj_id_col="user")
 
 
-def load_clean_geolife_ptrail(data_path: Path, size: int) -> Any:
+def load_clean_geolife_ptrail(data_path: Path, size: int, order: str = "sorted") -> Any:
     from ptrail.core.TrajectoryDF import PTRAILDataFrame
     from ptrail.features.kinematic_features import KinematicFeatures
 
-    df = clean_comparison_pandas(head_or_full(load_geolife_pandas(data_path), size))
+    df = clean_comparison_pandas(load_ordered_frame(load_geolife_pandas, data_path, size, order))
     if df["check-in_time"].dt.tz is not None:
         df["check-in_time"] = df["check-in_time"].dt.tz_localize(None)
     tdf = PTRAILDataFrame(df, latitude="latitude", longitude="longitude", datetime="check-in_time", traj_id="user")
@@ -601,21 +663,21 @@ def load_case_input(case: Case, data_path: Path) -> Any:
 
     if case.library == "fastmob":
         if case.backend == "polars":
-            return head_or_full(load_geolife_polars(data_path), size)
-        return head_or_full(load_geolife_pandas(data_path), size)
+            return load_ordered_frame(load_geolife_polars, data_path, size, case.order)
+        return load_ordered_frame(load_geolife_pandas, data_path, size, case.order)
 
     if case.library == "skmob":
         skmob_module = importlib.import_module("skmob")
-        raw_df = clean_comparison_pandas(head_or_full(load_geolife_pandas(data_path), size).copy())
+        raw_df = clean_comparison_pandas(load_ordered_frame(load_geolife_pandas, data_path, size, case.order).copy())
         if case.operation == "cluster":
             return make_skmob_cluster_tdf(skmob_module, raw_df)
         return make_skmob_tdf(skmob_module, raw_df)
 
     if case.library == "movingpandas":
-        return load_clean_geolife_movingpandas(data_path, size)
+        return load_clean_geolife_movingpandas(data_path, size, case.order)
 
     if case.library == "ptrail":
-        return load_clean_geolife_ptrail(data_path, size)
+        return load_clean_geolife_ptrail(data_path, size, case.order)
 
     raise ValueError(f"Unsupported library: {case.library}")
 
@@ -822,82 +884,45 @@ def preprocessing_callable(case: Case) -> tuple[Any, dict[str, Any]]:
 # --------------------------------------------------------------------------
 
 
-def memray_peak_mb(func: Callable[[], Any]) -> float:
-    """Peak heap (MB) for a single call, sampled inside this process via memray.
-
-    Unlike the ``gnu_time_max_rss_minus_load_only_baseline`` method (two
-    separate subprocesses, gross RSS minus a load-only baseline RSS), this
-    needs no baseline subtraction at all: memray's Tracker only records
-    allocations made inside the ``with`` block, so whatever was loaded before
-    entering it (input dataframes, imports) is already excluded by
-    construction. See paper_table_notes.md's "Known methodology weakness"
-    section (in ../skmob_comparison/) for why the subtraction approach can
-    artifact to exactly 100% or 0%.
-    """
-    import tempfile
-
-    import memray
-
-    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
-        memray_path = f.name
-    os.unlink(memray_path)
-    try:
-        with memray.Tracker(memray_path, native_traces=False):
-            func()
-        reader = memray.FileReader(memray_path)
-        peak_bytes = sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))
-        return peak_bytes / (1024 * 1024)
-    finally:
-        try:
-            os.unlink(memray_path)
-        except OSError:
-            pass
-
-
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.operation, args.size, args.backend, args.order)
     try:
         input_value = load_case_input(case, args.data_path)
         rows = case_input_rows(case, input_value)
-        if args.child_mode == "load-only":
-            emit_child_result({"status": "ok", "rows": rows, "times_seconds": [], "iterations_completed": 0})
-            return 0
-
         func, kwargs = preprocessing_callable(case)
 
-        if args.child_mode == "memray":
-            call_benchmark_func(func, input_value, kwargs)  # untracked warm-up
-            peak_mb = memray_peak_mb(lambda: call_benchmark_func(func, input_value, kwargs))
-            emit_child_result({"status": "ok", "rows": rows, "peak_heap_mb": peak_mb})
+        def call(value: Any) -> Any:
+            return call_benchmark_func(func, value, kwargs)
+
+        provenance = common_metadata.child_provenance(PROVENANCE_PACKAGES.get(case.library, [case.library]))
+
+        if args.child_mode == "memory":
+            # Single-call peak-RSS pass (kept apart from timing so sampling never perturbs it).
+            call(common_measure.fresh_copy(input_value))  # untracked warm-up
+            target = common_measure.fresh_copy(input_value)
+            peak = common_measure.measure_peak_rss(lambda: call(target))
+            emit_child_result({"status": "ok", "rows": rows, "memory": peak, "provenance": provenance})
             return 0
 
-        times: list[float] = []
-        call_benchmark_func(func, input_value, kwargs)
-        for _ in range(args.iterations):
-            start = time.perf_counter()
-            call_benchmark_func(func, input_value, kwargs)
-            times.append(time.perf_counter() - start)
-
+        times, warmup, output = common_measure.time_calls(
+            call, input_value, iterations=args.iterations, fresh_input=not args.no_fresh_input
+        )
         emit_child_result(
             {
                 "status": "ok",
                 "rows": rows,
                 "times_seconds": times,
+                "warmup_seconds": warmup,
                 "iterations_completed": len(times),
+                "output_digest": common_measure.output_digest(output),
+                "provenance": provenance,
                 **summarize_times(times),
             }
         )
         return 0
     except SkippedMetric as exc:
         emit_child_result(
-            {
-                "status": "skipped",
-                "reason": str(exc),
-                "rows": 0,
-                "times_seconds": [],
-                "iterations_completed": 0,
-                **summarize_times([]),
-            }
+            {"status": "skipped", "reason": str(exc), "rows": 0, "times_seconds": [], "iterations_completed": 0, **summarize_times([])}
         )
         return 0
     except Exception as exc:  # noqa: BLE001
@@ -914,40 +939,29 @@ def run_child(args: argparse.Namespace) -> int:
         return 0
 
 
-def venv_python(library: str, backend: str | None) -> Path | None:
-    if library == "fastmob":
-        candidates = [
-            os.environ.get("FASTMOB_BENCH_VENV"),
-            str(REPO_ROOT / ".venv"),
-            str(REPO_ROOT.parent / "fastmob" / ".venv"),
-        ]
-    elif library == "movingpandas":
-        candidates = [os.environ.get("MOVINGPANDAS_VENV"), str(REPO_ROOT / ".venv-movingpandas"), str(REPO_ROOT / "movingpandas" / ".venv")]
-    elif library == "ptrail":
-        candidates = [os.environ.get("PTRAIL_VENV"), str(REPO_ROOT / ".venv-ptrail"), str(REPO_ROOT / "ptrail" / ".venv")]
-    elif library == "skmob":
-        candidates = [os.environ.get("SKMOB_VENV"), str(REPO_ROOT / ".venv-skmob"), str(REPO_ROOT / "scikitmobility" / ".venv")]
-    else:
-        return None
-    for env in candidates:
-        if not env:
-            continue
-        python = Path(env) / "bin" / "python"
-        if python.exists():
-            return python
-    return None
+def venv_python(library: str, backend: str | None = None) -> Path | None:
+    return common_env.resolve_python(library)
+
+
+THREAD_LIMIT_ENV = {
+    "POLARS_MAX_THREADS": "1",
+    "RAYON_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+}
 
 
 def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> dict[str, Any]:
     python = venv_python(case.library, case.backend)
     if python is None:
         return {"status": "skipped", "reason": f"venv python not found for {case.library}", "maximum_rss_kb": None, "child": {}}
-    if not TIME_BIN.exists():
+    use_time = child_mode == "run"
+    if use_time and not TIME_BIN.exists():
         return {"status": "skipped", "reason": "/usr/bin/time not found", "maximum_rss_kb": None, "child": {}}
 
-    cmd = [
-        str(TIME_BIN),
-        "-v",
+    cmd = [str(TIME_BIN), "-v"] if use_time else []
+    cmd += [
         str(python),
         str(Path(__file__).resolve()),
         "--child-mode",
@@ -965,6 +979,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
         "--order",
         case.order,
     ]
+    if args.no_fresh_input:
+        cmd.append("--no-fresh-input")
     if case.backend:
         cmd.extend(["--backend", case.backend])
 
@@ -973,6 +989,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
     env.pop("CONDA_PREFIX", None)
     env["VIRTUAL_ENV"] = venv
     env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
+    if args.threads == "1":
+        env.update(THREAD_LIMIT_ENV)
 
     proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     timed_out = False
@@ -985,30 +1003,16 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
 
     rss = parse_max_rss_kb(stderr)
     child = parse_child_result(stdout)
+    common = {"maximum_rss_kb": rss, "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child,
+              "python_executable": str(python)}
     if timed_out:
-        return {
-            "status": "timeout",
-            "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds",
-            "maximum_rss_kb": rss,
-            "stdout": stdout,
-            "stderr": stderr,
-            "returncode": proc.returncode,
-            "child": child,
-        }
+        return {"status": "timeout", "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds", **common}
     status = child.get("status", "error" if proc.returncode else "unknown")
     reason = child.get("reason")
     if proc.returncode != 0 and status == "unknown":
         status = "error"
-        reason = proc.stderr.strip()[-500:] if proc.stderr else stderr.strip()[-500:]
-    return {
-        "status": status,
-        "reason": reason,
-        "maximum_rss_kb": rss,
-        "stdout": stdout,
-        "stderr": stderr,
-        "returncode": proc.returncode,
-        "child": child,
-    }
+        reason = stderr.strip()[-500:]
+    return {"status": status, "reason": reason, **common}
 
 
 def parse_max_rss_kb(stderr: str) -> int | None:
@@ -1023,19 +1027,23 @@ def parse_child_result(stdout: str) -> dict[str, Any]:
     return {}
 
 
+def data_file_for(case: Case, args: argparse.Namespace) -> Path:
+    """The on-disk file the case's full-size input comes from."""
+    if case.order == "sorted":
+        return args.data_path
+    return common_datasets.unsorted_counterpart(args.data_path)
+
+
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
-    load = run_timed_child(case, "load-only", args)
     run = run_timed_child(case, "run", args)
-
-    load_rss = load.get("maximum_rss_kb")
-    run_rss = run.get("maximum_rss_kb")
-    load_mb = load_rss / 1024 if isinstance(load_rss, int) else None
-    gross_mb = run_rss / 1024 if isinstance(run_rss, int) else None
-    delta_mb = max(0.0, gross_mb - load_mb) if gross_mb is not None and load_mb is not None else None
-    child = run.get("child", {})
     run_status = run.get("status")
-    operation_memory_mb = delta_mb if run_status == "ok" else None
+    mem_run = run_timed_child(case, "memory", args) if run_status == "ok" else {"status": run_status, "child": {}}
+    child = run.get("child", {})
+    memory = mem_run.get("child", {}).get("memory") or {}
+    process_rss = run.get("maximum_rss_kb")
+    delta_mb = memory.get("delta_mb")
+    data_file = data_file_for(case, args)
     result = {
         "library": case.library,
         "backend": case.backend,
@@ -1043,90 +1051,37 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "order": case.order,
         "size": case.size,
         "label": case_size_label(case.size),
-        "rows": child.get("rows") or load.get("child", {}).get("rows"),
+        "rows": child.get("rows"),
         "status": run_status,
         "reason": run.get("reason"),
         "average_seconds": child.get("average_seconds"),
+        "stdev_seconds": child.get("stdev_seconds"),
         "minimum_seconds": child.get("minimum_seconds"),
+        "warmup_seconds": child.get("warmup_seconds"),
         "iterations_completed": child.get("iterations_completed", 0),
         "times_seconds": child.get("times_seconds", []),
-        "gross_max_rss_mb": gross_mb,
-        "load_baseline_rss_mb": load_mb,
+        "output_digest": child.get("output_digest"),
+        "process_max_rss_mb": process_rss / 1024 if isinstance(process_rss, int) else None,
+        "gross_max_rss_mb": memory.get("peak_rss_mb"),
+        "load_baseline_rss_mb": memory.get("rss_before_mb"),
         "operation_rss_delta_mb": delta_mb,
-        "operation_memory_mb": operation_memory_mb,
-        "load_status": load.get("status"),
-        "load_reason": load.get("reason"),
+        "operation_memory_mb": delta_mb if run_status == "ok" else None,
+        "memory_method": memory.get("method", "unavailable"),
+        "memory_status": mem_run.get("status"),
+        "memory_reason": mem_run.get("reason"),
+        "provenance": child.get("provenance"),
+        "python_executable": run.get("python_executable"),
+        "threads": args.threads,
+        "fresh_input_per_call": not args.no_fresh_input,
+        "data_order": "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file",
+        "data_file": data_file.name,
+        "data_file_sha256": common_datasets.sha256_of(data_file) if data_file.exists() else None,
     }
-    elapsed = result["minimum_seconds"]
-    memory = result["operation_memory_mb"]
+    elapsed = result["average_seconds"]
+    memory_mb = result["operation_memory_mb"]
     elapsed_text = f"{elapsed:.4f}s" if isinstance(elapsed, (int, float)) else "n/a"
-    memory_text = f"{memory:.1f}MB" if isinstance(memory, (int, float)) else "n/a"
-    print(f"finished {case.label}: {result['status']} time={elapsed_text} memory={memory_text}", flush=True)
-    return result
-
-
-def run_memray_child(case: Case, args: argparse.Namespace) -> dict[str, Any]:
-    """Like run_timed_child, but single-shot in ``--child-mode memray`` --
-    no /usr/bin/time wrapper and no separate load-only subprocess needed
-    (memray's Tracker already excludes pre-tracking allocations by
-    construction, see memray_peak_mb's docstring)."""
-    python = venv_python(case.library, case.backend)
-    if python is None:
-        return {"status": "skipped", "reason": f"venv python not found for {case.library}", "child": {}}
-
-    cmd = [
-        str(python), str(Path(__file__).resolve()),
-        "--child-mode", "memray", "--library", case.library, "--operation", case.operation,
-        "--size", str(case.size), "--data-path", str(args.data_path), "--order", case.order,
-    ]
-    if case.backend:
-        cmd.extend(["--backend", case.backend])
-
-    env = os.environ.copy()
-    venv = str(python.parents[1])
-    env.pop("CONDA_PREFIX", None)
-    env["VIRTUAL_ENV"] = venv
-    env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
-
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-    timed_out = False
-    try:
-        stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        os.killpg(proc.pid, signal.SIGKILL)
-        stdout, stderr = proc.communicate()
-
-    child = parse_child_result(stdout)
-    if timed_out:
-        return {
-            "status": "timeout", "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds",
-            "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child,
-        }
-    status = child.get("status", "error" if proc.returncode else "unknown")
-    reason = child.get("reason")
-    if proc.returncode != 0 and status == "unknown":
-        status = "error"
-        reason = stderr.strip()[-2000:]
-    return {"status": status, "reason": reason, "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child}
-
-
-def measure_case_memray(case: Case, args: argparse.Namespace) -> dict[str, Any]:
-    print(f"starting {case.label} (memray)", flush=True)
-    run = run_memray_child(case, args)
-    child = run.get("child", {})
-    run_status = run.get("status")
-    peak_mb = child.get("peak_heap_mb") if run_status == "ok" else None
-    result = {
-        "library": case.library, "backend": case.backend, "operation": case.operation,
-        "order": case.order, "size": case.size, "label": case_size_label(case.size),
-        "rows": child.get("rows"),
-        "status": run_status, "reason": run.get("reason"),
-        "operation_memory_mb": peak_mb, "peak_heap_mb": peak_mb,
-        "memory_method": "memray_peak_heap",
-    }
-    memory_text = f"{peak_mb:.1f}MB" if isinstance(peak_mb, (int, float)) else "n/a"
-    print(f"finished {case.label} (memray): {result['status']} memory={memory_text}", flush=True)
+    memory_text = f"{memory_mb:.1f}MB" if isinstance(memory_mb, (int, float)) else "n/a"
+    print(f"finished {case.label}: {result['status']} avg={elapsed_text} memory={memory_text}", flush=True)
     return result
 
 
@@ -1164,11 +1119,11 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
             for order in orders:
                 for backend in FASTMOB_BACKENDS:
                     cases.append(Case("fastmob", operation, size, backend, order))
-            # Comparison libraries never receive the presorted kwarg (see
-            # PRESORTED_KWARG_NAME) and read the same on-disk sorted data
-            # either way, so one case covers every requested order.
+            # Comparison libraries never receive the presorted kwarg (they have
+            # none) but DO run on each ordering's own data file.
             for library in comparison_libraries(operation):
-                cases.append(Case(library, operation, size))
+                for order in orders:
+                    cases.append(Case(library, operation, size, None, order))
     return [case for case in cases if case_matches_filters(case, args)]
 
 
@@ -1179,7 +1134,7 @@ def case_matches_filters(case: Case, args: argparse.Namespace) -> bool:
 
 
 def run_suite(args: argparse.Namespace) -> int:
-    output_dir = args.output_dir or get_default_output_dir()
+    output_dir = args.output_dir or get_default_output_dir(args.threads)
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_dir = args.checkpoint_dir or (output_dir / "checkpoints")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -1189,12 +1144,15 @@ def run_suite(args: argparse.Namespace) -> int:
     for idx, case in enumerate(cases, start=1):
         checkpoint_path = checkpoint_dir / case.checkpoint_name
         should_rerun = args.rerun or should_rerun_status(checkpoint_path, args)
-        if checkpoint_path.exists() and not should_rerun:
+        stale = checkpoint_path.exists() and not checkpoint_is_current(checkpoint_path, case, args)
+        if stale:
+            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.label}", flush=True)
+        if checkpoint_path.exists() and not should_rerun and not stale:
             result = json.loads(checkpoint_path.read_text(encoding="utf-8"))
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
-            result = measure_case_memray(case, args) if args.memory_profile == "memray" else measure_case(case, args)
+            result = measure_case(case, args)
             atomic_write_json(result, checkpoint_path)
         results.append(result)
         partial_payload = build_payload(args, results)
@@ -1216,17 +1174,41 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
         "metadata": {
             "suite": "preprocessing_benchmarks",
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "python_version": sys.version,
-            "platform": platform.platform(),
+            "python_version_driver": sys.version,
             "cpu_model": cpu["model"],
-            "cpu_cores": cpu["cores"],
+            "cpu_cores": cpu["cores"],  # logical CPUs; see host.physical_cores
+            "host": common_metadata.host_provenance(cpu["model"]),
             "data_path": str(args.data_path),
+            "orders": list(concrete_orders(args.order)),
             "sizes": args.sizes,
             "iterations": args.iterations,
-            "memory_method": "memray_peak_heap" if args.memory_profile == "memray" else "gnu_time_max_rss_minus_load_only_baseline",
+            "threads": args.threads,
+            "fresh_input_per_call": not args.no_fresh_input,
+            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "memory_method": "vmhwm_reset_single_call_delta_over_pre_call_rss",
         },
         "results": results,
     }
+
+
+def checkpoint_is_current(checkpoint_path: Path, case: Case, args: argparse.Namespace) -> bool:
+    """A reusable checkpoint was produced by the current protocol (METHODOLOGY.md).
+
+    Checkpoints written before the order/memory fixes lack ``data_order`` or
+    ``memory_method`` and were measured on sorted data for every library, so
+    they must not be mixed into current tables.
+    """
+    try:
+        old = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    expected_order = "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file"
+    return (
+        old.get("data_order") == expected_order
+        and old.get("memory_method") in {"vmhwm_reset", "unavailable"}
+        and old.get("threads", "default") == args.threads
+        and old.get("fresh_input_per_call") == (not args.no_fresh_input)
+    )
 
 
 def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool:
@@ -1244,21 +1226,21 @@ def select_largest_size(rows: list[dict[str, Any]]) -> int | None:
     return max(completed_sizes) if completed_sizes else None
 
 
-def row_map(rows: list[dict[str, Any]]) -> dict[tuple[str, str | None, str, int], dict[str, Any]]:
-    return {(r["library"], r.get("backend"), r["operation"], int(r["size"])): r for r in rows}
+def row_map(rows: list[dict[str, Any]], order: str = "raw") -> dict[tuple[str, str | None, str, int], dict[str, Any]]:
+    return {(r["library"], r.get("backend"), r["operation"], int(r["size"])): r for r in rows if r.get("order", "raw") == order}
 
 
 def best_comparison(operation: str, size: int, rows_by_key: dict[tuple[str, str | None, str, int], dict[str, Any]]) -> tuple[str, dict[str, Any] | None]:
+    """The fastest completed comparison library (strongest baseline), else the first non-ok row."""
     candidates = [(library, rows_by_key.get((library, None, operation, size))) for library in comparison_libraries(operation)]
     candidates = [(library, row) for library, row in candidates if row is not None]
-    for wanted_statuses in ({"ok"}, {"timeout", "error"}, {"skipped"}):
+    ok = [(lib, row) for lib, row in candidates if row.get("status") == "ok" and isinstance(row.get("average_seconds"), (int, float))]
+    if ok:
+        return min(ok, key=lambda item: item[1]["average_seconds"])
+    for wanted_statuses in ({"timeout", "error"}, {"skipped"}):
         for library, row in candidates:
             if row.get("status") in wanted_statuses:
                 return library, row
-    for library in comparison_libraries(operation):
-        row = rows_by_key.get((library, None, operation, size))
-        if row is not None:
-            return library, row
     return "n/a", None
 
 
@@ -1270,19 +1252,21 @@ def fmt_memory(value: Any) -> str:
     return f"{float(value):.1f}" if isinstance(value, (int, float)) else "n/a"
 
 
-def fmt_pair(row: dict[str, Any] | None) -> str:
+def fmt_pair(row: dict[str, Any] | None, flag: str = "") -> str:
     if row is None:
         return "n/a"
+    if row.get("status") == "timeout":
+        return ">timeout"
     if row.get("status") != "ok":
         return row.get("status") or "n/a"
-    return f"{fmt_seconds(row.get('minimum_seconds'))} / {fmt_memory(row.get('operation_memory_mb', row.get('operation_rss_delta_mb')))}"
+    return f"{fmt_seconds(row.get('average_seconds'))} / {fmt_memory(row.get('operation_memory_mb', row.get('operation_rss_delta_mb')))}{flag}"
 
 
 def fmt_speedup(base: dict[str, Any] | None, fast: dict[str, Any] | None) -> str:
     if base is None or fast is None or base.get("status") != "ok" or fast.get("status") != "ok":
         return "n/a"
-    base_s = base.get("minimum_seconds")
-    fast_s = fast.get("minimum_seconds")
+    base_s = base.get("average_seconds")
+    fast_s = fast.get("average_seconds")
     if not isinstance(base_s, (int, float)) or not isinstance(fast_s, (int, float)) or fast_s <= 0:
         return "n/a"
     return f"{base_s / fast_s:.1f}x"
@@ -1304,13 +1288,23 @@ def tex_escape(value: Any) -> str:
     )
 
 
+TABLE_ORDERS = (("raw", "", "Indexed"), ("sorted", "_presorted", "Presorted"))
+
+
 def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
+    """One table per input ordering: ``preprocessing_table.*`` (Indexed) and ``..._presorted.*``."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     rows = payload.get("results", [])
-    size = select_largest_size(rows)
-    if size is None:
-        return
-    by_key = row_map(rows)
+    for order, suffix, title in TABLE_ORDERS:
+        order_rows = [r for r in rows if r.get("order", "raw") == order]
+        size = select_largest_size(order_rows)
+        if size is None:
+            continue
+        write_order_table(order_rows, order, suffix, title, size, tables_dir)
+
+
+def write_order_table(rows: list[dict[str, Any]], order: str, suffix: str, title: str, size: int, tables_dir: Path) -> None:
+    by_key = row_map(rows, order)
     table_rows = []
     for spec in PREPROCESSING_METRICS:
         operation = spec.name
@@ -1318,22 +1312,24 @@ def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
         polars_row = by_key.get(("fastmob", "polars", operation, size))
         comp_lib, comp_row = best_comparison(operation, size, by_key)
         fast_for_speedup = polars_row if polars_row and polars_row.get("status") == "ok" else pandas_row
+        reference = (pandas_row or polars_row or {}).get("output_digest")
+        flag = "*" if comp_row is not None and common_measure.digests_disagree(reference, comp_row.get("output_digest")) else ""
         table_rows.append(
             {
                 "operation": operation,
                 "input_output": INPUT_OUTPUT.get(operation, "Trajectory -> Result"),
                 "comparison_library": comp_lib,
-                "comparison_time_memory": fmt_pair(comp_row),
+                "comparison_time_memory": fmt_pair(comp_row, flag),
                 "fastmob_pandas_time_memory": fmt_pair(pandas_row),
                 "fastmob_polars_time_memory": fmt_pair(polars_row),
                 "speedup": fmt_speedup(comp_row, fast_for_speedup),
             }
         )
-    write_csv_rows(tables_dir / "preprocessing_table.csv", table_rows)
+    write_csv_rows(tables_dir / f"preprocessing_table{suffix}.csv", table_rows)
     write_latex_table(
-        tables_dir / "preprocessing_table.tex",
-        caption=f"Runtime and memory benchmark for pre-processing/post-processing operations at {size_label(size)} rows.",
-        label="tab:preprocessing_benchmark",
+        tables_dir / f"preprocessing_table{suffix}.tex",
+        caption=f"Runtime and memory for pre-/post-processing operations at {size_label(size)} rows ({title} input).",
+        label=f"tab:preprocessing_benchmark{suffix}",
         columns=[
             ("operation", "Operation"),
             ("input_output", "Input $\\rightarrow$ Output"),
@@ -1345,10 +1341,9 @@ def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
         ],
         rows=table_rows,
         note=(
-            "Memory is GNU /usr/bin/time -v maximum RSS minus an operation-specific "
-            "load-only baseline in the same virtual environment. Timings are "
-            "operation-only perf_counter measurements after input construction; cells "
-            "marked n/a have no real comparison-library analogue or no available venv."
+            "Cells: mean seconds / peak-RSS increase in MB; speedup = comparison mean over fastmob mean "
+            "(polars when available). n/a: no analogue or environment; >timeout: exceeded the case limit; "
+            "*: output row count differs from fastmob's."
         ),
     )
 
@@ -1400,26 +1395,27 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--child-mode", choices=["load-only", "run", "memray"], default=None)
+    parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
     parser.add_argument(
-        "--memory-profile", choices=["rss_delta", "memray"], default="rss_delta",
-        help="'rss_delta' (default) = existing gnu_time_max_rss_minus_load_only_baseline two-subprocess "
-        "method, known to artifact to exactly 100%%/0%% at large scale (see ../skmob_comparison/"
-        "paper_table_notes.md). 'memray' = single-process peak-heap tracking, no baseline subtraction needed.",
+        "--threads", choices=["default", "1"], default="default",
+        help="'1' pins every library to one thread (POLARS_MAX_THREADS/RAYON/OMP/MKL/OPENBLAS=1) and writes to a "
+        "separate *_threads1 results directory; 'default' leaves each library's own parallelism.",
     )
+    parser.add_argument("--no-fresh-input", action="store_true", help="Reuse one input object across iterations (not recommended).")
     parser.add_argument("--library", choices=LIBRARIES, default="fastmob")
     parser.add_argument("--backend", choices=FASTMOB_BACKENDS, default=None)
     parser.add_argument("--operation", default="filter")
     parser.add_argument("--size", type=int, default=4_000_000)
-    parser.add_argument("--iterations", type=int, default=3)
+    parser.add_argument("--iterations", type=int, default=DEFAULT_ITERATIONS)
     parser.add_argument("--sizes", type=int, nargs="+", default=list(DEFAULT_SIZES))
     parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
     parser.add_argument(
         "--order",
         choices=["raw", "sorted", "both"],
         default="raw",
-        help="'sorted' passes the presorted/is_sorted kwarg to fastmob (paper_table.tex 'Presorted'); "
-        "'raw' does not, even though the on-disk data is already sorted (paper_table.tex 'Indexed').",
+        help="'sorted' = Presorted: the sorted file, with the presorted/is_sorted kwarg for fastmob ops that take it. "
+        "'raw' = Indexed: the genuinely unsorted counterpart file (or a seeded shuffle of the same head for "
+        "sub-full sizes), no kwarg -- for EVERY library. 'both' runs both.",
     )
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--operations", choices=[spec.name for spec in PREPROCESSING_METRICS], nargs="+")

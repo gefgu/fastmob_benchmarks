@@ -43,14 +43,28 @@ MEASURE_LIBRARY_PALETTE = (
 # measures, since the two suites don't share the same set of libraries.
 LIBRARY_COLOR_ORDER = (
     "MoveTK", "fastmob pandas", "fastmob polars", "humobi", "movingpandas",
-    "ptrail", "skmob", "trackintel", "tracktable", "transbigdata",
+    "ptrail", "skmob", "stplanr", "trackintel", "tracktable", "transbigdata",
 )
 LIBRARY_COLORS = {library: MEASURE_LIBRARY_PALETTE[index % len(MEASURE_LIBRARY_PALETTE)] for index, library in enumerate(LIBRARY_COLOR_ORDER)}
 MEMORY_FIELDS = ("average_peak_memory_mb", "operation_memray_peak_mb", "operation_memory_mb", "average_peak_memory")
 CONTEXT_KEYS = {
-    "library", "backend", "operation", "name", "benchmark", "algorithm", "stage", "size", "rows",
+    "library", "backend", "operation", "name", "benchmark", "algorithm", "stage", "law", "size", "rows",
     "tier", "order", "dataset", "profile", "input_order",
 }
+
+
+MEMORY_FLOOR_MB = 0.1  # log axes cannot show 0; a measured ~0 delta is drawn at this floor, never dropped
+
+
+def _floored_memory(raw: Any) -> float | None:
+    """A measured memory value >= 0, floored for log plots. ``None``/NaN/negative -> missing."""
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 0:
+        return None
+    return max(number, MEMORY_FLOOR_MB)
 
 
 def _metadata(payload: dict[str, Any], root: Path) -> dict[str, Any]:
@@ -64,21 +78,26 @@ def _record(context: dict[str, Any], value: dict[str, Any], meta: dict[str, Any]
     runtime = finite_positive(value.get("average_seconds"))
     if runtime is None:
         runtime = finite_positive(value.get("mean"))
-    memory = next((finite_positive(value.get(field)) for field in MEMORY_FIELDS if finite_positive(value.get(field)) is not None), None)
+    memory = next((_floored_memory(value.get(field)) for field in MEMORY_FIELDS if _floored_memory(value.get(field)) is not None), None)
     if runtime is None and memory is None:
         return None
-    label = next((context.get(key) for key in ("operation", "name", "benchmark", "algorithm", "stage") if context.get(key) is not None), source.stem)
+    label = next((context.get(key) for key in ("operation", "name", "benchmark", "algorithm", "stage", "law") if context.get(key) is not None), source.stem)
     scale = next((context.get(key) for key in ("tier", "size", "rows") if context.get(key) is not None), "default")
-    library = str(context.get("library") or "unknown library")
+    # Fastmob-only suites (e.g. mobility_laws) never record a "library" field
+    # in their checkpoints -- only "backend" (pandas/polars), since there's
+    # nothing to disambiguate from. Only comparison-library suites bother
+    # writing "library" explicitly, so backend-without-library reliably means
+    # fastmob here rather than a genuinely unknown source.
+    library = str(context.get("library") or ("fastmob" if context.get("backend") else "unknown library"))
     backend = context.get("backend")
     series = f"{meta['cpu']} / {library}" + (f" {backend}" if backend else "")
     samples = [finite_positive(item) for item in value.get("times_seconds", [])]
-    samples = [item for item in samples if item is not None][:3]
+    samples = [item for item in samples if item is not None]  # every iteration, not a truncated prefix
     if len(samples) < 2 and runtime is not None:
         samples = [runtime]
     error = math.sqrt(sum((item - sum(samples) / len(samples)) ** 2 for item in samples) / (len(samples) - 1)) if len(samples) > 1 else None
     memory_samples = [finite_positive(item) for item in value.get("peak_memory_mb", [])]
-    memory_samples = [item for item in memory_samples if item is not None][:3]
+    memory_samples = [item for item in memory_samples if item is not None]
     if len(memory_samples) > 1:
         memory_error = math.sqrt(sum((item - sum(memory_samples) / len(memory_samples)) ** 2 for item in memory_samples) / (len(memory_samples) - 1))
     else:
@@ -112,7 +131,43 @@ def _walk_json(node: Any, context: dict[str, Any], meta: dict[str, Any], source:
             _walk_json(child, context, meta, source, rows)
 
 
-def load_json_rows(path: Path, root: Path) -> list[dict[str, Any]]:
+NETWORK_LIBRARY_ALIASES = {"osrm": "stplanr"}
+
+
+def _network_checkpoint_records(stem: str, payload: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """network's checkpoint filenames encode library/operation/size (the
+    payload itself carries none of them), and its "build" checkpoints record
+    two sub-stages under library-specific field names: fastmob's own
+    fetch_seconds/ch_prep_seconds vs. the OSRM server stplanr drives
+    (extract_seconds/contract_seconds) -- hence the "osrm" -> "stplanr"
+    alias, matching the "stplanr" column already used for these rows in
+    tables/network_table.json.
+    """
+    parts = stem.split("_")
+    if len(parts) < 3:
+        return []
+    library = NETWORK_LIBRARY_ALIASES.get(parts[0], parts[0])
+    status = payload.get("status", "ok")
+    if parts[1] == "build":
+        size = parts[2]
+        records: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        fetch_seconds = payload.get("fetch_seconds", payload.get("extract_seconds"))
+        if fetch_seconds is not None:
+            fetch_memory = payload.get("extract_mb", payload.get("average_peak_memory_mb"))
+            records.append(({"library": library, "operation": "build_fetch", "size": size}, {"status": status, "average_seconds": fetch_seconds, "average_peak_memory_mb": fetch_memory}))
+        ch_prep_seconds = payload.get("ch_prep_seconds", payload.get("contract_seconds"))
+        if ch_prep_seconds is not None:
+            ch_prep_memory = payload.get("contract_mb", payload.get("average_peak_memory_mb"))
+            records.append(({"library": library, "operation": "build_ch_prep", "size": size}, {"status": status, "average_seconds": ch_prep_seconds, "average_peak_memory_mb": ch_prep_memory}))
+        return records
+    if parts[1] == "points" and len(parts) >= 4:
+        operation = "_".join(parts[2:-1])
+        size = parts[-1]
+        return [({"library": library, "operation": operation, "size": size}, payload)]
+    return []
+
+
+def load_json_rows(path: Path, root: Path, suite: str = "") -> list[dict[str, Any]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     meta = _metadata(payload if isinstance(payload, dict) else {}, root)
     rows: list[dict[str, Any]] = []
@@ -126,6 +181,12 @@ def load_json_rows(path: Path, root: Path) -> list[dict[str, Any]]:
             context["library"] = parts[1]
             context["name"] = "_".join(parts[2:])
             context["order"] = "raw"
+    elif suite == "network" and "checkpoints" in path.parts and isinstance(payload, dict):
+        for extra_context, value in _network_checkpoint_records(path.stem, payload):
+            item = _record({**context, **extra_context}, value, meta, path)
+            if item:
+                rows.append(item)
+        return rows
     _walk_json(payload, context, meta, path, rows)
     return rows
 
@@ -160,7 +221,19 @@ def files_for_root(root: Path, suite: str) -> list[Path]:
             and path.stem.startswith("measures_")
             and path.stem.split("_")[1] in ARCHIVED_MEASURE_LIBRARIES
         )
-        if any(part.startswith("checkpoint") for part in path.parts) and not archive_measure:
+        # network's checkpoints are the *only* place its raw per-case numbers
+        # live -- there is no aggregate JSON with "average_seconds" fields
+        # for this suite (only a pre-formatted display table under tables/),
+        # so the usual checkpoint-dir skip would silently produce zero rows.
+        network_checkpoint = suite == "network" and any(part == "checkpoints" for part in path.parts)
+        if any(part.startswith("checkpoint") for part in path.parts) and not archive_measure and not network_checkpoint:
+            continue
+        if path.suffix == ".csv" and path.with_suffix(".json").is_file():
+            # A same-stem JSON sitting right next to it is the authoritative,
+            # richer-metadata version of the same data (e.g. social_recast's
+            # own CSV export duplicates its JSON with no CPU/operation
+            # labeling) -- skip the CSV to avoid double-counting rows under
+            # a garbled "Unknown CPU" / filename-stem series.
             continue
         paths.append(path)
     return sorted(paths)
@@ -172,7 +245,7 @@ def load_rows(suite: str, roots: list[Path]) -> list[dict[str, Any]]:
         for path in files_for_root(root, suite):
             try:
                 if path.suffix == ".json":
-                    rows.extend(load_json_rows(path, root))
+                    rows.extend(load_json_rows(path, root, suite))
                 else:
                     rows.extend(load_csv_rows(path, root))
             except (OSError, json.JSONDecodeError, UnicodeDecodeError):
@@ -216,6 +289,154 @@ def plot_rows(rows: list[dict[str, Any]], output: Path, metric: str, title: str)
     return True
 
 
+MOBILITY_LAW_ORDER = ("daily_lognormal", "truncated_powerlaw", "visitation_law")
+MOBILITY_LAW_TITLES = {
+    "daily_lognormal": "Daily Lognormal",
+    "truncated_powerlaw": "Truncated Powerlaw",
+    "visitation_law": "Visitation Law",
+}
+# Same CPU order/hatch and library colors as
+# trajectory_hierarchy/plot_comparison.py's plot_benchmarks(), so the two
+# figures read consistently side by side in the paper.
+MOBILITY_LAW_CPU_ORDER = ("Core i7", "Xeon", "Ryzen")
+# Matches the exact operation names already validated in
+# tables/network_table.json, so this plot's panel titles read consistently
+# with that table.
+NETWORK_OPERATION_ORDER = ("build_fetch", "build_ch_prep", "snap", "distances", "routes", "od_lines")
+NETWORK_OPERATION_TITLES = {
+    "build_fetch": "Build Road Network (Fetch/Extract)",
+    "build_ch_prep": "Build Road Network (CH Prep)",
+    "snap": "Snap Locations to Graph",
+    "distances": "Compute Network Distances",
+    "routes": "Route Geometry",
+    "od_lines": "OD Desire Lines",
+}
+
+
+def _grouped_bar_size_label(scale: str) -> str:
+    text = str(scale)
+    match = re.match(r"^(-?\d+(?:\.\d+)?)([A-Za-z].*)?$", text)
+    if not match:
+        return text
+    number, suffix = match.groups()
+    if suffix:
+        return f"{number} {suffix.replace('km2', 'km²')}"
+    value = float(number)
+    if value < 0:
+        return "full"
+    for threshold, unit in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "k")):
+        if value >= threshold:
+            quotient = value / threshold
+            return f"{quotient:g}{unit}"
+    return str(int(value))
+
+
+def _grouped_bar_size_sort_key(scale: str) -> float:
+    match = re.match(r"^(-?\d+(?:\.\d+)?)", str(scale))
+    value = float(match.group(1)) if match else 0.0
+    return float("inf") if value < 0 else value
+
+
+def plot_mobility_laws(rows: list[dict[str, Any]], output: Path, metric: str) -> bool:
+    return plot_backend_cpu_grouped_bars(rows, output, metric, operation_order=MOBILITY_LAW_ORDER, operation_titles=MOBILITY_LAW_TITLES, color_by="backend")
+
+
+def plot_social_recast(rows: list[dict[str, Any]], output: Path, metric: str) -> bool:
+    return plot_backend_cpu_grouped_bars(rows, output, metric, operation_order=(), operation_titles={}, color_by="backend")
+
+
+def plot_network(rows: list[dict[str, Any]], output: Path, metric: str) -> bool:
+    return plot_backend_cpu_grouped_bars(rows, output, metric, operation_order=NETWORK_OPERATION_ORDER, operation_titles=NETWORK_OPERATION_TITLES, color_by="library")
+
+
+def plot_backend_cpu_grouped_bars(
+    rows: list[dict[str, Any]], output: Path, metric: str, *, operation_order: tuple[str, ...], operation_titles: dict[str, str], color_by: str = "backend"
+) -> bool:
+    """Grouped bar chart styled like trajectory_hierarchy's comparison plot:
+    color encodes either fastmob backend (pandas/polars) or library
+    (cross-library suites), hatch encodes CPU architecture, one panel per
+    operation, x-axis is the input-size tier (computed per panel, since
+    different operations in the same suite can use unrelated size units --
+    e.g. network's "build" panels are keyed by bbox area, not point count).
+    """
+    rows = [row for row in rows if row.get(metric) is not None]
+    if not rows:
+        return False
+    _, plt = import_matplotlib()
+    from matplotlib.patches import Patch
+
+    present_laws = {row["operation"] for row in rows}
+    laws = [law for law in operation_order if law in present_laws]
+    laws.extend(sorted(present_laws - set(laws)))
+    if not laws:
+        return False
+    if color_by == "library":
+        series_values = [library for library in sorted({row["library"] for row in rows})]
+        color_for_series = {series: LIBRARY_COLORS.get(series, COLORS[index % len(COLORS)]) for index, series in enumerate(series_values)}
+        series_label = {series: series for series in series_values}
+        series_key = lambda row: row["library"]  # noqa: E731
+    else:
+        series_values = [backend for backend in ("pandas", "polars") if any(row["backend"] == backend for row in rows)]
+        color_for_series = {series: COLORS[index % len(COLORS)] for index, series in enumerate(series_values)}
+        series_label = {series: f"fastmob {series}" for series in series_values}
+        series_key = lambda row: row["backend"]  # noqa: E731
+    present_cpus = {_measure_cpu_label(row) for row in rows}
+    cpus = [cpu for cpu in MOBILITY_LAW_CPU_ORDER if cpu in present_cpus]
+    cpus.extend(sorted(present_cpus - set(cpus)))
+    hatch_for_cpu = {cpu: HATCHES[index % len(HATCHES)] for index, cpu in enumerate(cpus)}
+
+    grouped: dict[tuple[str, str, str, str], list[float]] = defaultdict(list)
+    for row in rows:
+        grouped[(row["operation"], row["scale"], _measure_cpu_label(row), series_key(row))].append(row[metric])
+    values = {key: sum(samples) / len(samples) for key, samples in grouped.items()}
+
+    figure, axes_grid = plt.subplots(1, len(laws), figsize=(7 * len(laws), 6), squeeze=False)
+    axes = list(axes_grid[0])
+    # Tighten the CPU-cluster spread within a size group to 20% of its
+    # original width, and hand the freed space to the gap between size
+    # groups instead, so groups read as more visually distinct.
+    default_cpu_spacing = 0.34
+    cpu_spacing = default_cpu_spacing * 0.2
+    freed_per_group = (default_cpu_spacing - cpu_spacing) * (len(cpus) - 1)
+    group_spacing = (1.0 + freed_per_group) / 3 / 2
+    # Bars must fit within cpu_spacing without overlapping the neighboring
+    # CPU cluster. Reserve a 10% margin for the inter-CPU gap, and within
+    # that budget carve out a small gap between the series' bars of the same
+    # CPU too, instead of having them touch edge to edge.
+    cluster_budget = cpu_spacing * 0.9
+    bar_gap = cpu_spacing * 0.1
+    width = (cluster_budget - bar_gap * (len(series_values) - 1)) / len(series_values)
+    cluster_width = len(series_values) * width + (len(series_values) - 1) * bar_gap
+    for axis, law in zip(axes, laws):
+        sizes = sorted({row["scale"] for row in rows if row["operation"] == law}, key=_grouped_bar_size_sort_key)
+        x = [size_index * group_spacing for size_index in range(len(sizes))]
+        for size_index, size in enumerate(sizes):
+            for cpu_index, cpu in enumerate(cpus):
+                center = x[size_index] + (cpu_index - (len(cpus) - 1) / 2) * cpu_spacing
+                cluster_start = center - cluster_width / 2
+                for series_index, series in enumerate(series_values):
+                    value = values.get((law, size, cpu, series))
+                    if value is None:
+                        continue
+                    position = cluster_start + series_index * (width + bar_gap) + width / 2
+                    axis.bar(position, value, width=width, color=color_for_series[series], hatch=hatch_for_cpu[cpu], edgecolor="black")
+        axis.set_yscale("log")
+        axis.set_xticks(x)
+        axis.set_xticklabels([_grouped_bar_size_label(size) for size in sizes])
+        axis.set_title(operation_titles.get(law, law.replace("_", " ").title()), fontsize=15)
+        axis.set_ylabel("Runtime (seconds, logarithmic scale)" if metric == "runtime" else "Peak memory (MB, logarithmic scale)", fontsize=13)
+        axis.grid(axis="y", which="both", alpha=0.25)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
+        axis.tick_params(axis="both", labelsize=12)
+
+    library_handles = [Patch(facecolor=color_for_series[series], edgecolor="black", label=series_label[series]) for series in series_values]
+    cpu_handles = [Patch(facecolor="white", edgecolor="black", hatch=hatch_for_cpu[cpu], label=cpu) for cpu in cpus]
+    figure.legend(handles=library_handles + cpu_handles, loc="upper center", bbox_to_anchor=(0.5, 1.06), ncol=len(library_handles) + len(cpu_handles), fontsize=11)
+    save_figure(figure, output, plt)
+    return True
+
+
 def _scale_rank(value: str) -> tuple[int, float]:
     """Order benchmark scales, treating ``full`` as the largest case."""
     text = str(value).lower().replace(",", "")
@@ -225,9 +446,10 @@ def _scale_rank(value: str) -> tuple[int, float]:
     return (1, float(match.group(0)) if match else -1)
 
 
-def plot_preprocessing_largest_case(rows: list[dict[str, Any]], output: Path, metric: str) -> bool:
-    """Plot every preprocessing metric together at its largest available case."""
-    rows = [row for row in rows if row.get(metric) is not None]
+def plot_preprocessing_largest_case(rows: list[dict[str, Any]], output: Path, metric: str, order: str = "raw") -> bool:
+    """Plot every preprocessing metric together at its largest available case, for one input order."""
+    wanted = "Indexed" if order == "raw" else "Presorted"
+    rows = [row for row in rows if row.get(metric) is not None and _measure_order_label(row) == wanted]
     if not rows:
         return False
     base_series = lambda row: row["library"] + (f" {row['backend']}" if row.get("backend") else "")
@@ -248,18 +470,14 @@ def plot_preprocessing_largest_case(rows: list[dict[str, Any]], output: Path, me
     )
     present = {row["operation"] for row in rows}
     group_operations = tuple((title, tuple(operation for operation in operations if operation in present)) for title, operations in group_operations)
-    # Keep fastmob's CPU runs as separate bars, while comparison-library
-    # values remain one aggregated bar per library. Fastmob error bars use
-    # the repeated timing samples stored for that CPU/backend combination.
+    # Every library is plotted per CPU: pooling a comparison library across
+    # hosts would make its error bar the between-CPU spread, not timing noise.
     grouped_values: dict[tuple[str, str], list[float]] = defaultdict(list)
     grouped_errors: dict[tuple[str, str], list[float]] = defaultdict(list)
     for row in rows:
         value = row.get(metric)
         if value is not None:
-            if row["library"] == "fastmob":
-                series = f"{row['cpu']} / {base_series(row)}"
-            else:
-                series = base_series(row)
+            series = f"{row['cpu']} / {base_series(row)}"
             grouped_values[(row["operation"], series)].append(value)
             error_key = "error" if metric == "runtime" else "memory_error"
             row_error = row.get(error_key)
@@ -654,8 +872,17 @@ def plot_measures_largest_case(rows: list[dict[str, Any]], output: Path, metric:
     return True
 
 
+# Stale Python-3.10-era Xeon result directories that predate a schema change
+# and would otherwise silently average together with the current py313_...
+# Xeon directory under the same normalized "Xeon" CPU label (e.g. network's
+# py310 "build" checkpoints predate the fetch/ch_prep split entirely). Only
+# excluded for suites where this has been checked and confirmed stale.
+STALE_ROOT_DIRS = {"network": {"py310_intel_xeon_silver_4316_40c"}}
+
+
 def suite_roots(suite: str) -> list[Path]:
-    return [path for path in Path(ROOT / "benchmarks" / suite / "results").iterdir() if path.is_dir()]
+    excluded = STALE_ROOT_DIRS.get(suite, set())
+    return [path for path in Path(ROOT / "benchmarks" / suite / "results").iterdir() if path.is_dir() and path.name not in excluded]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -669,14 +896,28 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="For preprocessing, create a single all-metrics figure at the largest available case.",
     )
+    parser.add_argument("--order", choices=("raw", "sorted"), default="raw", help="Input order for --preprocessing-largest-case (Indexed=raw, Presorted=sorted).")
+    parser.add_argument(
+        "--include-unknown-host",
+        action="store_true",
+        help="Keep rows whose host could not be determined (flat legacy results). Off by default: never for paper figures.",
+    )
     args = parser.parse_args(argv)
     suites = SUITES if args.suite == "all" else (args.suite,)
     for suite in suites:
         roots = args.results_root if args.results_root and len(suites) == 1 else suite_roots(suite)
         rows = load_rows(suite, roots)
+        if not args.include_unknown_host:
+            known = [row for row in rows if row.get("cpu") != "Unknown CPU"]
+            if len(known) != len(rows):
+                print(f"[{suite}] dropped {len(rows) - len(known)} rows from unknown hosts (use --include-unknown-host to keep)")
+            rows = known
         output_dir = args.output_dir or (ROOT / "benchmarks" / suite / "results")
         special_preprocessing = suite == "preprocessing"
         special_measures = suite == "measures"
+        special_mobility_laws = suite == "mobility_laws"
+        special_social_recast = suite == "social_recast"
+        special_network = suite == "network"
         if args.metric in ("runtime", "both"):
             if special_measures:
                 plot_measures_largest_case(rows, output_dir / "measures_runtime_comparison.pdf", "runtime", "combined")
@@ -684,9 +925,15 @@ def main(argv: list[str] | None = None) -> int:
                 plot_measures_largest_case(rows, output_dir / "measures_collective_runtime_comparison.pdf", "runtime", "collective")
             elif special_preprocessing:
                 if args.preprocessing_largest_case:
-                    plot_preprocessing_largest_case(rows, output_dir / "preprocessing_runtime_largest_case_comparison.pdf", "runtime")
+                    plot_preprocessing_largest_case(rows, output_dir / f"preprocessing_runtime_largest_case_{args.order}_comparison.pdf", "runtime", args.order)
                 else:
                     plot_preprocessing_dots(rows, output_dir / "preprocessing_runtime_comparison.pdf", "runtime")
+            elif special_mobility_laws:
+                plot_mobility_laws(rows, output_dir / "mobility_laws_runtime_comparison.pdf", "runtime")
+            elif special_social_recast:
+                plot_social_recast(rows, output_dir / "social_recast_runtime_comparison.pdf", "runtime")
+            elif special_network:
+                plot_network(rows, output_dir / "network_runtime_comparison.pdf", "runtime")
             else:
                 plot_rows(rows, output_dir / f"{suite}_runtime_comparison.pdf", "runtime", f"{suite.replace('_', ' ').title()} runtime comparison")
         if args.metric in ("memory", "both"):
@@ -694,9 +941,15 @@ def main(argv: list[str] | None = None) -> int:
                 plot_measures_largest_case(rows, output_dir / "measures_memory_comparison.pdf", "memory", "combined")
             elif special_preprocessing:
                 if args.preprocessing_largest_case:
-                    plot_preprocessing_largest_case(rows, output_dir / "preprocessing_memory_largest_case_comparison.pdf", "memory")
+                    plot_preprocessing_largest_case(rows, output_dir / f"preprocessing_memory_largest_case_{args.order}_comparison.pdf", "memory", args.order)
                 else:
                     plot_preprocessing_dots(rows, output_dir / "preprocessing_memory_comparison.pdf", "memory")
+            elif special_mobility_laws:
+                plot_mobility_laws(rows, output_dir / "mobility_laws_memory_comparison.pdf", "memory")
+            elif special_social_recast:
+                plot_social_recast(rows, output_dir / "social_recast_memory_comparison.pdf", "memory")
+            elif special_network:
+                plot_network(rows, output_dir / "network_memory_comparison.pdf", "memory")
             else:
                 plot_rows(rows, output_dir / f"{suite}_memory_comparison.pdf", "memory", f"{suite.replace('_', ' ').title()} memory comparison")
         # Some benchmark JSON files contain complete per-iteration traces. Do

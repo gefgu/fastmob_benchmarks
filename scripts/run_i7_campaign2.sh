@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO_ROOT="$(pwd)"
 
-FASTMOB_PYTHON="/home/gustavo/fastmob/.venv/bin/python"
+FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 # Actual on-disk location -- NOT data/raw/yjmob_wgs84_simple.parquet, the path
 # every README/script comment in this repo assumes. See
 # scripts/campaign_logs_i7/README_BLOCKED.md's 2026-08-29 update.

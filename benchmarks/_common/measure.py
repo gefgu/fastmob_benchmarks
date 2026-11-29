@@ -1,0 +1,187 @@
+"""Timing, peak-memory and output-digest primitives shared by every harness.
+
+Protocol (see METHODOLOGY.md): one fresh child process per case; the operation
+alone is timed after one untimed warm-up on a fresh input copy per call; peak
+memory is a separate single-call pass using the kernel's resettable RSS
+high-water mark, so there is no baseline subtraction and nothing is clamped.
+"""
+
+from __future__ import annotations
+
+import copy
+import gc
+import math
+import statistics
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+_STATUS = Path("/proc/self/status")
+_CLEAR_REFS = Path("/proc/self/clear_refs")
+
+
+def _status_kb(field: str) -> int | None:
+    try:
+        for line in _STATUS.read_text().splitlines():
+            if line.startswith(field + ":"):
+                return int(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def current_rss_kb() -> int | None:
+    return _status_kb("VmRSS")
+
+
+def peak_rss_kb() -> int | None:
+    return _status_kb("VmHWM")
+
+
+def reset_peak_rss() -> bool:
+    """Reset VmHWM to the current RSS (Linux ``clear_refs`` = 5). False if unsupported."""
+    try:
+        _CLEAR_REFS.write_text("5")
+        return True
+    except OSError:
+        return False
+
+
+def measure_peak_rss(call: Callable[[], Any]) -> dict[str, Any]:
+    """Peak RSS of one ``call()``, relative to the RSS just before it.
+
+    Returns ``rss_before_mb``, ``peak_rss_mb`` (gross, includes the loaded input)
+    and ``delta_mb`` (= peak - before; never clamped, may be ~0 for calls that
+    allocate nothing resident). When the kernel cannot reset the high-water
+    mark every value is ``None`` and ``method`` says why -- no silent fallback.
+    """
+    gc.collect()
+    before = current_rss_kb()
+    if not reset_peak_rss() or before is None:
+        call()
+        return {"method": "unavailable", "rss_before_mb": None, "peak_rss_mb": None, "delta_mb": None}
+    call()
+    peak = peak_rss_kb()
+    if peak is None:
+        return {"method": "unavailable", "rss_before_mb": None, "peak_rss_mb": None, "delta_mb": None}
+    return {
+        "method": "vmhwm_reset",
+        "rss_before_mb": before / 1024,
+        "peak_rss_mb": peak / 1024,
+        "delta_mb": (peak - before) / 1024,
+    }
+
+
+def fresh_copy(value: Any) -> Any:
+    """An independent copy of a benchmark input, made outside the timer."""
+    if isinstance(value, tuple):
+        return tuple(fresh_copy(v) for v in value)
+    if isinstance(value, list):
+        return [fresh_copy(v) for v in value]
+    if hasattr(value, "clone") and type(value).__module__.startswith("polars"):
+        return value.clone()
+    if hasattr(value, "copy") and type(value).__module__.split(".")[0] in {"pandas", "skmob", "ptrail", "geopandas"}:
+        return value.copy()
+    return copy.deepcopy(value)
+
+
+def summarize_times(times: list[float]) -> dict[str, Any]:
+    """Mean/SD/min/max of per-iteration seconds (mean is the reported figure)."""
+    if not times:
+        return {"average_seconds": None, "minimum_seconds": None, "stdev_seconds": None, "n": 0}
+    return {
+        "average_seconds": sum(times) / len(times),
+        "minimum_seconds": min(times),
+        "maximum_seconds": max(times),
+        "stdev_seconds": statistics.stdev(times) if len(times) > 1 else 0.0,
+        "n": len(times),
+    }
+
+
+def time_calls(
+    call: Callable[[Any], Any],
+    input_value: Any,
+    *,
+    iterations: int,
+    fresh_input: bool = True,
+) -> tuple[list[float], float, Any]:
+    """Warm up once, then time ``iterations`` calls. Returns (times, warmup_seconds, warmup_output).
+
+    Each call gets its own input copy built *before* the timer starts, so a
+    library that mutates or caches state on its input cannot speed up later
+    iterations. ``warmup_seconds`` is the first (cold) call and is reported
+    separately, never mixed into the mean.
+    """
+    first = fresh_copy(input_value) if fresh_input else input_value
+    start = time.perf_counter()
+    output = call(first)
+    warmup = time.perf_counter() - start
+    del first
+    times: list[float] = []
+    for _ in range(iterations):
+        value = fresh_copy(input_value) if fresh_input else input_value
+        gc.collect()
+        start = time.perf_counter()
+        call(value)
+        times.append(time.perf_counter() - start)
+        del value
+    return times, warmup, output
+
+
+def _round_sig(value: float, digits: int = 6) -> float:
+    if value == 0 or not math.isfinite(value):
+        return value
+    return round(value, digits - 1 - math.floor(math.log10(abs(value))))
+
+
+def _nansum(values: Any) -> float:
+    import numpy as np
+
+    return float(np.nansum(values))
+
+
+def output_digest(obj: Any) -> dict[str, Any]:
+    """A small, library-neutral fingerprint of an operation's output.
+
+    ``rows`` is comparable across libraries whenever ``kind`` is ``table`` for
+    both; ``numeric_sum`` (6 significant digits) is informative when column
+    sets match. Anything exotic degrades to ``kind="other"`` with only a type.
+    """
+    module = type(obj).__module__.split(".")[0]
+    try:
+        if module in {"pandas", "skmob", "ptrail", "geopandas"} and hasattr(obj, "select_dtypes"):
+            numeric = obj.select_dtypes("number")
+            values = numeric.to_numpy(dtype="float64", na_value=float("nan")) if numeric.shape[1] else None
+            total = float(_nansum(values)) if values is not None else 0.0
+            return {"kind": "table", "rows": len(obj), "columns": int(obj.shape[1]),
+                    "numeric_sum": _round_sig(total), "type": type(obj).__name__}
+        if module == "polars" and hasattr(obj, "select"):
+            import polars as pl
+
+            numeric = obj.select(pl.selectors.numeric()) if hasattr(obj, "columns") else None
+            total = 0.0
+            if numeric is not None:
+                for col in numeric.columns:
+                    s = numeric[col].cast(pl.Float64).drop_nans().drop_nulls().sum()
+                    total += float(s or 0.0)
+            return {"kind": "table", "rows": int(obj.height), "columns": int(obj.width),
+                    "numeric_sum": _round_sig(total), "type": type(obj).__name__}
+        if module == "pandas" and hasattr(obj, "dropna"):  # Series
+            return {"kind": "table", "rows": len(obj), "columns": 1, "type": type(obj).__name__}
+        if isinstance(obj, (int, float)):
+            return {"kind": "scalar", "value": _round_sig(float(obj)), "type": type(obj).__name__}
+        if hasattr(obj, "__len__"):
+            return {"kind": "other", "length": len(obj), "type": type(obj).__name__}
+    except Exception as exc:  # noqa: BLE001 - a digest must never fail a benchmark
+        return {"kind": "other", "type": type(obj).__name__, "digest_error": f"{type(exc).__name__}: {exc}"}
+    return {"kind": "other", "type": type(obj).__name__}
+
+
+def digests_disagree(reference: dict[str, Any] | None, other: dict[str, Any] | None) -> bool:
+    """True only when both digests are comparable tables and their row counts differ."""
+    if not reference or not other:
+        return False
+    if reference.get("kind") != "table" or other.get("kind") != "table":
+        return False
+    return reference.get("rows") != other.get("rows")

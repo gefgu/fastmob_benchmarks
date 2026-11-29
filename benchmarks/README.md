@@ -1,23 +1,17 @@
-# Benchmarks
+# benchmarks/
 
-Run commands from the repository root.
+One directory per suite; each has a `run_table_benchmarks.py` (or a documented equivalent), a `results/` tree
+labelled `<pyXYZ>_<cpu>_<N>c[_variant]/`, and short paper-ready tables with a companion `*_notes.md`.
 
-## STS-EPR, one day
+- **Protocol:** [`../METHODOLOGY.md`](../METHODOLOGY.md). Shared code: [`_common/`](_common/)
+  (`measure`, `metadata`, `env`, `datasets`).
+- **What exists and who owns it:** [`../docs/coverage_matrix.md`](../docs/coverage_matrix.md).
+- **Following the protocol today:** `preprocessing/`, `measures/`; the others are pending port (see the matrix).
+- **Figures:** `plot_benchmarks.py` (paper figures; legend rules in `../CLAUDE.md`); `../scripts/make_benchmark_figures.py`
+  builds fastmob's docs figures from the same raw results.
+- **Legacy engines** (`individual/`, `collective/`, `evaluation/`, `models/`, `privacy/speed_suite.py`, the
+  `*_yjmob_large_scale.py` scripts, `utils.py`, `benchmark_env.py`) are kept only because live suites import them;
+  they do not follow the protocol and must not feed paper tables.
+- **Environments:** `environments/locks/<library>.txt` freezes each library's package set.
 
-This focused command reuses the large-scale model benchmark path, which runs
-social trajectory models from `2020-01-01 08:00:00` to `2020-01-02 08:00:00`.
-It benchmarks only STS-EPR with the selected agent count and writes the standard benchmark
-JSON output under `benchmarks/results/...`.
-
-```bash
-N_AGENTS=500
-uv run python benchmarks/speed_models_large_scale.py \
-  --library fastmob \
-  --mode trajectory \
-  --metrics sts_epr_custom \
-  --sts-epr-agents "$N_AGENTS" \
-  --sizes 1000 \
-  --iterations 3
-```
-
-Change `iterations` to `1` for a quick smoke run.
+Quick start: `bash ../scripts/reproduce.sh help`.
