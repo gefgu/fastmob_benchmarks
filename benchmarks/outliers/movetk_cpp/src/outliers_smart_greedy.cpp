@@ -22,6 +22,8 @@
 #include "movetk/outlierdetection/SmartGreedyOutlierDetector.h"
 #include "movetk/utils/GeometryBackendTraits.h"
 
+#include "bench_protocol.hpp"
+
 using MovetkGeometryKernel = typename GeometryKernel::MovetkGeometryKernel;
 using Norm = GeometryKernel::Norm;
 
@@ -82,6 +84,7 @@ int main(int argc, char **argv) {
 	auto threshold = static_cast<Test::NT>(max_speed_kmh / 3.6);
 
 	auto rows = read_csv(csv_path);
+	auto bench_probe = bench::begin();
 
 	std::map<std::string, std::vector<Row>> by_user;
 	for (auto &row : rows) {
@@ -134,6 +137,8 @@ int main(int argc, char **argv) {
 		json << "]";
 	}
 	json << "\n}\n";
+
+	bench::end(bench_probe);
 
 	if (out_path.empty()) {
 		std::cout << json.str();

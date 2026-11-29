@@ -23,6 +23,7 @@ MOVETK_ROOT="../../../movetk"
 EXAMPLES_DIR="$MOVETK_ROOT/src-repo/examples"
 EXAMPLES_CMAKE="$EXAMPLES_DIR/CMakeLists.txt"
 
+cp ../../_common/cpp/bench_protocol.hpp "$EXAMPLES_DIR/"
 cp src/jump_lengths_baseline.cpp "$EXAMPLES_DIR/"
 cp src/jump_lengths_bench.cpp "$EXAMPLES_DIR/"
 

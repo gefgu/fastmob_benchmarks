@@ -37,14 +37,22 @@ import re
 import subprocess
 from pathlib import Path
 from typing import Any
+import sys
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
 TRAJ_A = HERE / "data" / "trajectory_a.csv"
 TRAJ_B = HERE / "data" / "trajectory_b.csv"
-FASTMOB_PYTHON = REPO_ROOT.parent / "fastmob" / ".venv" / "bin" / "python"
-ITERATIONS = 3
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import process_bench  # noqa: E402
+
+FASTMOB_PYTHON = common_env.resolve_python("fastmob") or Path("python3")
+ITERATIONS = process_bench.DEFAULT_ITERATIONS
 TIMEOUT_S = 180
 
 # Fair fastmob-side equivalent of distance_baseline.cpp: parse the exact
@@ -118,48 +126,10 @@ def cpu_slug(cpu_info: dict[str, Any]) -> str:
     return f"{normalized}_{cpu_info['cores']}c"
 
 
-def run_gnu_time(cmd: list[str]) -> dict[str, Any]:
-    proc = subprocess.run(
-        ["/usr/bin/time", "-v", "timeout", str(TIMEOUT_S), *cmd],
-        capture_output=True,
-        text=True,
-        env=SINGLE_THREADED_ENV,
-    )
-    if proc.returncode != 0:
-        return {
-            "status": "timeout" if proc.returncode == 124 else "error",
-            "returncode": proc.returncode,
-            "stderr_tail": proc.stderr[-2000:],
-        }
-    return {
-        "status": "ok",
-        "elapsed_seconds": parse_elapsed(proc.stderr),
-        "max_rss_kb": parse_max_rss_kb(proc.stderr),
-    }
-
-
 def bench_case(label: str, cmd: list[str]) -> dict[str, Any]:
-    print(f"=== {label} ===", flush=True)
-    runs = []
-    for i in range(ITERATIONS):
-        result = run_gnu_time(cmd)
-        print(f"  run {i + 1}/{ITERATIONS}: {result.get('status')} "
-              f"{result.get('elapsed_seconds', '')}", flush=True)
-        runs.append(result)
-        if result["status"] != "ok":
-            break
-    ok_runs = [r for r in runs if r["status"] == "ok"]
-    payload: dict[str, Any] = {
-        "benchmark": label,
-        "command": cmd,
-        "iterations": ITERATIONS,
-        "runs": runs,
-        "status": "ok" if len(ok_runs) == ITERATIONS else runs[-1]["status"],
-    }
-    if ok_runs:
-        payload["average_seconds"] = sum(r["elapsed_seconds"] for r in ok_runs) / len(ok_runs)
-        payload["average_max_rss_kb"] = sum(r["max_rss_kb"] for r in ok_runs) / len(ok_runs)
-    return payload
+    """Protocol runs of one command (see benchmarks/_common/process_bench.py): end-to-end figures from
+    GNU ``time -v`` plus, for the instrumented drivers, operation-only time and peak-RSS delta."""
+    return process_bench.bench_process(label, cmd, iterations=ITERATIONS, timeout=TIMEOUT_S)
 
 
 def main() -> int:
@@ -187,7 +157,8 @@ def main() -> int:
         "platform": platform.platform(),
         "trajectory_a_path": str(TRAJ_A),
         "trajectory_b_path": str(TRAJ_B),
-        "method": "gnu_time_v_average",
+        "method": "gnu_time_v_average_plus_in_driver_probe",
+        "host": common_metadata.host_provenance(cpu_info["model"]),
         "env_overrides": {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
     }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fast sanity pass: run every baseline + compute script once at size=1k,
-# directly (no hyperfine), to catch signature/column/pin bugs before
-# spending any hyperfine repetitions on a broken script.
+# RETIRED with run_hyperfine.sh (METHODOLOGY.md): jump_lengths is measured by benchmarks/measures
+# (`--names jump_lengths`) and benchmarks/jump_lengths/movetk_cpp/run_benchmarks.py. This sanity pass only
+# checks that the legacy compute_*.py scripts still run once at 1k rows.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 

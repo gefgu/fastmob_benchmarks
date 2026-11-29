@@ -13,6 +13,7 @@ MOVETK_ROOT="../../../movetk"
 EXAMPLES_DIR="$MOVETK_ROOT/src-repo/examples"
 EXAMPLES_CMAKE="$EXAMPLES_DIR/CMakeLists.txt"
 
+cp ../../_common/cpp/bench_protocol.hpp "$EXAMPLES_DIR/"
 cp src/simplify_chan_chin.cpp "$EXAMPLES_DIR/"
 cp src/simplify_imai_iri.cpp "$EXAMPLES_DIR/"
 cp src/simplify_douglas_peucker.cpp "$EXAMPLES_DIR/"

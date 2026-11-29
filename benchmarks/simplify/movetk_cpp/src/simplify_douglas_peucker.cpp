@@ -23,6 +23,8 @@
 #include "movetk/metric/Norm.h"
 #include "movetk/utils/GeometryBackendTraits.h"
 
+#include "bench_protocol.hpp"
+
 using MovetkGeometryKernel = typename GeometryKernel::MovetkGeometryKernel;
 using Norm = GeometryKernel::Norm;
 using FindFarthest = movetk::simplification::FindFarthest<MovetkGeometryKernel, Norm>;
@@ -66,6 +68,7 @@ int main(int argc, char **argv) {
 	std::string out_path = argc >= 4 ? argv[3] : "";
 
 	auto rows = read_csv(csv_path);
+	auto bench_probe = bench::begin();
 
 	std::map<std::string, std::vector<Row>> by_user;
 	for (auto &row : rows) {
@@ -115,6 +118,8 @@ int main(int argc, char **argv) {
 		json << "]";
 	}
 	json << "\n}\n";
+
+	bench::end(bench_probe);
 
 	if (out_path.empty()) {
 		std::cout << json.str();

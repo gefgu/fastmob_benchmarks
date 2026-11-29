@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "bench_protocol.hpp"
+
 struct Point {
 	double lat;
 	double lon;
@@ -95,6 +97,7 @@ int main(int argc, char **argv) {
 
 	auto traj_a = read_csv(path_a);
 	auto traj_b = read_csv(path_b);
+	auto bench_probe = bench::begin();
 
 	double distance_km = hausdorff_km(traj_a, traj_b);
 
@@ -105,6 +108,8 @@ int main(int argc, char **argv) {
 	     << "  \"n_a\": " << traj_a.size() << ",\n"
 	     << "  \"n_b\": " << traj_b.size() << "\n"
 	     << "}\n";
+
+	bench::end(bench_probe);
 
 	if (out_path.empty()) {
 		std::cout << json.str();

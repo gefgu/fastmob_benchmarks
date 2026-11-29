@@ -19,6 +19,7 @@ MOVETK_ROOT="../../../movetk"
 EXAMPLES_DIR="$MOVETK_ROOT/src-repo/examples"
 EXAMPLES_CMAKE="$EXAMPLES_DIR/CMakeLists.txt"
 
+cp ../../_common/cpp/bench_protocol.hpp "$EXAMPLES_DIR/"
 cp src/distance_baseline.cpp "$EXAMPLES_DIR/"
 cp src/distance_frechet.cpp "$EXAMPLES_DIR/"
 cp src/distance_hausdorff.cpp "$EXAMPLES_DIR/"

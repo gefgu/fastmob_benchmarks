@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "bench_protocol.hpp"
 #include "movetk/geo/geo.h"
 
 struct Row {
@@ -53,6 +54,7 @@ int main(int argc, char **argv) {
 		rows.push_back({user, std::stod(lat_s), std::stod(lon_s)});
 	}
 
+	auto bench_probe = bench::begin();
 	long n_distances = 0;
 	for (size_t i = 1; i < rows.size(); ++i) {
 		if (rows[i].user == rows[i - 1].user) {
@@ -61,6 +63,8 @@ int main(int argc, char **argv) {
 			++n_distances;
 		}
 	}
+
+	bench::end(bench_probe);
 
 	std::cout << n_distances << "\n";
 	return 0;
