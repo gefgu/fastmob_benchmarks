@@ -43,7 +43,19 @@ data/brightkite_users_*.csv
 data/*.csv
 data/*.osm.pbf
 data/yjmob_wgs84_simple.parquet
+# Derived GeoLife inputs for the SparkMobility benchmarks.
+data/geolife_sparkmobility_*.parquet
+data/geolife_sparkmobility_meta.json
 benchmarks/**/data/
+
+# Local checkout of the upstream SparkMobility project and temporary files.
+sparkmobility/src/
+sparkmobility/tmp/
+
+# Local credentials and environment overrides.
+.env
+.env.*
+!.env.example
 
 # Local benchmark caches and indexed run logs.
 benchmarks/**/cache/
@@ -102,3 +114,16 @@ __pycache__/
 /graphify-out/
 /rust/target/
 /data/loc-brightkite_totalCheckins.txt.gz
+
+# --- added with the methodology/organization pass (2026-11-29) ---
+# Per-library virtual environments in any naming convention.
+.venv*/
+*/.venv/
+# Run logs: tracked tables/checkpoints are the record, not console logs.
+benchmarks/**/*.log
+benchmarks/**/logs/
+logs_indexed_presorted/
+# Checksum cache written by benchmarks/_common/datasets.py.
+data/.checksums.json
+# Stray plot rasters inside result trees (tracked figures are PDFs).
+benchmarks/results/**/*.png

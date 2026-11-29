@@ -1,11 +1,32 @@
 # fastmob_benchmarks
 
-Sibling repo to [`../fastmob`](../fastmob) (a Rust-accelerated mobility
+Companion repository to [fastmob](https://github.com/gefgu/fastmob) (a Rust-accelerated mobility
 analysis library). This repo hosts standalone, isolated environments for
 mobility/trajectory-analysis libraries that `fastmob` benchmarks itself
 against or is positioned next to. Each subfolder is one library: its own
 environment, a minimal runnable example, and a `README.md` with
 install/usage/docs notes for future agentic sessions.
+
+## Getting started
+
+Clone this repository and, for benchmarks that depend on a local fastmob
+checkout, clone fastmob beside it:
+
+```bash
+git clone https://github.com/gefgu/fastmob_benchmarks.git
+git clone https://github.com/gefgu/fastmob.git
+cd fastmob_benchmarks
+```
+
+Each library and benchmark has its own dependencies and setup instructions;
+see its README or benchmark script before running it. Large local datasets and
+derived inputs are not included; small reference files are tracked. Some scripts and recorded
+results reflect the machines used for the original experiments and may require
+path or environment adjustments. See the benchmark-specific documentation for
+dataset preparation and methodology.
+
+Project-authored material is available under the [MIT License](LICENSE).
+Third-party packages, documentation and datasets may have their own terms.
 
 **Current status (2026-07-21):** every project below has an installed,
 working environment, a verified-passing minimal example, and an
@@ -67,7 +88,7 @@ CSV directly).
 [`benchmarks/jump_lengths/`](benchmarks/jump_lengths/) is the first real
 speed comparison: `jump_lengths` (the most widely-matched fastmob function,
 8/10 libraries per the CSV above) measured across all 8 matched libraries
-on the real Brightkite check-in dataset at 5 sizes, via `hyperfine` with a
+on the real Brightkite check-in dataset at 5 sizes, via `hyperfine` (end to end; being moved to GNU `time`, see METHODOLOGY.md) with a
 baseline-subtraction design to isolate compute-only time from
 process-startup/import overhead. fastmob's own numbers are cited from its
 existing benchmark results, not re-run. See
@@ -93,15 +114,26 @@ the output.
   movetk/build/examples/make_point
   ```
 
-## Relationship to `../fastmob`
+## Relationship to fastmob
 
-`fastmob` already benchmarks itself against `scikit-mobility` and
-`movingpandas` directly (see `../fastmob/benchmarks/`). The other libraries
-here (HuMobi, PTRAIL, PyMove, trackintel, Tracktable, TransBigData, stplanr,
-MoveTK) broaden that comparison set. `benchmarks/jump_lengths/` (see above)
-mimics fastmob's own dataset/sizing conventions and cites fastmob's
-existing results directly, so the two comparisons sit side by side without
-duplicating fastmob's benchmark runs.
+This repository is the **definitive home of the Fastmob benchmarks**: the harnesses, results, tables and figures
+all live here (the old harness in the fastmob repository was removed in its commit `c72af7c`). fastmob's docs
+build their benchmark figures from this repo's raw results with
+`scripts/make_benchmark_figures.py --bench-repo <this repo>`.
+
+The libraries in this repo (scikit-mobility, MovingPandas, HuMobi, PTRAIL, PyMove, trackintel, Tracktable,
+TransBigData, stplanr, MoveTK, SparkMobility) are the comparison set.
+
+## Methodology and reproduction
+
+- **[`METHODOLOGY.md`](METHODOLOGY.md)** is the protocol every benchmark follows (child process per case, mean of
+  N fresh-input iterations, peak-RSS from a kernel high-water-mark reset, genuine Indexed vs Presorted data,
+  thread control, provenance, output digests). It lists which harnesses already implement it.
+- **[`docs/coverage_matrix.md`](docs/coverage_matrix.md)** maps every suite to its harness, hosts and protocol status.
+- `bash scripts/reproduce.sh --help` runs setup, tables and figures; `benchmarks/environments/locks/` freezes each
+  library's environment. Point the harnesses at a fastmob interpreter with `FASTMOB_PYTHON` (or run
+  `bash scripts/setup_env.sh`).
+- `legacy/` holds the historical fastmob-era pipeline scripts; they are not part of the paper pipeline.
 
 ## Fastmob workload runners
 
@@ -118,8 +150,9 @@ The speed suites and Rust harness use this location by default; Python speed
 suites also accept `--data-path`. For the cross-library CSV slices run
 `python benchmarks/jump_lengths/prepare_data.py`, or pass `--source PATH`.
 
-- Python speed suites are grouped under `benchmarks/` by workload. Run
-  `python -m benchmarks.individual.speed_suite --help` for the individual suite.
+- Table runners are one per suite: `python benchmarks/<suite>/run_table_benchmarks.py --help` (see METHODOLOGY.md).
+  The older `python -m benchmarks.<group>.speed_suite` modules remain only as engines for the YJMob large-scale
+  scripts, privacy and motifs (see `docs/coverage_matrix.md`).
 - Use `python scripts/bench_fastmob_rs.py --help` for cross-language jump
   lengths and radius of gyration. Put the Brightkite gzip file at
   `data/raw/loc-brightkite_totalCheckins.txt.gz`, or set `BRIGHTKITE_DATA` to its path.
@@ -133,6 +166,6 @@ suites also accept `--data-path`. For the cross-library CSV slices run
   These override paths assume sibling checkouts and commands run from `rust/`.
   Adjust the paths for a temporary harness copy. A local preview lockfile can seed the temporary harness lockfile
   for offline resolution.
-- Profiler launchers are in `scripts/`. Use controlled machines for full runs
+- Historical profiler launchers are in `legacy/scripts/`. Use controlled machines for full runs
   and record package versions, commit SHAs, Rust features, dataset version,
   CPU, and thread count alongside results.
