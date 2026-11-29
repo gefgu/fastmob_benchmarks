@@ -45,6 +45,8 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
 
 FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 RESULT_MARKER = "__FASTMOB_MOBILITY_LAW_BENCH_RESULT__="
@@ -142,11 +144,11 @@ def build_env_slug(cpu_info: dict[str, Any]) -> str:
     normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
     normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"py{sys.version_info.major}{sys.version_info.minor}_{normalized}_{cpu_info['cores']}c"
+    return f"{common_env.python_tag()}_{normalized}_{cpu_info['cores']}c"
 
 
-def get_default_output_dir() -> Path:
-    return Path(__file__).resolve().parent / "results" / build_env_slug(detect_cpu_info())
+def get_default_output_dir(threads: str = "default") -> Path:
+    return Path(__file__).resolve().parent / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(threads))
 
 
 def fastmob_python() -> Path:
@@ -205,7 +207,7 @@ def build_cases(args: argparse.Namespace, data_path: Path) -> list[Case]:
 
 
 # --------------------------------------------------------------------------
-# Child process: load + prepare + time + memray-profile one case
+# Child process: load + prepare + time (pass "run") or peak-RSS-measure (pass "memory") one case
 # --------------------------------------------------------------------------
 
 
@@ -260,44 +262,15 @@ def run_child(args: argparse.Namespace) -> int:
     try:
         raw_df = load_yjmob_slice(data_path, args.size, args.backend)
         call, meta = prepare_law_call(args.law, raw_df, args.h3_resolution)
-
-        call()  # untracked warm-up
-        times: list[float] = []
-        for _ in range(args.iterations):
-            start = time.perf_counter()
-            call()
-            times.append(time.perf_counter() - start)
-
-        import memray
-
-        with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
-            memray_path = f.name
-        os.unlink(memray_path)
-        try:
-            with memray.Tracker(memray_path, native_traces=False):
-                call()
-            reader = memray.FileReader(memray_path)
-            peak_bytes = sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))
-            peak_memory_mb = peak_bytes / (1024 * 1024)
-        finally:
-            try:
-                os.unlink(memray_path)
-            except OSError:
-                pass
-
-        emit_child_result(
-            {
-                "status": "ok",
-                "rows": meta["rows"],
-                "times_seconds": times,
-                "iterations_completed": len(times),
-                "operation_memray_peak_mb": peak_memory_mb,
-                **summarize_times(times),
-            }
+        # The fits are pure functions of inputs captured in the closure, so the input is reused (recorded in the result).
+        payload = common_runner.child_payload(
+            args.child_mode, lambda _value: call(), iterations=args.iterations, fresh_input=False,
+            packages=["fastmob", "polars", "pandas", "numpy"], rows=meta["rows"],
         )
+        emit_child_result(payload)
         return 0
     except Exception as exc:  # noqa: BLE001
-        emit_child_result({"status": "error", "reason": f"{type(exc).__name__}: {exc}", "rows": 0, **summarize_times([])})
+        emit_child_result(common_runner.error_payload(exc))
         return 0
 
 
@@ -313,63 +286,37 @@ def parse_child_result(stdout: str) -> dict[str, Any]:
     return {}
 
 
-def run_case_subprocess(case: Case, args: argparse.Namespace) -> dict[str, Any]:
-    cmd = [
-        str(fastmob_python()),
-        str(Path(__file__).resolve()),
-        "--child-mode",
-        "run",
-        "--law",
-        case.law,
-        "--size",
-        str(case.size),
-        "--backend",
-        case.backend,
-        "--iterations",
-        str(args.iterations),
-        "--h3-resolution",
-        str(args.h3_resolution),
-    ]
-    if args.yjmob_data_path:
-        cmd.extend(["--yjmob-data-path", str(args.yjmob_data_path)])
+def run_case_subprocess(case: Case, args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, Any]]:
+    python = fastmob_python()
 
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    try:
-        stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        stdout, stderr = proc.communicate()
-        return {"status": "timeout", "reason": f"exceeded {args.case_timeout_seconds:g}s", "rows": 0}
+    def build_cmd(mode: str) -> list[str]:
+        cmd = [
+            str(python), str(Path(__file__).resolve()), "--child-mode", mode, "--law", case.law,
+            "--size", str(case.size), "--backend", case.backend, "--iterations", str(args.iterations),
+            "--h3-resolution", str(args.h3_resolution),
+        ]
+        if args.yjmob_data_path:
+            cmd.extend(["--yjmob-data-path", str(args.yjmob_data_path)])
+        return cmd
 
-    child = parse_child_result(stdout)
-    if not child:
-        reason = stderr.strip()[-800:] or "no result emitted"
-        return {"status": "error", "reason": reason, "rows": 0}
-    return child
+    return common_runner.two_pass(
+        build_cmd, RESULT_MARKER, timeout=args.case_timeout_seconds,
+        env=common_runner.child_env(python, args.threads), cwd=REPO_ROOT,
+    )
 
 
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
-    child = run_case_subprocess(case, args)
+    run, mem = run_case_subprocess(case, args)
     result = {
-        "law": case.law,
-        "backend": case.backend,
-        "size": case.size,
-        "label": case_size_label(case.size),
-        "rows": child.get("rows"),
-        "status": child.get("status"),
-        "reason": child.get("reason"),
-        "average_seconds": child.get("average_seconds"),
-        "minimum_seconds": child.get("minimum_seconds"),
-        "iterations_completed": child.get("iterations_completed", 0),
-        "times_seconds": child.get("times_seconds", []),
-        "operation_memray_peak_mb": child.get("operation_memray_peak_mb"),
+        "law": case.law, "backend": case.backend, "size": case.size, "label": case_size_label(case.size),
+        **common_runner.result_fields(run, mem, threads=args.threads, python=fastmob_python()),
     }
-    elapsed = result["minimum_seconds"]
-    memory = result["operation_memray_peak_mb"]
+    elapsed = result["average_seconds"]
+    memory = result["operation_memory_mb"]
     elapsed_text = f"{elapsed:.4f}s" if isinstance(elapsed, (int, float)) else "n/a"
     memory_text = f"{memory:.2f}MB" if isinstance(memory, (int, float)) else "n/a"
-    print(f"finished {case.label}: {result['status']} time={elapsed_text} memory={memory_text}", flush=True)
+    print(f"finished {case.label}: {result['status']} avg={elapsed_text} memory={memory_text}", flush=True)
     return result
 
 
@@ -379,7 +326,7 @@ def run_suite(args: argparse.Namespace) -> int:
         print(f"skipped: set {YJMOB_ENV_VAR} or --yjmob-data-path to a YJMob100K parquet")
         return 0
 
-    output_dir = args.output_dir or get_default_output_dir()
+    output_dir = args.output_dir or get_default_output_dir(args.threads)
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_dir = args.checkpoint_dir or (output_dir / "checkpoints")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -390,8 +337,12 @@ def run_suite(args: argparse.Namespace) -> int:
     results = []
     for idx, case in enumerate(cases, start=1):
         checkpoint_path = checkpoint_dir / case.checkpoint_name
-        if checkpoint_path.exists() and not args.rerun:
-            result = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        old = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else None
+        if old is not None and not args.rerun and not common_runner.is_current_checkpoint(old, threads=args.threads):
+            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.label}", flush=True)
+            old = None
+        if old is not None and not args.rerun:
+            result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
@@ -425,7 +376,11 @@ def build_payload(args: argparse.Namespace, data_path: Path, results: list[dict[
             "sizes": args.sizes,
             "iterations": args.iterations,
             "h3_resolution": args.h3_resolution,
-            "memory_method": "memray_native_trace_peak",
+            "host": common_metadata.host_provenance(cpu["model"]),
+            "threads": args.threads,
+            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "memory_method": common_runner.MEMORY_METHOD_NAME,
+            "fresh_input_per_call": False,
         },
         "results": results,
     }
@@ -457,8 +412,8 @@ def fmt_pair(row: dict[str, Any] | None) -> str:
         return "n/a"
     if row.get("status") != "ok":
         return row.get("status") or "n/a"
-    seconds = row.get("minimum_seconds")
-    memory = row.get("operation_memray_peak_mb")
+    seconds = row.get("average_seconds")
+    memory = row.get("operation_memory_mb")
     seconds_text = f"{float(seconds):.4f}" if isinstance(seconds, (int, float)) else "n/a"
     memory_text = f"{float(memory):.2f}" if isinstance(memory, (int, float)) else "n/a"
     return f"{seconds_text} / {memory_text}"
@@ -565,11 +520,10 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--child-mode", choices=["run"], default=None)
+    parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
     parser.add_argument("--law", choices=LAWS, default=LAWS[0])
     parser.add_argument("--backend", choices=BACKENDS, default=BACKENDS[0])
     parser.add_argument("--size", type=int, default=1_000_000)
-    parser.add_argument("--iterations", type=int, default=3)
     parser.add_argument("--sizes", type=int, nargs="+", default=list(DEFAULT_SIZES))
     parser.add_argument("--laws", choices=LAWS, nargs="+", default=None)
     parser.add_argument("--backends", choices=BACKENDS, nargs="+", default=None)
@@ -580,6 +534,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--rerun", action="store_true")
     parser.add_argument("--case-timeout-seconds", type=float, default=1800.0)
     parser.add_argument("--tables-from", dest="results_json", type=Path, default=None)
+    common_runner.add_protocol_args(parser)
     return parser.parse_args(argv)
 
 

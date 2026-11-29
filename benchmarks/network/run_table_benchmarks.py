@@ -35,6 +35,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
+
+THREADS = "default"  # set from --threads in main(); applied to fastmob/transbigdata child processes
 
 FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 NET_DIR = Path(__file__).resolve().parent
@@ -119,11 +124,11 @@ def build_env_slug() -> str:
     normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
     normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"py{sys.version_info.major}{sys.version_info.minor}_{normalized}_{cpu['cores']}c"
+    return f"{common_env.python_tag()}_{normalized}_{cpu['cores']}c"
 
 
-def get_default_output_dir() -> Path:
-    return NET_DIR / "results" / build_env_slug()
+def get_default_output_dir(threads: str = "default") -> Path:
+    return NET_DIR / "results" / (build_env_slug() + common_runner.threads_suffix(threads))
 
 
 def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
@@ -150,46 +155,46 @@ def load_json(path: Path) -> dict[str, Any] | None:
         return None
 
 
-def _memray_peak_mb(func) -> float:
-    import memray
-
-    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
-        memray_path = f.name
-    os.unlink(memray_path)
-    try:
-        with memray.Tracker(memray_path, native_traces=False):
-            func()
-        reader = memray.FileReader(memray_path)
-        peak_bytes = sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))
-        return peak_bytes / (1024 * 1024)
-    finally:
-        try:
-            os.unlink(memray_path)
-        except OSError:
-            pass
+def _peak_rss_delta_mb(func) -> float | None:
+    """Peak-RSS increase (MB) of one call (METHODOLOGY.md section 4); ``None`` if the kernel cannot reset the counter."""
+    return common_measure.measure_peak_rss(func)["delta_mb"]
 
 
-def _timed_and_memray(func, *, iterations: int = 1, summarize=None) -> dict[str, Any]:
-    """Time `func` `iterations` times, then one more Memray-profiled call.
+def _timed_and_peak_rss(func, *, iterations: int = 1, summarize=None) -> dict[str, Any]:
+    """Time ``func`` ``iterations`` times; peak RSS comes from the *first* call.
 
-    `summarize`, if given, maps the last timed call's return value to a small
-    JSON-safe dict merged into the result (e.g. row counts) -- the raw return
-    value itself (which can be a multi-million-row Arrow table) is never kept.
+    These cases are cold by design (network fetches, a graph build, one-shot queries), so there is no warm-up:
+    the first call is both the first timed sample and the memory-measured call (timing is unaffected by reading
+    /proc). ``summarize`` maps the last call's return value to a small JSON-safe dict merged into the result --
+    the raw return value (possibly a multi-million-row Arrow table) is never kept.
     """
-    times = []
-    last_result = None
-    for _ in range(iterations):
+    times: list[float] = []
+    last: list[Any] = [None]
+
+    def timed() -> None:
         start = time.perf_counter()
-        last_result = func()
+        last[0] = func()
         times.append(time.perf_counter() - start)
-    peak_mb = _memray_peak_mb(func)
-    extra = summarize(last_result) if summarize else {}
+
+    memory = common_measure.measure_peak_rss(timed)
+    for _ in range(iterations - 1):
+        timed()
+    extra = summarize(last[0]) if summarize else {}
     return {
         "status": "ok",
         "times_seconds": times,
-        "average_seconds": sum(times) / len(times),
-        "minimum_seconds": min(times),
-        "average_peak_memory_mb": peak_mb,
+        "warmup_seconds": None,
+        "iterations_completed": len(times),
+        "output_digest": common_measure.output_digest(last[0]),
+        "fresh_input_per_call": False,
+        "cold_single_call": True,
+        "average_peak_memory_mb": memory["delta_mb"],
+        "operation_memory_mb": memory["delta_mb"],
+        "gross_max_rss_mb": memory["peak_rss_mb"],
+        "load_baseline_rss_mb": memory["rss_before_mb"],
+        "memory_method": memory["method"],
+        "provenance": common_metadata.child_provenance(["fastmob", "transbigdata", "polars", "pandas", "numpy", "pyarrow"]),
+        **common_measure.summarize_times(times),
         **extra,
     }
 
@@ -276,11 +281,11 @@ def run_fastmob_build_child(bbox_tier: str) -> int:
             built_nodes_df, built_edges_df = nodes_df, edges_df
             return network
 
-        peak_mb = _memray_peak_mb(call)
+        peak_mb = _peak_rss_delta_mb(call)
         if bbox_tier == POINT_NETWORK_TIER:
             # fastmob_points/transbigdata_points read this cache directly
             # (_load_point_network) rather than re-fetching from Overture --
-            # write it once here, after all timed/memray stages, so it
+            # write it once here, after all timed/peak-RSS stages, so it
             # doesn't skew this case's own measurements.
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
             pq.write_table(built_nodes_df, CACHE_DIR / f"nodes_{bbox_tier}.parquet")
@@ -325,7 +330,7 @@ def run_fastmob_points_child(operation: str, n: int) -> int:
         points = points.rename(columns={"latitude": "lat", "longitude": "lng"})
 
         if operation == "snap":
-            result = _timed_and_memray(
+            result = _timed_and_peak_rss(
                 lambda: snap_locations_to_graph(points, nodes_df, max_distance_m=200.0),
                 summarize=lambda r: {"n_points": len(points), "n_snapped": int((r.to_numpy() >= 0).sum())},
             )
@@ -336,12 +341,12 @@ def run_fastmob_points_child(operation: str, n: int) -> int:
             to_nodes = [int(snapped[j]) for _, j in pairs]
 
             if operation == "distances":
-                result = _timed_and_memray(
+                result = _timed_and_peak_rss(
                     lambda: network.batch_distances(from_nodes, to_nodes),
                     summarize=lambda r: {"n_pairs": len(pairs), "n_connected": int(sum(r[1].to_pylist()))},
                 )
             elif operation == "routes":
-                result = _timed_and_memray(
+                result = _timed_and_peak_rss(
                     lambda: network.batch_routes(from_nodes, to_nodes, max_waypoints=50),
                     summarize=lambda r: {"n_pairs": len(pairs), "n_waypoints": len(r)},
                 )
@@ -349,7 +354,7 @@ def run_fastmob_points_child(operation: str, n: int) -> int:
                 import numpy as np
 
                 flows = np.ones(len(pairs), dtype=np.float64)
-                result = _timed_and_memray(
+                result = _timed_and_peak_rss(
                     lambda: od_desire_lines(network, np.array(from_nodes), np.array(to_nodes), flows),
                     summarize=lambda r: {"n_pairs": len(pairs), "n_edges_touched": len(r[0]), "dropped_flow": r[1]},
                 )
@@ -429,7 +434,7 @@ def run_transbigdata_points_child(operation: str, n: int) -> int:
                         continue
                 return connected
 
-            result = _timed_and_memray(call, summarize=lambda r: {"n_pairs": len(node_pairs), "n_connected": r})
+            result = _timed_and_peak_rss(call, summarize=lambda r: {"n_pairs": len(node_pairs), "n_connected": r})
         elif operation == "routes":
 
             def call():
@@ -441,7 +446,7 @@ def run_transbigdata_points_child(operation: str, n: int) -> int:
                         continue
                 return total_nodes
 
-            result = _timed_and_memray(call, summarize=lambda r: {"n_pairs": len(node_pairs), "n_path_nodes": r})
+            result = _timed_and_peak_rss(call, summarize=lambda r: {"n_pairs": len(node_pairs), "n_path_nodes": r})
         else:
             raise ValueError(f"transbigdata has no '{operation}' equivalent")
         emit_child_result(result)
@@ -619,6 +624,8 @@ def run_stplanr_points_child(operation: str, n: int, port: int, *, timeout: floa
             "average_seconds": r_result.get("elapsed_seconds"),
             "minimum_seconds": r_result.get("elapsed_seconds"),
             "average_peak_memory_mb": peak_mb,
+            # whole R process (interpreter + client libs), NOT an operation delta: not comparable to the fastmob rows
+            "memory_method": "gnu_time_max_rss_whole_process",
             **{k: v for k, v in r_result.items() if k not in ("status", "elapsed_seconds")},
         }
     finally:
@@ -632,7 +639,7 @@ def run_stplanr_points_child(operation: str, n: int, port: int, *, timeout: floa
 
 def run_fastmob_subprocess(child_args: list[str], *, timeout: float) -> dict[str, Any]:
     cmd = [str(fastmob_python()), str(Path(__file__).resolve()), *child_args]
-    proc = subprocess.Popen(cmd, cwd=NET_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, cwd=NET_DIR, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -650,7 +657,7 @@ def run_transbigdata_subprocess(operation: str, n: int, *, timeout: float) -> di
         str(transbigdata_python()), str(Path(__file__).resolve()),
         "--child-mode", "transbigdata_points", "--operation", operation, "--n", str(n),
     ]
-    proc = subprocess.Popen(cmd, cwd=NET_DIR, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, cwd=NET_DIR, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -690,7 +697,7 @@ def build_cases() -> list[Case]:
 
 
 def run_suite(args: argparse.Namespace) -> int:
-    output_dir = args.output_dir or get_default_output_dir()
+    output_dir = args.output_dir or get_default_output_dir(args.threads)
     checkpoint_dir = output_dir / "checkpoints"
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
@@ -702,8 +709,11 @@ def run_suite(args: argparse.Namespace) -> int:
     for idx, case in enumerate(cases, start=1):
         checkpoint_path = checkpoint_dir / f"{case.key}.json"
         if checkpoint_path.exists() and not args.rerun:
-            print(f"[{idx}/{len(cases)}] reused {case.key}", flush=True)
-            continue
+            old = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+            if old.get("memory_method") and old.get("threads", "default") == args.threads:
+                print(f"[{idx}/{len(cases)}] reused {case.key}", flush=True)
+                continue
+            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.key}", flush=True)
 
         print(f"[{idx}/{len(cases)}] starting {case.key}", flush=True)
         start = time.perf_counter()
@@ -743,6 +753,8 @@ def run_suite(args: argparse.Namespace) -> int:
             result = {"status": "error", "reason": str(exc)}
         elapsed = time.perf_counter() - start
         print(f"  finished {case.key}: {result.get('status')} after {elapsed:.1f}s", flush=True)
+        result.setdefault("threads", args.threads)
+        result["host"] = common_metadata.host_provenance(detect_cpu_info()["model"])
         atomic_write_json(result, checkpoint_path)
 
     if routed_started:
@@ -1053,11 +1065,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--rerun", action="store_true")
     parser.add_argument("--tables-from", dest="tables_from", type=Path, default=None)
+    parser.add_argument("--threads", choices=["default", "1"], default="default")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    global THREADS
+    THREADS = args.threads
     if args.child_mode == "fastmob_build":
         return run_fastmob_build_child(args.bbox_tier)
     if args.child_mode == "fastmob_points":

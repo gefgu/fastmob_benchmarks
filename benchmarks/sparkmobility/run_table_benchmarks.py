@@ -50,6 +50,9 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
 
 DATA = REPO_ROOT / "data"
 TIME_BIN = Path("/usr/bin/time")
@@ -92,10 +95,7 @@ def size_label(size: int) -> str:
     return str(size)
 
 
-def summarize_times(times: list[float]) -> dict[str, float | None]:
-    if not times:
-        return {"average_seconds": None, "minimum_seconds": None}
-    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
+summarize_times = common_measure.summarize_times
 
 
 def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
@@ -128,7 +128,7 @@ def build_env_slug(cpu_info: dict[str, Any]) -> str:
     normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
     normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"py{sys.version_info.major}{sys.version_info.minor}_{normalized}_{cpu_info['cores']}c"
+    return f"{common_env.python_tag()}_{normalized}_{cpu_info['cores']}c"
 
 
 def emit_child_result(payload: dict[str, Any]) -> None:
@@ -566,16 +566,10 @@ def run_child(args: argparse.Namespace) -> int:
         if case.library == "fastmob" and case.name in MODEL_CASES and args.child_mode != "stage":
             ctx.update(fm_model_ctx(case, args))
             rows = ctx["rows"]
-            if args.child_mode == "load-only":
-                emit_child_result({"status": "ok", "rows": ctx["rows"], "times_seconds": [], "iterations_completed": 0})
-                return 0
             prepared = fm_model_prepare(case, ctx)
         elif case.library == "sparkmobility" and case.name in MODEL_CASES and args.child_mode != "stage":
             ctx.update(sm_model_ctx(case, args))
             rows = ctx["rows"]
-            if args.child_mode == "load-only":
-                emit_child_result({"status": "ok", "rows": ctx["rows"], "times_seconds": [], "iterations_completed": 0})
-                return 0
             prepared = sm_model_prepare(case, ctx)
         elif case.library == "fastmob":
             if args.child_mode == "stage":
@@ -593,9 +587,6 @@ def run_child(args: argparse.Namespace) -> int:
             else:
                 ctx["traj"] = load_fastmob_traj(paths["csv"], case.backend)
                 rows = df_len(ctx["traj"])
-            if args.child_mode == "load-only":
-                emit_child_result({"status": "ok", "rows": rows, "times_seconds": [], "iterations_completed": 0})
-                return 0
             prepared = fm_prepare(case, args, ctx)
         else:
             configure_sparkmobility(args)
@@ -609,23 +600,35 @@ def run_child(args: argparse.Namespace) -> int:
                 return 0
             ctx["sm_staged"] = staged_sm_dir(stage_dir, case.order, args.size)
             rows = parquet_rows(ctx["sm_staged"] / "StayPointsWithHomeWork") if case.name in NEEDS_STAGE else parquet_rows(paths["parquet"])
-            if args.child_mode == "load-only":
-                emit_child_result({"status": "ok", "rows": rows, "times_seconds": [], "iterations_completed": 0})
-                return 0
             prepared = sm_prepare(case, args, ctx)
 
-        times: list[float] = []
+        provenance = common_metadata.child_provenance(
+            ["fastmob", "polars", "pandas", "numpy"] if case.library == "fastmob" else ["sparkmobility", "pyspark", "pandas", "numpy"]
+        )
         prepared.reset()
+        warm_start = time.perf_counter()
         prepared.run()  # untimed warm-up
+        warmup = time.perf_counter() - warm_start
+        if args.child_mode == "memory":
+            # One measured call (never repeated in-process: the allocator would hide later calls). Spark's memory
+            # lives in a JVM grandchild, so it uses the process-tree sampler; fastmob uses the kernel counter.
+            prepared.reset()
+            measurer = common_measure.measure_tree_peak_rss if case.library == "sparkmobility" else common_measure.measure_peak_rss
+            peak = measurer(lambda: prepared.run())
+            emit_child_result({"status": "ok", "rows": rows, "memory": peak, "provenance": provenance})
+            return 0
+        times: list[float] = []
         result = None
         for _ in range(args.iterations):
-            prepared.reset()
+            prepared.reset()  # untimed: restores the pre-call state (the protocol's "fresh input")
             start = time.perf_counter()
             result = prepared.run()
             times.append(time.perf_counter() - start)
         extra = prepared.summarize(result)
-        emit_child_result({"status": "ok", "rows": rows, "times_seconds": times, "iterations_completed": len(times),
-                           **summarize_times(times), **extra})
+        emit_child_result({"status": "ok", "rows": rows, "times_seconds": times, "warmup_seconds": warmup,
+                           "iterations_completed": len(times), "fresh_input_per_call": True,
+                           "output_digest": common_measure.output_digest(result), "provenance": provenance,
+                           **common_measure.summarize_times(times), **extra})
         return 0
     except SkippedMetric as exc:
         emit_child_result({"status": "skipped", "reason": str(exc), "rows": 0, "times_seconds": [], "iterations_completed": 0,
@@ -700,11 +703,7 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
            "--spark-cores", str(args.spark_cores), "--spark-memory-gb", str(args.spark_memory_gb)]
     if case.backend:
         cmd += ["--backend", case.backend]
-    env = os.environ.copy()
-    venv = str(python.parents[1])
-    env.pop("CONDA_PREFIX", None)
-    env["VIRTUAL_ENV"] = venv
-    env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
+    env = common_runner.child_env(python, args.threads)
     if case.library == "sparkmobility":
         env["JAVA_HOME"] = JAVA_HOME
         env["PATH"] = f"{JAVA_HOME}/bin:{env['PATH']}"
@@ -740,32 +739,22 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
 
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
-    load = run_timed_child(case, "load-only", args)
     run = run_timed_child(case, "run", args)
-    load_rss, run_rss = load.get("maximum_rss_kb"), run.get("maximum_rss_kb")
-    load_mb = load_rss / 1024 if isinstance(load_rss, int) else None
-    gross_mb = run_rss / 1024 if isinstance(run_rss, int) else None
-    delta_mb = max(0.0, gross_mb - load_mb) if gross_mb is not None and load_mb is not None else None
-    child = run.get("child", {})
     status = run.get("status")
+    mem = run_timed_child(case, "memory", args) if status == "ok" else {"status": status, "child": {}}
+    child = run.get("child", {})
     result = {
         "library": case.library, "backend": case.backend, "name": case.name, "order": case.order, "size": args.size,
-        "rows": child.get("rows") or load.get("child", {}).get("rows"),
-        "status": status, "reason": run.get("reason"),
-        "average_seconds": child.get("average_seconds"), "minimum_seconds": child.get("minimum_seconds"),
-        "iterations_completed": child.get("iterations_completed", 0), "times_seconds": child.get("times_seconds", []),
-        "gross_max_rss_mb": gross_mb, "load_baseline_rss_mb": load_mb, "operation_rss_delta_mb": delta_mb,
-        "operation_memory_mb": delta_mb if status == "ok" else None,
-        "load_status": load.get("status"), "load_reason": load.get("reason"),
+        **common_runner.result_fields(run, mem, threads=args.threads, python=venv_python(case.library)),
         "stderr_tail": run.get("stderr") if status not in ("ok",) else None,
     }
     for key in ("output_rows", "home_users", "work_users", "users_total", "users_kept"):
         if key in child:
             result[key] = child[key]
     avg = result["average_seconds"]
-    mem = result["operation_memory_mb"]
+    mem_mb = result["operation_memory_mb"]
     print(f"finished {case.label}: {status} avg={f'{avg:.3f}s' if isinstance(avg, (int, float)) else 'n/a'} "
-          f"memory={f'{mem:.1f}MB' if isinstance(mem, (int, float)) else 'n/a'}", flush=True)
+          f"memory={f'{mem_mb:.1f}MB' if isinstance(mem_mb, (int, float)) else 'n/a'}", flush=True)
     return result
 
 
@@ -818,8 +807,12 @@ def run_suite(args: argparse.Namespace) -> int:
     results = []
     for idx, case in enumerate(cases, start=1):
         path = ckpt_dir / case.checkpoint_name(args.size)
-        if path.exists() and not (args.rerun or should_rerun_status(path, args)):
-            result = json.loads(path.read_text())
+        old = json.loads(path.read_text()) if path.exists() else None
+        if old is not None and old.get("status") == "ok" and not common_runner.is_current_checkpoint(old, threads=args.threads):
+            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.label}", flush=True)
+            old = None
+        if old is not None and not (args.rerun or should_rerun_status(path, args)):
+            result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
@@ -838,7 +831,10 @@ def run_suite(args: argparse.Namespace) -> int:
                             "cpu_model": cpu["model"], "cpu_cores": cpu["cores"], "size": args.size,
                             "iterations": args.iterations, "spark_cores": args.spark_cores,
                             "spark_memory_gb": args.spark_memory_gb, "orders": args.orders,
-                            "memory_method": "max(gnu_time_ru_maxrss, process_tree_summed_rss_50ms) minus load-only baseline"},
+                            "host": common_metadata.host_provenance(cpu["model"]), "threads": args.threads,
+                            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+                            "memory_method": "fastmob: vmhwm_reset; sparkmobility: psutil_tree_peak_over_pre_call "
+                                             "(JVM is a grandchild process)"},
                "results": results}
     atomic_write_json(payload, output_dir / "sparkmobility_benchmarks.json")
     write_tables(results, output_dir / "tables")
@@ -895,7 +891,7 @@ def write_tables(results: list[dict], out: Path) -> None:
 # --------------------------------------------------------------------------- cli
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--child-mode", choices=("run", "load-only", "stage"))
+    p.add_argument("--child-mode", choices=("run", "memory", "stage"))
     p.add_argument("--library", choices=LIBRARIES)
     p.add_argument("--name")
     p.add_argument("--backend", choices=FASTMOB_BACKENDS)
@@ -904,7 +900,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--names", nargs="+", choices=CASES)
     p.add_argument("--case-libraries", nargs="+", choices=LIBRARIES, default=list(LIBRARIES))
     p.add_argument("--size", type=int, default=FULL_SIZE, help="rows (-1 = full GeoLife)")
-    p.add_argument("--iterations", type=int, default=3)
+    common_runner.add_protocol_args(p)
     p.add_argument("--output-dir", type=Path)
     p.add_argument("--stage-dir", type=Path)
     p.add_argument("--spark-cores", type=int, default=40)
@@ -918,7 +914,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = p.parse_args(argv)
     here = Path(__file__).resolve().parent
     if args.output_dir is None:
-        args.output_dir = here / "results" / build_env_slug(detect_cpu_info())
+        args.output_dir = here / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(args.threads))
     if args.stage_dir is None:
         args.stage_dir = Path(os.environ.get("SPARKMOBILITY_STAGE_DIR", "/mnt/raid5/tmp/sparkmobility_stage"))
     return args

@@ -22,6 +22,11 @@ from typing import Any, Callable
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
 DEFAULT_DATA = ROOT / "data" / "raw" / "yjmob_wgs84_simple.parquet"
 
 
@@ -33,17 +38,21 @@ def _git_sha(repo: Path) -> str | None:
 
 
 def _measure(call: Callable[[], Any], runs: int) -> tuple[Any, dict[str, float]]:
-    call()  # warm-up
-    values = []
-    result = None
-    for _ in range(runs):
-        started = time.perf_counter()
-        result = call()
-        values.append(time.perf_counter() - started)
+    """Protocol timing (METHODOLOGY.md section 3): one warm-up, ``runs`` timed calls, mean reported.
+
+    The operations are pure functions of prepared frames, so the input is reused; min/median/max are kept for the
+    before/after report. Memory is not measured: this is a two-build regression tool, not a cross-library table.
+    """
+    times, warmup, result = common_measure.time_calls(lambda _value: call(), None, iterations=runs, fresh_input=False)
+    summary = common_measure.summarize_times(times)
     return result, {
-        "min_seconds": min(values),
-        "median_seconds": statistics.median(values),
-        "max_seconds": max(values),
+        "average_seconds": summary["average_seconds"],
+        "stdev_seconds": summary["stdev_seconds"],
+        "warmup_seconds": warmup,
+        "min_seconds": min(times),
+        "median_seconds": statistics.median(times),
+        "max_seconds": max(times),
+        "times_seconds": times,
     }
 
 
@@ -152,6 +161,9 @@ def main() -> int:
         "fastmob_sha": _git_sha(Path(fastmob.__file__).resolve().parents[1]),
         "python": sys.version,
         "platform": platform.platform(),
+        "host": common_metadata.host_provenance(),
+        "provenance": common_metadata.child_provenance(["fastmob", "polars", "numpy"]),
+        "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
         "input_rows": args.rows,
         "coarsening": {"spatial_grid_degrees": 0.1, "emd_time_bin_minutes": 30},
         "stvd_cells": {"left": len(stvd_left), "right": len(stvd_right)},

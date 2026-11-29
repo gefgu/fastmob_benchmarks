@@ -350,63 +350,31 @@ def fit_diary(mdg_cls: type, diary_training: Any) -> Any:
 
 
 def run_timed_call(func: Callable[[], Any], *, iterations: int, sleep_seconds: float) -> dict[str, Any]:
-    print("    Warming up...")
-    reset_rng()
-    call_benchmark_func(func)
-
-    times: list[float] = []
-    for i in range(iterations):
-        if sleep_seconds:
-            time.sleep(sleep_seconds)
-        reset_rng()
-        start = time.perf_counter()
-        call_benchmark_func(func)
-        end = time.perf_counter()
-        duration = end - start
-        times.append(duration)
-        print(f"    Round {i + 1}: {duration:.4f} seconds")
-
-    summary = summarize_times(times)
-    print(f"    Average Time: {summary['average_seconds']:.4f} s")
-    print(f"    Minimum Time: {summary['minimum_seconds']:.4f} s")
-    return {"status": "ok", "times_seconds": times, "iterations_completed": len(times), **summary}
+    """Protocol timing (METHODOLOGY.md section 3). The model call takes no input object (it generates from a fitted
+    model), so there is nothing to copy; the RNG is reset before every call so rounds are comparable."""
+    return _common_measure().timed_rounds(
+        lambda _value: call_benchmark_func(func), lambda: None, iterations=iterations,
+        sleep_seconds=sleep_seconds, before=reset_rng,
+    )
 
 
 def run_memory_call(func: Callable[[], Any], *, iterations: int, sleep_seconds: float) -> dict[str, Any]:
-    import memray
+    """Protocol memory (METHODOLOGY.md section 4): one call, peak-RSS increase. ``iterations`` is ignored on purpose."""
+    return _common_measure().memory_rounds(
+        lambda _value: call_benchmark_func(func), lambda: None, sleep_seconds=sleep_seconds, before=reset_rng
+    )
 
-    peak_memory_mb: list[float] = []
-    for i in range(iterations):
-        if sleep_seconds:
-            time.sleep(sleep_seconds)
-        reset_rng()
-        gc.collect()
-        with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
-            tmp_path = f.name
-        os.unlink(tmp_path)
-        try:
-            with memray.Tracker(tmp_path, native_traces=False):
-                call_benchmark_func(func)
-            reader = memray.FileReader(tmp_path)
-            peak_bytes = sum(record.size for record in reader.get_high_watermark_allocation_records(merge_threads=True))
-            peak_mb = peak_bytes / (1024 * 1024)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(tmp_path)
-        peak_memory_mb.append(peak_mb)
-        print(f"    Round {i + 1}: {peak_mb:.4f} MB peak (memray)")
 
-    summary = summarize_memory(peak_memory_mb)
-    print(f"    Average Peak Memory: {summary['average_peak_memory_mb']:.4f} MB")
-    print(f"    Minimum Peak Memory: {summary['minimum_peak_memory_mb']:.4f} MB")
-    print(f"    Maximum Peak Memory: {summary['maximum_peak_memory_mb']:.4f} MB")
-    return {
-        "status": "ok",
-        "peak_memory_mb": peak_memory_mb,
-        "current_memory_mb": [],
-        "iterations_completed": len(peak_memory_mb),
-        **summary,
-    }
+def _common_measure() -> Any:
+    import sys
+    from pathlib import Path
+
+    root = str(Path(__file__).resolve().parents[2])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from benchmarks._common import measure
+
+    return measure
 
 
 def call_benchmark_func(func: Callable[[], Any]) -> Any:
@@ -610,7 +578,7 @@ def build_metadata(args: argparse.Namespace) -> dict[str, Any]:
         "n_agents": args.n_agents,
         "n_locations": args.n_locations,
         "metrics": args.metrics,
-        **({"memory_method": "memray_peak_heap"} if args.profile == "memory" else {}),
+        **({"memory_method": "vmhwm_reset"} if args.profile == "memory" else {}),
     }
 
 

@@ -44,12 +44,20 @@ import csv
 import json
 import platform
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
+import time  # noqa: E402
+
+RESULT_MARKER = "__FASTMOB_RECAST_BENCH_RESULT__="
 DEFAULT_DATA_PATH = REPO_ROOT / "data" / "raw" / "yjmob_wgs84_simple.parquet"
 RESULTS_DIR = HERE / "results"
 
@@ -68,10 +76,6 @@ def size_label(n: int) -> str:
     return str(n)
 
 
-def summarize_times(times: list[float]) -> dict[str, float | None]:
-    if not times:
-        return {"average_seconds": None, "minimum_seconds": None}
-    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
 
 
 def write_json(payload: dict[str, Any], output_path: Path) -> Path:
@@ -118,54 +122,73 @@ def build_recast_input(data_path: Path, rows: int, backend: str, h3_resolution: 
     return {"staypoints": staypoints, "locations": locations, "n_rows": n_rows, "n_locations": n_locations}
 
 
-def benchmark_recast(
-    data_path: Path,
-    rows: int,
-    backend: str,
-    iterations: int,
-    *,
-    h3_resolution: int = H3_RESOLUTION,
-    min_minutes_for_encounter: int = 5,
-    p_rnd: float = 1e-3,
-    random_replicates: int = 5,
-    seed: int = 42,
-) -> dict[str, Any]:
-    from fastmob.social import recast_from_staypoints
+def run_child(args: argparse.Namespace) -> int:
+    """One (rows, backend) case, one pass (``--child-mode run|memory``); see METHODOLOGY.md."""
+    try:
+        from fastmob.social import recast_from_staypoints
 
-    build_start = time.perf_counter()
-    prepared = build_recast_input(data_path, rows, backend, h3_resolution)
-    build_seconds = time.perf_counter() - build_start
-    staypoints, locations = prepared["staypoints"], prepared["locations"]
+        build_start = time.perf_counter()
+        prepared = build_recast_input(args.data_path, args.rows[0], args.backend, args.h3_resolution)
+        build_seconds = time.perf_counter() - build_start
+        staypoints, locations = prepared["staypoints"], prepared["locations"]
+        last: list[Any] = [None]
 
-    times: list[float] = []
-    result = None
-    for _ in range(iterations):
-        start = time.perf_counter()
-        result = recast_from_staypoints(
-            staypoints,
-            locations,
-            min_minutes_for_encounter=min_minutes_for_encounter,
-            p_rnd=p_rnd,
-            random_replicates=random_replicates,
-            seed=seed,
+        def call(_value: Any) -> Any:
+            last[0] = recast_from_staypoints(
+                staypoints, locations, min_minutes_for_encounter=args.min_minutes_for_encounter,
+                p_rnd=args.p_rnd, random_replicates=args.random_replicates, seed=args.seed,
+            )
+            return last[0]
+
+        # recast_from_staypoints is a pure function of the prepared objects, so the input is reused (recorded).
+        payload = common_runner.child_payload(
+            args.child_mode, call, iterations=args.iterations, fresh_input=False, rows=prepared["n_rows"],
+            packages=["fastmob", "polars", "pandas", "numpy"],
         )
-        times.append(time.perf_counter() - start)
+        result = last[0]
+        payload.update(
+            n_rows=prepared["n_rows"], n_locations=prepared["n_locations"], build_seconds=build_seconds,
+            time_steps=result.time_steps if result is not None else 0,
+            edge_count=len(result.classes) if result is not None else 0,
+        )
+        print(f"{RESULT_MARKER}{json.dumps(payload, sort_keys=True, default=str)}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"{RESULT_MARKER}{json.dumps(common_runner.error_payload(exc))}")
+    return 0
 
-    n_rows = prepared["n_rows"]
-    stats = summarize_times(times)
-    rows_per_second = n_rows / stats["average_seconds"] if stats["average_seconds"] else None
+
+def benchmark_recast(rows: int, backend: str, args: argparse.Namespace) -> dict[str, Any]:
+    """Parent: two child processes (timing, then memory) for one case."""
+    def build_cmd(mode: str) -> list[str]:
+        cmd = [
+            sys.executable, str(Path(__file__).resolve()), "--child-mode", mode, "--rows", str(rows),
+            "--backend", backend, "--iterations", str(args.iterations), "--data-path", str(args.data_path),
+            "--h3-resolution", str(args.h3_resolution),
+            "--min-minutes-for-encounter", str(args.min_minutes_for_encounter), "--p-rnd", str(args.p_rnd),
+            "--random-replicates", str(args.random_replicates), "--seed", str(args.seed),
+        ]
+        return cmd
+
+    run, mem = common_runner.two_pass(
+        build_cmd, RESULT_MARKER, timeout=args.case_timeout_seconds,
+        env=common_runner.child_env(None, args.threads), cwd=REPO_ROOT,
+    )
+    child = run.get("child", {})
+    fields = common_runner.result_fields(run, mem, threads=args.threads, python=sys.executable)
+    average = fields["average_seconds"]
+    n_rows = child.get("n_rows")
     return {
         "benchmark": "recast_from_staypoints",
         "backend": backend,
         "rows": rows,
         "n_rows": n_rows,
         "size_label": size_label(rows),
-        "n_locations": prepared["n_locations"],
-        "time_steps": result.time_steps if result is not None else 0,
-        "edge_count": len(result.classes) if result is not None else 0,
-        "build_seconds": build_seconds,
-        **stats,
-        "rows_per_second": rows_per_second,
+        "n_locations": child.get("n_locations"),
+        "time_steps": child.get("time_steps"),
+        "edge_count": child.get("edge_count"),
+        "build_seconds": child.get("build_seconds"),
+        **fields,
+        "rows_per_second": n_rows / average if (average and n_rows) else None,
     }
 
 
@@ -225,9 +248,15 @@ def write_latex_table(
 
 
 def fmt_seconds(row: dict[str, Any] | None) -> str:
-    if row is None or row.get("average_seconds") is None:
+    if row is None:
         return "n/a"
-    return f"{row['average_seconds']:.4f}"
+    if row.get("status") == "timeout":
+        return ">timeout"
+    if row.get("average_seconds") is None:
+        return "n/a"
+    memory = row.get("operation_memory_mb")
+    memory_text = f"{memory:.1f}" if isinstance(memory, (int, float)) else "n/a"
+    return f"{row['average_seconds']:.4f} / {memory_text}"
 
 
 def write_recast_tables(results: list[dict[str, Any]], results_dir: Path) -> None:
@@ -251,15 +280,14 @@ def write_recast_tables(results: list[dict[str, Any]], results_dir: Path) -> Non
         label="tab:social_recast_benchmark",
         columns=[
             ("size", "Size"),
-            ("fastmob_pandas_seconds", "Fastmob pandas s"),
-            ("fastmob_polars_seconds", "Fastmob polars s"),
+            ("fastmob_pandas_seconds", "Fastmob pandas s / MB"),
+            ("fastmob_polars_seconds", "Fastmob polars s / MB"),
         ],
         rows=table_rows,
         note=(
-            "Timings are the average across iterations, profiler-free, operation-only "
-            "perf_counter measurements of recast_from_staypoints after input construction "
-            "(H3 location assignment and Staypoints/global-Locations framing); there is no "
-            "comparison-library analogue for RECAST."
+            "Cells: mean seconds / peak-RSS increase in MB for recast_from_staypoints after input "
+            "construction (H3 assignment, Staypoints/global-Locations framing); >timeout: exceeded the case "
+            "limit. There is no comparison-library analogue for RECAST."
         ),
     )
 
@@ -269,19 +297,25 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
     parser.add_argument("--rows", type=int, nargs="+", default=DEFAULT_ROWS)
     parser.add_argument("--backend", choices=["pandas", "polars", "both"], default="both")
-    parser.add_argument("--iterations", type=int, default=3)
+    parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
+    parser.add_argument("--case-timeout-seconds", type=float, default=7200.0)
     parser.add_argument("--h3-resolution", type=int, default=H3_RESOLUTION)
     parser.add_argument("--min-minutes-for-encounter", type=int, default=5)
     parser.add_argument("--p-rnd", type=float, default=1e-3)
     parser.add_argument("--random-replicates", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=None)
-    parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
+    parser.add_argument("--results-dir", type=Path, default=None)
+    common_runner.add_protocol_args(parser)
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.child_mode:
+        return run_child(args)
+    if args.results_dir is None:
+        args.results_dir = RESULTS_DIR / common_env.host_slug("fastmob", args.threads)
 
     if not args.data_path.is_file():
         print(f"skipped: YJMob100K parquet not found at {args.data_path} (pass --data-path)")
@@ -301,22 +335,12 @@ def main(argv: list[str] | None = None) -> int:
     for rows in sorted(args.rows, key=lambda value: (value == FULL_ROWS, value)):
         for backend in backends:
             print(f"Benchmarking recast_from_staypoints: rows={size_label(rows)}, backend={backend}...", flush=True)
-            result = benchmark_recast(
-                args.data_path,
-                rows,
-                backend,
-                args.iterations,
-                h3_resolution=args.h3_resolution,
-                min_minutes_for_encounter=args.min_minutes_for_encounter,
-                p_rnd=args.p_rnd,
-                random_replicates=args.random_replicates,
-                seed=args.seed,
-            )
+            result = benchmark_recast(rows, backend, args)
             results.append(result)
+            avg, mem = result["average_seconds"], result["operation_memory_mb"]
             print(
-                f"  size={result['size_label']:>6} backend={backend:<7} rows={result['n_rows']:>10} "
-                f"edges={result['edge_count']:>8} build_s={result['build_seconds']:.4f} "
-                f"avg_seconds={result['average_seconds']:.4f}",
+                f"  size={result['size_label']:>6} backend={backend:<7} status={result['status']} "
+                f"avg_seconds={avg if avg is None else round(avg, 4)} memory_mb={mem if mem is None else round(mem, 1)}",
                 flush=True,
             )
 
@@ -330,8 +354,14 @@ def main(argv: list[str] | None = None) -> int:
             "random_replicates": args.random_replicates,
             "seed": args.seed,
             "data_path": str(args.data_path),
-            "python_version": sys.version,
+            "python_version_driver": sys.version,
             "platform": platform.platform(),
+            "host": common_metadata.host_provenance(),
+            "iterations": args.iterations,
+            "threads": args.threads,
+            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "memory_method": common_runner.MEMORY_METHOD_NAME,
+            "fresh_input_per_call": False,
         },
         "results": results,
     }

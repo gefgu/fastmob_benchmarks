@@ -27,6 +27,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
 
 DEFAULT_FASTMOB_ROOT = REPO_ROOT  # this repo hosts the privacy speed suite and reference fixtures
 ATTACKS = (
@@ -45,10 +46,14 @@ def tex_escape(value: object) -> str:
     return str(value).replace("\\", r"\textbackslash{}").replace("_", r"\_").replace("%", r"\%").replace("&", r"\&")
 
 
-def host_output_dir() -> Path:
-    cpu = platform.processor().lower().replace(" ", "_") or "unknown_cpu"
-    cpu = "".join(char for char in cpu if char.isalnum() or char == "_")[:48]
-    return REPO_ROOT / "benchmarks" / "privacy" / "results" / f"py{sys.version_info.major}{sys.version_info.minor}_{cpu}"
+def host_output_dir(threads: str = "default") -> Path:
+    return REPO_ROOT / "benchmarks" / "privacy" / "results" / common_env.host_slug("fastmob", threads)
+
+
+def result_is_current(path: Path, profile: str) -> bool:
+    """Engine outputs written before the protocol lack ``warmup_seconds`` / the ``vmhwm_reset`` memory method."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return ('"vmhwm_reset"' in text) if profile == "memory" else ('"warmup_seconds"' in text)
 
 
 def result_name(library: str, profile: str, order: str, backend: str | None = None) -> str:
@@ -97,9 +102,11 @@ def run_suite(args: argparse.Namespace) -> None:
         for profile in ("speed", "memory"):
             for order in ("raw", "sorted"):
                 result_path = args.output_dir / result_name(library, profile, order, backend)
-                if result_path.is_file():
+                if result_path.is_file() and result_is_current(result_path, profile):
                     print(f"Reusing: {result_path}", flush=True)
                     continue
+                if result_path.is_file():
+                    print(f"Stale (older methodology), re-measuring: {result_path}", flush=True)
                 command = [
                     str(python), str(suite), "--library", library, "--profile", profile,
                     "--input-order", order, "--iterations", str(args.iterations),
@@ -110,7 +117,7 @@ def run_suite(args: argparse.Namespace) -> None:
                 if backend:
                     command.extend(["--backend", backend])
                 print("Running:", " ".join(command), flush=True)
-                environment = os.environ.copy()
+                environment = common_runner.child_env(None, args.threads)
                 environment["PYTHONPATH"] = f"{args.fastmob_root}{os.pathsep}{environment.get('PYTHONPATH', '')}"
                 subprocess.run(command, cwd=args.fastmob_root, env=environment, check=True)
 
@@ -206,7 +213,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fastmob-root", type=Path, default=DEFAULT_FASTMOB_ROOT)
     parser.add_argument("--skmob-venv", type=Path, default=Path(common_env.resolve_python("skmob") or DEFAULT_FASTMOB_ROOT / ".venv-skmob" / "bin" / "python").parents[1])
-    parser.add_argument("--output-dir", type=Path, default=host_output_dir())
+    parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--threads", choices=["default", "1"], default="default")
     parser.add_argument("--iterations", type=int, default=5)
     parser.add_argument("--sleep", type=float, default=0.5)
     parser.add_argument("--repeat-dataset", type=int, default=1000)
@@ -218,6 +226,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     args.fastmob_root = args.fastmob_root.resolve()
+    if args.output_dir is None:
+        args.output_dir = host_output_dir(args.threads)
     args.skmob_venv = args.skmob_venv.resolve()
     args.output_dir = args.output_dir.resolve()
     if args.data_path is not None:

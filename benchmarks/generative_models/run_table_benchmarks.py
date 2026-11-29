@@ -46,6 +46,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
+
+THREADS = "default"  # set from --threads in main()
 
 FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 GEN_DIR = Path(__file__).resolve().parent
@@ -211,11 +216,11 @@ def build_env_slug(cpu_info: dict[str, Any]) -> str:
     normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
     normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"py{sys.version_info.major}{sys.version_info.minor}_{normalized}_{cpu_info['cores']}c"
+    return f"{common_env.python_tag()}_{normalized}_{cpu_info['cores']}c"
 
 
-def get_default_output_dir() -> Path:
-    return GEN_DIR / "results" / build_env_slug(detect_cpu_info())
+def get_default_output_dir(threads: str = "default") -> Path:
+    return GEN_DIR / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(threads))
 
 
 def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
@@ -256,8 +261,12 @@ def run_gen_invocation(inv: dict[str, Any], output_dir: Path, *, rerun: bool) ->
     expected = gen_output_path(output_dir, inv)
     label = f"{inv['name']}_{inv['library']}_{inv['profile']}"
     if expected.exists() and not rerun:
-        print(f"reused {label}: {expected.name} already present", flush=True)
-        return {"status": "reused", "path": str(expected)}
+        text = expected.read_text(encoding="utf-8", errors="replace")
+        marker = '"vmhwm_reset"' if inv["profile"] == "memory" else '"warmup_seconds"'
+        if marker in text:
+            print(f"reused {label}: {expected.name} already present", flush=True)
+            return {"status": "reused", "path": str(expected)}
+        print(f"stale {expected.name} (older methodology) -> rerunning {label}", flush=True)
 
     python = fastmob_python() if inv["library"] == "fastmob" else skmob_python()
     cmd = [
@@ -283,7 +292,7 @@ def run_gen_invocation(inv: dict[str, Any], output_dir: Path, *, rerun: bool) ->
 
     print(f"starting {label}: {' '.join(cmd)}", flush=True)
     start = time.perf_counter()
-    proc = subprocess.Popen(cmd, cwd=GEN_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(cmd, cwd=GEN_DIR, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         stdout, _ = proc.communicate(timeout=inv["timeout"])
     except subprocess.TimeoutExpired:
@@ -340,25 +349,6 @@ def _load_humobi_sequences(data_path: Path):
     return {uid: seq for uid, seq in sequences.items() if len(seq) > NEXT_LOCATION_ORDER}
 
 
-def _memray_peak_mb(func) -> float:
-    import memray
-
-    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
-        memray_path = f.name
-    os.unlink(memray_path)
-    try:
-        with memray.Tracker(memray_path, native_traces=False):
-            func()
-        reader = memray.FileReader(memray_path)
-        peak_bytes = sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))
-        return peak_bytes / (1024 * 1024)
-    finally:
-        try:
-            os.unlink(memray_path)
-        except OSError:
-            pass
-
-
 def run_next_location_memory_child(args: argparse.Namespace) -> int:
     data_path = NEXT_LOC_DATA_DIR / NEXT_LOCATION_TIERS[args.tier]
     try:
@@ -380,8 +370,17 @@ def run_next_location_memory_child(args: argparse.Namespace) -> int:
                 return {uid: MarkovChain(seq, NEXT_LOCATION_ORDER) for uid, seq in sequences.items()}
 
         call()  # untracked warm-up
-        peak_mb = _memray_peak_mb(call)
-        emit_child_result({"status": "ok", "average_peak_memory_mb": peak_mb})
+        peak = common_measure.measure_peak_rss(call)
+        emit_child_result(
+            {
+                "status": "ok",
+                "average_peak_memory_mb": peak["delta_mb"],
+                "operation_memory_mb": peak["delta_mb"],
+                "gross_max_rss_mb": peak["peak_rss_mb"],
+                "memory_method": peak["method"],
+                "provenance": common_metadata.child_provenance(["fastmob", "humobi", "polars", "pandas", "numpy"]),
+            }
+        )
     except Exception as exc:  # noqa: BLE001
         emit_child_result({"status": "error", "reason": f"{type(exc).__name__}: {exc}"})
     return 0
@@ -409,7 +408,7 @@ def run_next_location_memory_case(library: str, tier: str, *, timeout: float) ->
     label = f"next_location_memory_{library}_{tier}"
     print(f"starting {label}", flush=True)
     start = time.perf_counter()
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -435,7 +434,12 @@ def run_all_next_location_memory(output_dir: Path, *, rerun: bool, timeout: floa
         for library in ("fastmob", "humobi"):
             key = f"{library}_{tier}"
             checkpoint = output_dir / f"next_location_memory_{key}.json"
-            if checkpoint.exists() and not rerun:
+            if checkpoint.exists() and not rerun and "memory_method" not in checkpoint.read_text(encoding="utf-8"):
+                print(f"stale next_location_memory_{key} (older methodology) -> rerunning", flush=True)
+                rerun_this = True
+            else:
+                rerun_this = False
+            if checkpoint.exists() and not rerun and not rerun_this:
                 results[key] = json.loads(checkpoint.read_text(encoding="utf-8"))
                 print(f"reused next_location_memory_{key}: {results[key].get('status')}", flush=True)
                 continue
@@ -832,11 +836,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--rerun", action="store_true")
     parser.add_argument("--next-location-timeout", type=float, default=600.0)
     parser.add_argument("--tables-from", dest="tables_from", type=Path, default=None)
+    parser.add_argument("--threads", choices=["default", "1"], default="default")
     return parser.parse_args(argv)
 
 
 def run_suite(args: argparse.Namespace) -> int:
-    output_dir = args.output_dir or get_default_output_dir()
+    output_dir = args.output_dir or get_default_output_dir(args.threads)
     output_dir.mkdir(parents=True, exist_ok=True)
     print(f"output dir: {output_dir}", flush=True)
 
@@ -853,6 +858,8 @@ def run_suite(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    global THREADS
+    THREADS = args.threads
     if args.child_mode == "next_location_memory":
         return run_next_location_memory_child(args)
     if args.tables_from:

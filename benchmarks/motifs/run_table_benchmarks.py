@@ -1,4 +1,4 @@
-"""Run daily-motif-creation benchmarks with Memray peak-allocation measurements.
+"""Run daily-motif-creation benchmarks (METHODOLOGY.md protocol: mean time, peak-RSS increase).
 
 Split out of ``../preprocessing/run_table_benchmarks.py`` (previously
 ``preprocessing_postprocessing/run_table_benchmarks.py``, which combined both
@@ -10,8 +10,8 @@ preprocessing suite there is no external-library comparison here.
 Dependency note: this suite still imports ``benchmarks.individual.speed_suite``
 (for ``make_visit_input`` and the Brightkite loaders), ``benchmarks.benchmark_env``
 and ``benchmarks.utils``. They live in this repo (merged from fastmob's old
-harness) and are listed as "legacy engines" in ``docs/coverage_matrix.md``;
-porting motifs onto ``benchmarks/_common`` (METHODOLOGY.md) is pending.
+harness) and are listed as "legacy engines" in ``docs/coverage_matrix.md``.
+Timing, memory and provenance come from ``benchmarks/_common``.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks.benchmark_env import detect_cpu_info, get_default_output_dir
 from benchmarks.utils import call_benchmark_func, size_label, summarize_times, write_json
 
@@ -162,59 +164,22 @@ def motif_callable() -> tuple[Any, dict[str, Any]]:
     return daily_motifs, {}
 
 
+LARGE_INPUT_ROWS = 10_000_000  # above this the input object is reused (a fresh copy would not fit in RAM); recorded
+
+
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.size, args.backend)
     try:
         input_value = load_case_input(case, args)
         rows = len(input_value)
-        if args.child_mode == "load-only":
-            emit_child_result({"status": "ok", "rows": rows, "times_seconds": [], "iterations_completed": 0})
-            return 0
-
         func, kwargs = motif_callable()
-        times: list[float] = []
-        peak_memory_mb = None
-        if args.motif_memory_method == "memray":
-            import memray
-
-            call_benchmark_func(func, input_value, kwargs)
-            for _ in range(args.iterations):
-                start = time.perf_counter()
-                call_benchmark_func(func, input_value, kwargs)
-                times.append(time.perf_counter() - start)
-
-            memray_dir = Path(tempfile.mkdtemp(prefix="fastmob-memray-"))
-            memray_path = memray_dir / "profile.bin"
-            try:
-                with memray.Tracker(memray_path, native_traces=True):
-                    call_benchmark_func(func, input_value, kwargs)
-                peak_memory_mb = memray.FileReader(memray_path).metadata.peak_memory / (1024 * 1024)
-            finally:
-                try:
-                    memray_path.unlink()
-                except OSError:
-                    pass
-                try:
-                    memray_dir.rmdir()
-                except OSError:
-                    pass
-        else:
-            call_benchmark_func(func, input_value, kwargs)
-            for _ in range(args.iterations):
-                start = time.perf_counter()
-                call_benchmark_func(func, input_value, kwargs)
-                times.append(time.perf_counter() - start)
-
-        emit_child_result(
-            {
-                "status": "ok",
-                "rows": rows,
-                "times_seconds": times,
-                "iterations_completed": len(times),
-                "operation_memray_peak_mb": peak_memory_mb,
-                **summarize_times(times),
-            }
+        fresh = (not args.no_fresh_input) and 0 < case.size <= LARGE_INPUT_ROWS
+        payload = common_runner.child_payload(
+            args.child_mode, lambda value: call_benchmark_func(func, value, kwargs), input_value=input_value,
+            iterations=args.iterations, fresh_input=fresh, rows=rows,
+            packages=["fastmob", "polars", "pandas", "numpy"],
         )
+        emit_child_result(payload)
         return 0
     except MissingYJMobDataError as exc:
         emit_child_result(
@@ -222,16 +187,7 @@ def run_child(args: argparse.Namespace) -> int:
         )
         return 0
     except Exception as exc:  # noqa: BLE001
-        emit_child_result(
-            {
-                "status": "error",
-                "reason": f"{type(exc).__name__}: {exc}",
-                "rows": 0,
-                "times_seconds": [],
-                "iterations_completed": 0,
-                **summarize_times([]),
-            }
-        )
+        emit_child_result(common_runner.error_payload(exc))
         return 0
 
 
@@ -243,135 +199,44 @@ def venv_python(library: str) -> Path | None:
     return common_env.resolve_python("fastmob")
 
 
-def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> dict[str, Any]:
-    python = venv_python(case.library)
-    if python is None:
-        return {"status": "skipped", "reason": f"venv python not found for {case.library}", "maximum_rss_kb": None, "child": {}}
-    if not TIME_BIN.exists():
-        return {"status": "skipped", "reason": "/usr/bin/time not found", "maximum_rss_kb": None, "child": {}}
-
-    cmd = [
-        str(TIME_BIN),
-        "-v",
-        str(python),
-        str(Path(__file__).resolve()),
-        "--child-mode",
-        child_mode,
-        "--library",
-        case.library,
-        "--size",
-        str(case.size),
-        "--iterations",
-        str(args.iterations),
-        "--data-path",
-        str(args.data_path),
-        "--motif-dataset",
-        args.motif_dataset,
-        "--motif-memory-method",
-        args.motif_memory_method,
-        "--yjmob-h3-resolution",
-        str(args.yjmob_h3_resolution),
-    ]
-    if case.backend:
-        cmd.extend(["--backend", case.backend])
-    if args.yjmob_data_path:
-        cmd.extend(["--yjmob-data-path", str(args.yjmob_data_path)])
-
-    env = os.environ.copy()
-    venv = str(python.parents[1])
-    env.pop("CONDA_PREFIX", None)
-    env["VIRTUAL_ENV"] = venv
-    env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
-
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-    timed_out = False
-    try:
-        stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        os.killpg(proc.pid, signal.SIGKILL)
-        stdout, stderr = proc.communicate()
-
-    rss = parse_max_rss_kb(stderr)
-    child = parse_child_result(stdout)
-    if timed_out:
-        return {
-            "status": "timeout",
-            "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds",
-            "maximum_rss_kb": rss,
-            "stdout": stdout,
-            "stderr": stderr,
-            "returncode": proc.returncode,
-            "child": child,
-        }
-    status = child.get("status", "error" if proc.returncode else "unknown")
-    reason = child.get("reason")
-    if proc.returncode != 0 and status == "unknown":
-        status = "error"
-        reason = proc.stderr.strip()[-500:]
-    return {
-        "status": status,
-        "reason": reason,
-        "maximum_rss_kb": rss,
-        "stdout": stdout,
-        "stderr": stderr,
-        "returncode": proc.returncode,
-        "child": child,
-    }
-
-
-def parse_max_rss_kb(stderr: str) -> int | None:
-    match = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", stderr)
-    return int(match.group(1)) if match else None
-
-
-def parse_child_result(stdout: str) -> dict[str, Any]:
-    for line in stdout.splitlines():
-        if line.startswith(RESULT_MARKER):
-            return json.loads(line[len(RESULT_MARKER) :])
-    return {}
-
-
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
-    load = run_timed_child(case, "load-only", args)
-    run = run_timed_child(case, "run", args)
+    python = venv_python(case.library)
+    if python is None:
+        return {
+            "operation": "daily_motifs", "library": case.library, "backend": case.backend, "size": case.size,
+            "label": case_size_label(case.size), "status": "skipped",
+            "reason": f"venv python not found for {case.library}",
+        }
 
-    load_rss = load.get("maximum_rss_kb")
-    run_rss = run.get("maximum_rss_kb")
-    load_mb = load_rss / 1024 if isinstance(load_rss, int) else None
-    gross_mb = run_rss / 1024 if isinstance(run_rss, int) else None
-    delta_mb = max(0.0, gross_mb - load_mb) if gross_mb is not None and load_mb is not None else None
-    child = run.get("child", {})
-    memray_peak_mb = child.get("operation_memray_peak_mb")
-    run_status = run.get("status")
-    operation_memory_mb = memray_peak_mb if run_status == "ok" and memray_peak_mb is not None else (delta_mb if run_status == "ok" else None)
+    def build_cmd(mode: str) -> list[str]:
+        cmd = [
+            str(python), str(Path(__file__).resolve()), "--child-mode", mode, "--library", case.library,
+            "--size", str(case.size), "--iterations", str(args.iterations), "--data-path", str(args.data_path),
+            "--motif-dataset", args.motif_dataset, "--yjmob-h3-resolution", str(args.yjmob_h3_resolution),
+        ]
+        if args.yjmob_data_path:
+            cmd.extend(["--yjmob-data-path", str(args.yjmob_data_path)])
+        if args.no_fresh_input:
+            cmd.append("--no-fresh-input")
+        if case.backend:
+            cmd.extend(["--backend", case.backend])
+        return cmd
+
+    run, mem = common_runner.two_pass(
+        build_cmd, RESULT_MARKER, timeout=args.case_timeout_seconds,
+        env=common_runner.child_env(python, args.threads), cwd=REPO_ROOT,
+    )
     result = {
-        "operation": "daily_motifs",
-        "library": case.library,
-        "backend": case.backend,
-        "size": case.size,
-        "label": case_size_label(case.size),
-        "rows": child.get("rows") or load.get("child", {}).get("rows"),
-        "status": run_status,
-        "reason": run.get("reason"),
-        "average_seconds": child.get("average_seconds"),
-        "minimum_seconds": child.get("minimum_seconds"),
-        "iterations_completed": child.get("iterations_completed", 0),
-        "times_seconds": child.get("times_seconds", []),
-        "gross_max_rss_mb": gross_mb,
-        "load_baseline_rss_mb": load_mb,
-        "operation_rss_delta_mb": delta_mb,
-        "operation_memray_peak_mb": memray_peak_mb,
-        "operation_memory_mb": operation_memory_mb,
-        "load_status": load.get("status"),
-        "load_reason": load.get("reason"),
+        "operation": "daily_motifs", "library": case.library, "backend": case.backend, "size": case.size,
+        "label": case_size_label(case.size), "motif_dataset": args.motif_dataset,
+        **common_runner.result_fields(run, mem, threads=args.threads, python=python),
     }
-    elapsed = result["minimum_seconds"]
+    elapsed = result["average_seconds"]
     memory = result["operation_memory_mb"]
     elapsed_text = f"{elapsed:.4f}s" if isinstance(elapsed, (int, float)) else "n/a"
     memory_text = f"{memory:.1f}MB" if isinstance(memory, (int, float)) else "n/a"
-    print(f"finished {case.label}: {result['status']} time={elapsed_text} memory={memory_text}", flush=True)
+    print(f"finished {case.label}: {result['status']} avg={elapsed_text} memory={memory_text}", flush=True)
     return result
 
 
@@ -407,7 +272,7 @@ def case_matches_filters(case: Case, args: argparse.Namespace) -> bool:
 
 
 def run_suite(args: argparse.Namespace) -> int:
-    output_dir = args.output_dir or get_default_output_dir()
+    output_dir = args.output_dir or Path(str(get_default_output_dir()) + common_runner.threads_suffix(args.threads))
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_dir = args.checkpoint_dir or (output_dir / "checkpoints")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -417,8 +282,12 @@ def run_suite(args: argparse.Namespace) -> int:
     for idx, case in enumerate(cases, start=1):
         checkpoint_path = checkpoint_dir / case.checkpoint_name
         should_rerun = args.rerun or should_rerun_status(checkpoint_path, args)
-        if checkpoint_path.exists() and not should_rerun:
-            result = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        old = json.loads(checkpoint_path.read_text(encoding="utf-8")) if checkpoint_path.exists() else None
+        if old is not None and not should_rerun and not common_runner.is_current_checkpoint(old, threads=args.threads):
+            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.label}", flush=True)
+            old = None
+        if old is not None and not should_rerun:
+            result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
@@ -453,7 +322,11 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
             "motif_sizes": args.motif_sizes,
             "iterations": args.iterations,
             "motif_dataset": args.motif_dataset,
-            "motif_memory_method": args.motif_memory_method,
+            "host": common_metadata.host_provenance(cpu["model"]),
+            "threads": args.threads,
+            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "memory_method": common_runner.MEMORY_METHOD_NAME,
+            "large_input_rows_reuse_input": LARGE_INPUT_ROWS,
             "yjmob_h3_resolution": args.yjmob_h3_resolution,
         },
         "results": results,
@@ -592,17 +465,16 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--child-mode", choices=["load-only", "run"], default=None)
+    parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
     parser.add_argument("--library", choices=["fastmob"], default="fastmob")
     parser.add_argument("--backend", choices=FASTMOB_BACKENDS, default=None)
     parser.add_argument("--size", type=int, default=4_000_000)
-    parser.add_argument("--iterations", type=int, default=3)
     parser.add_argument("--motif-sizes", type=int, nargs="+", default=list(DEFAULT_MOTIF_SIZES))
     parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
     parser.add_argument("--yjmob-data-path", type=Path, default=None)
     parser.add_argument("--yjmob-h3-resolution", type=int, default=9)
     parser.add_argument("--motif-dataset", choices=["yjmob", "brightkite"], default="yjmob")
-    parser.add_argument("--motif-memory-method", choices=["memray", "rss_delta"], default="memray")
+    common_runner.add_protocol_args(parser)
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--case-backends", choices=[*FASTMOB_BACKENDS, "none"], nargs="+", default=None)
     parser.add_argument("--tables-from", dest="results_json", type=Path, default=None)

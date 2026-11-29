@@ -111,30 +111,10 @@ def run_timed_call(
     iterations: int,
     sleep_seconds: float,
 ) -> dict[str, Any]:
-    print("    Warming up...")
-    call_benchmark_func(func, make_input(), kwargs)
-
-    times: list[float] = []
-    for i in range(iterations):
-        if sleep_seconds:
-            time.sleep(sleep_seconds)
-        start = time.perf_counter()
-        call_benchmark_func(func, make_input(), kwargs)
-        end = time.perf_counter()
-        duration = end - start
-        times.append(duration)
-        print(f"    Round {i + 1}: {duration:.4f} seconds")
-
-    summary = summarize_times(times)
-    # TODO(cleanup): iterations=0 makes summary values None and this format raises TypeError; print "n/a" or reject iterations < 1.
-    print(f"    Average Time: {summary['average_seconds']:.4f} s")
-    print(f"    Minimum Time: {summary['minimum_seconds']:.4f} s")
-    return {
-        "status": "ok",
-        "times_seconds": times,
-        "iterations_completed": len(times),
-        **summary,
-    }
+    """Protocol timing (METHODOLOGY.md section 3): warm-up, N rounds, fresh input per call, mean reported."""
+    return _common_measure().timed_rounds(
+        lambda value: call_benchmark_func(func, value, kwargs), make_input, iterations=iterations, sleep_seconds=sleep_seconds
+    )
 
 
 def run_memory_call(
@@ -145,42 +125,22 @@ def run_memory_call(
     iterations: int,
     sleep_seconds: float,
 ) -> dict[str, Any]:
-    import contextlib
-    import tempfile
+    """Protocol memory (METHODOLOGY.md section 4): one call, peak-RSS increase. ``iterations`` is ignored on purpose."""
+    return _common_measure().memory_rounds(
+        lambda value: call_benchmark_func(func, value, kwargs), make_input, sleep_seconds=sleep_seconds
+    )
 
-    import memray
 
-    peak_memory_mb: list[float] = []
-    for i in range(iterations):
-        if sleep_seconds:
-            time.sleep(sleep_seconds)
-        gc.collect()
-        with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as f:
-            tmp_path = f.name
-        os.unlink(tmp_path)  # memray requires the destination to not exist yet
-        try:
-            with memray.Tracker(tmp_path, native_traces=False):
-                call_benchmark_func(func, make_input(), kwargs)
-            reader = memray.FileReader(tmp_path)
-            peak_bytes = sum(r.size for r in reader.get_high_watermark_allocation_records(merge_threads=True))
-            peak_mb = peak_bytes / (1024 * 1024)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(tmp_path)
-        peak_memory_mb.append(peak_mb)
-        print(f"    Round {i + 1}: {peak_mb:.4f} MB peak (memray)")
+def _common_measure() -> Any:
+    import sys
+    from pathlib import Path
 
-    summary = summarize_memory(peak_memory_mb)
-    print(f"    Average Peak Memory: {summary['average_peak_memory_mb']:.4f} MB")
-    print(f"    Minimum Peak Memory: {summary['minimum_peak_memory_mb']:.4f} MB")
-    print(f"    Maximum Peak Memory: {summary['maximum_peak_memory_mb']:.4f} MB")
-    return {
-        "status": "ok",
-        "peak_memory_mb": peak_memory_mb,
-        "current_memory_mb": [],
-        "iterations_completed": len(peak_memory_mb),
-        **summary,
-    }
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from benchmarks._common import measure
+
+    return measure
 
 
 def run_profiled_call(
