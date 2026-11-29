@@ -1,0 +1,14 @@
+[project]
+name = "fastmob-benchmarks"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["fastmob>=0.3.4,<0.4", "numpy", "pandas", "polars<2", "pyarrow", "scipy", "matplotlib", "psutil"]
+
+[dependency-groups]
+dev = ["pytest", "ruff", "scalene", "memray", "scikit-learn", "statsmodels", "geopandas", "shapely", "pyproj", "duckdb"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+markers = ["slow: runs a large-scale benchmark workload"]

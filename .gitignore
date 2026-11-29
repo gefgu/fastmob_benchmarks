@@ -98,3 +98,7 @@ __pycache__/
 # R
 .Rhistory
 .RData
+
+/graphify-out/
+/rust/target/
+/data/loc-brightkite_totalCheckins.txt.gz
