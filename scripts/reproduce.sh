@@ -13,6 +13,7 @@
 # Works from any directory; every path is resolved from the repository root.
 set -euo pipefail
 
+CALLER_PWD="$PWD"  # relative --out paths are resolved against the caller's directory, not the repo root
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
@@ -163,7 +164,10 @@ cmd_quick() {
         esac
         shift
     done
-    case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+    case "$out" in /*) ;; *) out="$CALLER_PWD/$out" ;; esac
+    out="$(cd "$(dirname "$out")" 2>/dev/null && pwd)/$(basename "$out")" || die "cannot resolve --out"
+    case "$ROOT/" in "$out"/*) die "--out must not be the repository root or one of its parents: $out" ;; esac
+    [ "$out" != "/" ] || die "--out must not be /"
 
     local PY
     PY="$(bash scripts/fastmob_python.sh)"
@@ -215,7 +219,8 @@ PYEOF
     done
 
     echo "== quick run: data=$data_path out=$out libraries(preprocessing)=${prep_libs[*]} libraries(measures)=${meas_libs[*]}"
-    rm -rf "$out"
+    # Only the directories this command writes are replaced; anything else in --out is left alone.
+    rm -rf "$out/preprocessing" "$out/measures" "$out/figures"
     mkdir -p "$out"
 
     echo "== [1/3] preprocessing (Indexed + Presorted)"
@@ -246,6 +251,24 @@ PYEOF
     if [ ${#meas_libs[@]} -eq 1 ]; then
         echo "(measures figures compare libraries; none drawn because no comparison env exists. Run 'scripts/reproduce.sh setup' for skmob.)"
     fi
+    # A smoke run that measured nothing must not pass: every fastmob checkpoint has to be status "ok".
+    "$PY" - "$out" <<'PYEOF'
+import json, pathlib, sys
+
+bad = []
+n = 0
+for path in pathlib.Path(sys.argv[1]).glob("*/checkpoints/*.json"):
+    result = json.loads(path.read_text())
+    if result.get("library", "fastmob") == "fastmob":
+        n += 1
+        if result.get("status") != "ok":
+            bad.append(f"{path.name}: {result.get('status')} {result.get('reason') or ''}".strip())
+if n == 0 or bad:
+    print(f"ERROR: quick run produced {n} fastmob checkpoints, {len(bad)} not ok", file=sys.stderr)
+    print("\n".join(bad[:10]), file=sys.stderr)
+    sys.exit(1)
+print(f"== check: {n} fastmob checkpoints, all ok")
+PYEOF
     echo
     echo "== produced files"
     find "$out" \( -name checkpoints -o -name tables_partial \) -prune -o -type f \( -name '*.tex' -o -name '*.csv' -o -name '*.pdf' \) -print | sort

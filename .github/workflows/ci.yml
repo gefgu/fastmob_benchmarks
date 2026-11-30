@@ -35,6 +35,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --frozen --group test
+      # The runners measure with GNU time; make sure it exists on the runner.
+      - run: command -v /usr/bin/time || sudo apt-get install -y time
       # End-to-end smoke run on deterministic synthetic data: no dataset is downloaded.
       - run: bash scripts/reproduce.sh quick --synthetic
       - uses: actions/upload-artifact@v7
