@@ -15,7 +15,6 @@ row/axis -- see README.md's "Two dataset families" note):
 Produces, per dataset family: a primary order=2 sweep across every tier, and
 (Brightkite only) a secondary order in {1, 2, 3} sweep at the n8000 tier.
 """
-import csv
 import glob
 import json
 import sys
@@ -27,6 +26,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common.fmt import fmt_seconds, tex_escape  # noqa: E402
+from benchmarks._common.output import write_csv_rows  # noqa: E402
 
 RESULTS_RAW = HERE / "results" / "raw"
 RESULTS_DIR = HERE / "results"
@@ -100,11 +100,7 @@ def write_csv(rows):
         "rows_per_second",
         "reason",
     ]
-    with open(RESULTS_DIR / "next_location_benchmark.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns)
-        w.writeheader()
-        for row in rows:
-            w.writerow(row)
+    write_csv_rows(RESULTS_DIR / "next_location_benchmark.csv", [{column: row.get(column) for column in columns} for row in rows])
 
 
 def fmt(v):

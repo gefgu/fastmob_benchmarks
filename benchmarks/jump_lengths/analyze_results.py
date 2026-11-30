@@ -6,6 +6,13 @@ import glob
 import json
 import os
 from pathlib import Path
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from benchmarks._common.output import write_csv_rows  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 # RESULTS_ROOT mirrors run_hyperfine.sh's own env var, so a per-host run's
@@ -155,8 +162,6 @@ def main():
 
 
 def write_csv(rows):
-    import csv
-
     columns = [
         "library",
         "size",
@@ -169,11 +174,7 @@ def write_csv(rows):
         "adjusted_min_s",
         "status",
     ]
-    with open(RESULTS_DIR / "jump_lengths_benchmark.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns)
-        w.writeheader()
-        for row in rows:
-            w.writerow(row)
+    write_csv_rows(RESULTS_DIR / "jump_lengths_benchmark.csv", [{column: row.get(column) for column in columns} for row in rows])
 
 
 def fmt(v):

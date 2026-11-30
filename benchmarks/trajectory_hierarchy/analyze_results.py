@@ -4,11 +4,17 @@ hyperfine baseline-subtraction step here -- these are already in-process, comput
 per-stage timings (see the module docstrings of the two compute_*.py scripts and the
 "Timing method" section of README.md for why).
 """
-import csv
 import glob
 import json
 import os
 from pathlib import Path
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from benchmarks._common.output import write_csv_rows  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 # RESULTS_ROOT mirrors compute_trackintel.py/compute_fastmob.py's own
@@ -79,11 +85,7 @@ def write_csv(rows):
         "rows_per_second",
         "reason",
     ]
-    with open(RESULTS_DIR / "trajectory_hierarchy_benchmark.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns)
-        w.writeheader()
-        for row in rows:
-            w.writerow(row)
+    write_csv_rows(RESULTS_DIR / "trajectory_hierarchy_benchmark.csv", [{column: row.get(column) for column in columns} for row in rows])
 
 
 def fmt(v):

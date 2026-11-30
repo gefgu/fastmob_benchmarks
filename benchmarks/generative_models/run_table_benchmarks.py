@@ -213,7 +213,7 @@ def run_gen_invocation(inv: dict[str, Any], output_dir: Path, *, rerun: bool) ->
     if expected.exists() and not rerun:
         text = expected.read_text(encoding="utf-8", errors="replace")
         marker = '"vmhwm_reset"' if inv["profile"] == "memory" else '"warmup_seconds"'
-        if marker in text:
+        if marker in text and "synthetic_seeded" in text:
             print(f"reused {label}: {expected.name} already present", flush=True)
             return {"status": "reused", "path": str(expected)}
         print(f"stale {expected.name} (older methodology) -> rerunning {label}", flush=True)
@@ -413,6 +413,18 @@ def load_json(path: Path) -> dict[str, Any] | None:
         return None
 
 
+def load_synthetic_json(path: Path) -> dict[str, Any] | None:
+    """``load_json`` that drops payloads not measured on this suite's seeded synthetic inputs (with a note)."""
+    payload = load_json(path)
+    if payload is None:
+        return None
+    input_type = (payload.get("metadata") or {}).get("input_type")
+    if input_type != "synthetic_seeded":
+        print(f"note: ignoring {path} (input_type={input_type!r}, not 'synthetic_seeded')", flush=True)
+        return None
+    return payload
+
+
 def index_large_scale_results(payload: dict[str, Any] | None) -> dict[int, dict[str, Any]]:
     """label/size -> {metric_name: metric_result}."""
     if not payload:
@@ -472,13 +484,13 @@ def find_diary_case(payload: dict[str, Any] | None) -> dict[str, Any]:
 def load_legacy_large_scale(filename: str) -> dict[int, dict[str, Any]]:
     merged: dict[int, dict[str, Any]] = {}
     for legacy_dir in LEGACY_RESULTS_DIRS:
-        merged = merge_metric_dicts(merged, index_large_scale_results(load_json(legacy_dir / filename)))
+        merged = merge_metric_dicts(merged, index_large_scale_results(load_synthetic_json(legacy_dir / filename)))
     return merged
 
 
 def load_legacy_diary_case(filename: str) -> dict[str, Any]:
     for legacy_dir in LEGACY_RESULTS_DIRS:
-        case = find_diary_case(load_json(legacy_dir / filename))
+        case = find_diary_case(load_synthetic_json(legacy_dir / filename))
         if case:
             return case
     return {}
@@ -513,7 +525,7 @@ def load_data_sources(output_dir: Path) -> ModelDataSources:
     # exist in output_dir by the time the table is built.
     def fresh(mode: str, profile: str, library: str) -> dict[int, dict[str, Any]]:
         path = gen_output_path(output_dir, {"mode": mode, "profile": profile, "library": library})
-        return index_large_scale_results(load_json(path))
+        return index_large_scale_results(load_synthetic_json(path))
 
     src.fastmob_location_speed = merge_metric_dicts(src.fastmob_location_speed, fresh("location", "speed", "fastmob"))
     src.skmob_location_speed = merge_metric_dicts(src.skmob_location_speed, fresh("location", "speed", "skmob"))
@@ -736,7 +748,8 @@ def write_model_table_tex(path: Path, rows: list[dict[str, str]]) -> None:
             r"fastmob completed the same cells in under 3 minutes total. "
             r"\texttt{n/a}/\texttt{timeout}/\texttt{error} mark cells that did not complete -- see "
             r"\texttt{gen\_invocations\_log.json} and the \texttt{next\_location\_memory\_*.json} checkpoints "
-            r"for details. Speed values are averages across iterations; memory is Memray native-trace peak.}",
+            r"for details. Speed values are averages across iterations; memory is Memray native-trace peak. "
+            r"Model inputs are seeded synthetic data; numbers are not comparable with earlier reference-diary runs.}",
             r"\end{minipage}",
             r"\end{table}",
             "",

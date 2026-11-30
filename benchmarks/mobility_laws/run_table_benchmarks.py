@@ -5,6 +5,8 @@ YJMob100K row-count size ladder (100k / 1M / 10M / 100M / full), pandas and
 polars backends, one subprocess-isolated case per (law, size, backend), and
 peak memory from a separate single-call pass (see METHODOLOGY.md).
 
+Shared-helper output notes: memory cells print one decimal (``fmt_pair``) and timeouts print ``>timeout``.
+
 Benchmarks all three laws in ``fastmob.measures.fitting``:
 
 - ``daily_lognormal``: ``fit_daily_location_lognormal`` on H3-tessellated visits.
