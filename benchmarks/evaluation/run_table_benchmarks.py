@@ -245,6 +245,8 @@ def run_suite(args: argparse.Namespace) -> int:
     for idx, case in enumerate(cases, start=1):
         path = checkpoint_dir / case.checkpoint_name
         old = json.loads(path.read_text(encoding="utf-8")) if path.exists() and not args.rerun else None
+        if old is not None and old.get("status") in (args.rerun_statuses or ()):
+            old = None
         if old is not None and common_runner.is_current_checkpoint(old, threads=args.threads):
             result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
@@ -253,6 +255,7 @@ def run_suite(args: argparse.Namespace) -> int:
             result = measure_case(case, args)
             common_output.atomic_write_json(result, path)
         results.append(result)
+        write_tables(build_payload(args, results), output_dir / "tables_partial")
     payload = build_payload(args, results)
     common_output.write_json(payload, output_dir / "evaluation_benchmarks.json")
     write_tables(payload, output_dir / "tables")
@@ -274,6 +277,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--checkpoint-dir", type=Path, default=None)
     parser.add_argument("--rerun", action="store_true", help="Recompute cases even when a current checkpoint exists.")
+    parser.add_argument("--rerun-statuses", choices=["ok", "skipped", "error", "timeout"], nargs="+", default=None,
+                        help="Recompute only existing checkpoints with one of these statuses.")
     parser.add_argument("--case-timeout-seconds", type=float, default=1800.0)
     return parser.parse_args(argv)
 

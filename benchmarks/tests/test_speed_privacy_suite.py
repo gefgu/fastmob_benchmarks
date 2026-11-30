@@ -357,3 +357,19 @@ def test_runner_renders_tables_from_result_files(tmp_path: Path):
     csv_text = (tmp_path / "tables" / "privacy_comparison_table.csv").read_text(encoding="utf-8")
     assert "location_kl2,2.0000,0.5000,0.2500,8.0x" in csv_text
     assert (tmp_path / "tables" / "privacy_comparison_table.tex").read_text(encoding="utf-8").count("kl2") >= 1
+
+
+def test_raw_and_sorted_orders_differ_but_hold_the_same_rows(tmp_path: Path):
+    pytest.importorskip("pandas")
+    data = suite.write_builtin_privacy_toy(tmp_path / "toy.csv")
+    kwargs = {"data_path": data, "backend": "pandas", "repeat_dataset": 5}
+
+    raw = suite.load_privacy_toy_for_order(input_order="raw", **kwargs)
+    ordered = suite.load_privacy_toy_for_order(input_order="sorted", **kwargs)
+
+    assert not raw.equals(ordered)
+    assert ordered.equals(ordered.sort_values(["uid", "datetime"], kind="mergesort").reset_index(drop=True))
+    key = ["uid", "datetime", "lat", "lng"]
+    assert raw.sort_values(key).reset_index(drop=True).equals(ordered.sort_values(key).reset_index(drop=True))
+    again = suite.load_privacy_toy_for_order(input_order="raw", **kwargs)
+    assert raw.equals(again)

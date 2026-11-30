@@ -208,12 +208,6 @@ def canonicalize_privacy_h3_cells(df: Any, resolution: int = PRIVACY_H3_RESOLUTI
     return df.assign(lat=center_lats, lng=center_lngs)
 
 
-def load_privacy_toy_polars(data_path: Path, repeat_factor: int):
-    import polars as pl
-
-    return pl.from_pandas(repeat_privacy_toy_pandas(load_privacy_toy_pandas(data_path), repeat_factor))
-
-
 def make_skmob_tdf(skmob_module: Any, df: Any) -> Any:
     return skmob_module.TrajDataFrame(df.copy(), latitude="lat", longitude="lng", datetime="datetime", user_id="uid")
 
@@ -418,6 +412,7 @@ def build_metadata(
         "sleep_seconds": args.sleep_seconds,
         "repeat_dataset": args.repeat_dataset,
         "input_order": args.input_order,
+        "data_order": "shuffled_seed42" if args.input_order == "raw" else "sorted_by_uid_datetime",
         "h3_resolution": PRIVACY_H3_RESOLUTION,
         **({"memory_method": "vmhwm_reset"} if args.profile == "memory" else {}),
     }
@@ -430,13 +425,24 @@ def stable_sort_by_user_time(df: Any) -> Any:
     return df.sort_values(["uid", "datetime"], kind="mergesort").reset_index(drop=True)
 
 
+SHUFFLE_SEED = 42
+
+
 def load_privacy_toy_for_order(*, data_path: Path, backend: str, input_order: str, repeat_dataset: int) -> Any:
-    """``raw`` = the repeated toy as read; ``sorted`` = the same rows stably sorted by (uid, datetime)."""
-    if backend == "polars":
-        df = load_privacy_toy_polars(data_path, repeat_dataset)
+    """``raw`` (Indexed) = the repeated toy with rows shuffled (seed 42); ``sorted`` (Presorted) = stably sorted by (uid, datetime).
+
+    Both are built outside the timers; the shuffle is done in pandas for every library, so all libraries see the same rows in the same order.
+    """
+    df = repeat_privacy_toy_pandas(load_privacy_toy_pandas(data_path), repeat_dataset)
+    if input_order == "raw":
+        df = df.sample(frac=1.0, random_state=SHUFFLE_SEED).reset_index(drop=True)
     else:
-        df = repeat_privacy_toy_pandas(load_privacy_toy_pandas(data_path), repeat_dataset)
-    return df if input_order == "raw" else stable_sort_by_user_time(df)
+        df = stable_sort_by_user_time(df)
+    if backend == "polars":
+        import polars as pl
+
+        return pl.from_pandas(df)
+    return df
 
 
 def run_suite(args: argparse.Namespace, *, backend: str | None = None) -> dict[str, Any]:

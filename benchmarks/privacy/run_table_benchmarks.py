@@ -132,7 +132,7 @@ def write_tex(path: Path, rows: list[dict[str, str]], input_label: str) -> None:
         ],
         rows=rows,
         note=(
-            "Mean seconds over timed rounds after one warm-up; kl2 = attacker knowledge length 2. "
+            "Mean seconds over timed rounds after one warm-up; kl2 = attacker knowledge length 2; indexed = shuffled rows, presorted = sorted by (user, time). "
             "Speedup = scikit-mobility mean / fastest Fastmob backend mean."
         ),
     )
