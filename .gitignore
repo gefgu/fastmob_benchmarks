@@ -8,9 +8,10 @@
 /data/
 data/.build_tmp/
 data/.checksums.json
-benchmarks/**/data/
+/benchmarks/*/movetk_cpp/data/
 
 # Benchmark results: output-only. Runners create these directories themselves.
+/results/
 benchmarks/results/
 benchmarks/**/results/
 
@@ -20,7 +21,7 @@ logs/
 **/logs/
 logs_indexed_presorted/
 scripts/campaign_logs*/
-**/cache/
+/benchmarks/network/cache/
 
 # Scratch space
 /tmp/
