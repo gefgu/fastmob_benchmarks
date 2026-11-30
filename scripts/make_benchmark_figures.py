@@ -3,12 +3,11 @@
 One chart type (horizontal grouped bars, log axis) is drawn from tidy ``Run``
 records, so adding a figure means adding one entry to ``figures()``.
 
-Sources live in the sibling ``fastmob_benchmarks`` repository (``--bench-repo``):
-the measures and preprocessing suites write ``*_benchmarks.json`` with one record
+Sources live under ``--bench-repo`` (default: this repository; results are not shipped, produce them
+with ``scripts/reproduce.sh tables``): the measures and preprocessing suites write ``*_benchmarks.json`` with one record
 per (library, operation); the jump_lengths suite writes a hyperfine CSV.
 
-Usage: uv run --no-project --with matplotlib python scripts/make_benchmark_figures.py
-       [--bench-repo ../fastmob_benchmarks] [--out docs/src/assets/benchmarks] [name ...]
+Usage: python scripts/make_benchmark_figures.py --out DIR [--bench-repo PATH] [name ...]
 """
 
 from __future__ import annotations
@@ -370,10 +369,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("names", nargs="*", help="figure names to draw (default: all)")
     ap.add_argument("--bench-repo", type=Path, default=Path(__file__).resolve().parents[1])
-    ap.add_argument("--out", type=Path, default=Path("docs/src/assets/benchmarks"))
+    ap.add_argument("--out", type=Path, required=True, help="directory the PNGs are written to")
     args = ap.parse_args()
+    try:
+        specs = figures(args.bench_repo)
+    except FileNotFoundError as exc:
+        raise SystemExit(
+            f"benchmark results not found: {exc.filename or exc}\n"
+            "Run the benchmarks first (scripts/reproduce.sh tables) or point --bench-repo at a checkout that has them."
+        ) from exc
     args.out.mkdir(parents=True, exist_ok=True)
-    for spec in figures(args.bench_repo):
+    for spec in specs:
         if not args.names or spec.name in args.names:
             draw(spec, args.out)
             print(f"wrote {args.out / (spec.name + '.png')}")

@@ -1,17 +1,26 @@
 """Generate static figures for the docs home page.
 
-Benchmark numbers come from the raw results in ../fastmob_benchmarks (see make_benchmark_figures.py).
+Benchmark numbers come from the raw results of a benchmarks checkout (``--bench-repo``, default: this
+repository; see make_benchmark_figures.py). The results are not shipped with the repository: produce them with
+``scripts/reproduce.sh tables`` first.
 
-Usage: uv run --with matplotlib python ../fastmob_benchmarks/scripts/make_docs_figures.py
+Usage: python scripts/make_docs_figures.py --out DIR [--bench-repo PATH]
 """
 
+import argparse
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
 import make_benchmark_figures
 
-OUT = Path("docs/src/assets/images/home")
+_ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+_ap.add_argument("--out", type=Path, required=True, help="directory the PNGs are written to")
+_ap.add_argument("--bench-repo", type=Path, default=Path(__file__).resolve().parents[1])
+_ARGS = _ap.parse_args()
+OUT = _ARGS.out
+BENCH_REPO = _ARGS.bench_repo
 OUT.mkdir(parents=True, exist_ok=True)
 
 # measure: (scikit-mobility seconds, Fastkit-Mobility seconds, speedup) at 4M rows, read from the
@@ -26,12 +35,14 @@ HOME_MEASURES = {
 
 
 def _load_bench():
-    runs = make_benchmark_figures.load_json(
-        Path("../fastmob_benchmarks")
+    path = (
+        BENCH_REPO
         / make_benchmark_figures.RESULTS.format(suite="measures", machine=make_benchmark_figures.I7 + "_brightkite4M")
-        / "measures_benchmarks.json",
-        "name",
+        / "measures_benchmarks.json"
     )
+    if not path.is_file():
+        sys.exit(f"benchmark results not found: {path}\nRun the measures benchmarks first (scripts/reproduce.sh tables measures).")
+    runs = make_benchmark_figures.load_json(path, "name")
     seconds = {(r.op, r.library): r.seconds for r in runs}
     return {
         label: (
