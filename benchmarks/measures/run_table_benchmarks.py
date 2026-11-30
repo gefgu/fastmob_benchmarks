@@ -4,20 +4,14 @@ Methodology: see ``METHODOLOGY.md`` at the repo root. ``--data-path`` names the
 *sorted* file; Indexed (``--order raw``) automatically reads its unsorted
 counterpart for every library, Presorted (``--order sorted``) the sorted file.
 
-Self-contained (no cross-repo imports): both ``fastmob_benchmarks/benchmarks``
-and ``fastmob/benchmarks`` are top-level packages named ``benchmarks``, and
-regular-package resolution silently favors whichever is found first on
-sys.path -- see ``../preprocessing/run_table_benchmarks.py``'s module
-docstring for the full explanation (same issue, same fix here). All
-spec/helper logic that would otherwise be imported from
-``benchmarks.individual.speed_suite`` / ``benchmarks.collective.speed_suite``
-/ ``benchmarks.utils`` / ``benchmarks.benchmark_env`` is vendored below
-instead, mirroring ``../preprocessing/run_table_benchmarks.py`` and
-``../mobility_laws/run_table_benchmarks.py``.
+The spec table and helpers are defined in this file (only the shared
+``benchmarks._common`` helpers are imported). Each library runs under the
+interpreter ``benchmarks._common.env.resolve_python`` returns.
 
-Covers the measures split across
-``measures_comparable_placeholder.tex`` / ``measures_fastmob_only_placeholder.tex``
-/ ``measures_jump_lengths_placeholder.tex`` in this directory. Uses
+Covers the measures split across the paper tables
+``measures_comparable_table.tex`` / ``measures_fastmob_only_table.tex``
+/ ``measures_jump_lengths_table.tex`` (built from the checkpoints, e.g. with
+``fill_tables.py``). Uses
 Brightkite (not GeoLife): these are aggregate per-user/per-location
 statistics (radius of gyration, jump lengths, entropy, home/work detection,
 visit frequency) -- the class of measure the mobility literature originally
@@ -28,8 +22,8 @@ users would not.
 
 NOT covered here (deliberately deferred, not silently dropped -- see
 ``measures_notes.md``): ``jump_lengths_road``/``radius_of_gyration_road``
-(need a road network matching Brightkite's geography; the only OSM extract
-in this repo, ``data/beijing-260805.osm.pbf``, doesn't), ``build_stvd``/
+(need a road network matching Brightkite's geography; the Beijing OSM
+extract used by the network suite does not), ``build_stvd``/
 ``interest_network`` (need a Staypoints/Locations pipeline built on top of
 Brightkite first). ``jump_lengths`` itself is covered here for fastmob/skmob/
 movingpandas/ptrail/HuMobi but its MoveTK cell reuses
@@ -39,7 +33,6 @@ movingpandas/ptrail/HuMobi but its MoveTK cell reuses
 from __future__ import annotations
 
 import argparse
-import csv
 import importlib
 import inspect
 import json
@@ -49,10 +42,8 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
-import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -64,6 +55,8 @@ from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common.output import FULL_SIZE, atomic_write_json, write_json  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
 
 DEFAULT_ITERATIONS = 5
 PROVENANCE_PACKAGES = {
@@ -77,7 +70,7 @@ PROVENANCE_PACKAGES = {
     "transbigdata": ["transbigdata", "pandas", "numpy"],
     "pymove": ["pymove", "pandas", "numpy"],
 }
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / "brightkite_sorted_4M.csv"
+DEFAULT_DATA_PATH = common_datasets.BRIGHTKITE_SORTED_4M
 TIME_BIN = Path("/usr/bin/time")
 RESULT_MARKER = "__FASTMOB_MEASURES_BENCH_RESULT__="
 
@@ -97,80 +90,15 @@ DEFAULT_SIZE = 4_000_000
 
 
 # --------------------------------------------------------------------------
-# Self-contained helpers (see ../preprocessing/run_table_benchmarks.py)
+# Helpers
 # --------------------------------------------------------------------------
-
-
-def size_label(size: int) -> str:
-    if size >= 1_000_000 and size % 1_000_000 == 0:
-        return f"{size // 1_000_000}M"
-    if size >= 1_000 and size % 1_000 == 0:
-        return f"{size // 1_000}k"
-    return str(size)
 
 
 summarize_times = common_measure.summarize_times
 
 
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path
-
-
-def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-        tmp_name = f.name
-    Path(tmp_name).replace(path)
-
-
-def detect_cpu_info() -> dict[str, Any]:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1, "vendor_slug": "unknown"}
-    model = ""
-    for line in text.splitlines():
-        if re.match(r"model name\s*:", line, re.IGNORECASE):
-            model = line.split(":", 1)[1].strip()
-            break
-    if not model:
-        model = platform.machine() or "unknown"
-    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
-    vendor_slug = "intel" if "intel" in model.lower() else "amd" if "amd" in model.lower() else "unknown"
-    return {"model": model, "cores": cores, "vendor_slug": vendor_slug}
-
-
-def measured_python_tag() -> str:
-    """``py313``-style tag of the interpreter fastmob is actually measured with."""
-    python = common_env.resolve_python("fastmob", warn=False)
-    if python is not None:
-        try:
-            out = subprocess.run(
-                [str(python), "-c", "import sys; print(f'{sys.version_info[0]}{sys.version_info[1]}')"],
-                capture_output=True, text=True, timeout=30, check=True,
-            )
-            return f"py{out.stdout.strip()}"
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return f"py{sys.version_info.major}{sys.version_info.minor}"
-
-
-def build_env_slug(cpu_info: dict[str, Any]) -> str:
-    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
-    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
-    normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"{measured_python_tag()}_{normalized}_{cpu_info['cores']}c"
-
-
 def get_default_output_dir(threads: str = "default") -> Path:
-    suffix = "" if threads == "default" else f"_threads{threads}"
-    return Path(__file__).resolve().parent / "results" / (build_env_slug(detect_cpu_info()) + suffix)
+    return Path(__file__).resolve().parent / "results" / build_env_slug(library="fastmob", threads=threads)
 
 
 def call_benchmark_func(func: Callable[..., Any], input_value: Any, kwargs: dict[str, Any]) -> Any:
@@ -256,7 +184,7 @@ def find_spec(name: str) -> MeasureSpec:
 
 
 # --------------------------------------------------------------------------
-# Comparison-library availability (derived from measures_notes.md's research)
+# Comparison-library availability (see measures_notes.md for the research)
 # --------------------------------------------------------------------------
 
 # library -> set of measure names it has a real analogue for (beyond skmob,
@@ -303,11 +231,9 @@ class Case:
     library: str
     name: str
     backend: str | None = None
-    # "raw" = genuinely unsorted input data, no presorted kwarg (paper_table.tex
-    # "Indexed"); "sorted" = genuinely pre-sorted input data, presorted=True
-    # passed to fastmob ops whose signature supports it ("Presorted"). Both
-    # libraries' data path must vary with order -- see CLAUDE.md's
-    # "Indexed vs Presorted must use genuinely different data ordering" note.
+    # "raw" = genuinely unsorted input data, no presorted kwarg ("Indexed"); "sorted" = genuinely pre-sorted input data, presorted=True
+    # passed to fastmob ops whose signature supports it ("Presorted"). Every
+    # library's data path must vary with order -- see METHODOLOGY.md section 2.
     order: str = "raw"
 
     @property
@@ -368,19 +294,25 @@ def resolve_ordered_input(data_path: Path, order: str, size: int) -> tuple[Path,
     process identical logical data (the head of a shuffled file would be a
     different sample of users).
     """
-    if order == "sorted":
-        return common_datasets.path_for_order(data_path, "sorted"), False
-    unsorted = common_datasets.path_for_order(data_path, "raw")
     sorted_path = common_datasets.path_for_order(data_path, "sorted")
-    if size >= count_data_rows(sorted_path):
-        return unsorted, False
-    return sorted_path, True
+    if order == "sorted":
+        return sorted_path, False
+    if size != FULL_SIZE and size < count_data_rows(sorted_path):
+        # No sub-full unsorted file exists (and none is needed): shuffle the same head of the sorted file.
+        return sorted_path, True
+    try:
+        return common_datasets.path_for_order(data_path, "raw"), False
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            f"{exc}; build it with `python scripts/build_derived_data.py --only "
+            f"{common_datasets.unsorted_counterpart(sorted_path).stem}`"
+        ) from exc
 
 
 def load_brightkite_pandas(data_path: Path, size: int, shuffle: bool = False) -> Any:
     import pandas as pd
 
-    df = pd.read_csv(data_path, nrows=size)
+    df = pd.read_csv(data_path, nrows=None if size == FULL_SIZE else size)
     if shuffle:
         df = df.sample(frac=1.0, random_state=42).reset_index(drop=True)
     df["check-in_time"] = pd.to_datetime(df["check-in_time"], errors="coerce")
@@ -394,7 +326,7 @@ def load_brightkite_pandas(data_path: Path, size: int, shuffle: bool = False) ->
 def load_brightkite_polars(data_path: Path, size: int, shuffle: bool = False) -> Any:
     import polars as pl
 
-    df = pl.read_csv(data_path, n_rows=size, try_parse_dates=True)
+    df = pl.read_csv(data_path, n_rows=None if size == FULL_SIZE else size, try_parse_dates=True)
     if shuffle:
         df = df.sample(fraction=1.0, shuffle=True, seed=42)
     if "location_id" not in df.columns:
@@ -408,8 +340,7 @@ def load_brightkite_polars(data_path: Path, size: int, shuffle: bool = False) ->
 
 def make_visit_input(df: Any, *, with_purpose: bool = True) -> Any:
     """Visit-like frame for input_kind='visits' -- ports fastmob's own
-    ``benchmarks/individual/speed_suite.py::make_visit_input`` (vendored,
-    not imported, per this module's docstring)."""
+    the visit-like frame fastmob's individual measures expect."""
     import pandas as pd
 
     is_polars = df.__class__.__module__.startswith("polars")
@@ -431,7 +362,7 @@ def make_visit_input(df: Any, *, with_purpose: bool = True) -> Any:
 
 
 def make_od_input(df: Any, *, precomputed: bool = False) -> Any:
-    """Ports fastmob's own ``benchmarks/collective/speed_suite.py::make_od_input``."""
+    """OD input: each visit's area paired with the same user's next area."""
     visits = make_visit_input(df, with_purpose=False)
     is_polars = visits.__class__.__module__.startswith("polars")
     pdf = visits.to_pandas() if is_polars else visits.copy()

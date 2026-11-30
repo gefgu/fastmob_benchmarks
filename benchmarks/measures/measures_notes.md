@@ -1,4 +1,4 @@
-# Notes on `measures_comparable_placeholder.tex` / `measures_fastmob_only_placeholder.tex` / `measures_jump_lengths_placeholder.tex`
+# Notes on `measures_comparable_table.tex` / `measures_fastmob_only_table.tex` / `measures_jump_lengths_table.tex`
 
 All three tables are now filled with real measurements at the 4M-row
 Brightkite tier (see "Genuine error/timeout/skipped findings" and
@@ -13,12 +13,12 @@ Originally one 41-row table (30 individual + 11 collective measures). Split
 because the pieces genuinely serve different purposes and none of them fit
 one shape well:
 
-- **`measures_comparable_placeholder.tex`** (27 rows) — a speed/memory
+- **`measures_comparable_table.tex`** (27 rows) — a speed/memory
   comparison against real library analogues, the same kind of table
   `preprocessing_placeholder.tex` is, using a merged `Comparison
   libraries`/`Comparison` column pair (see below) so row width doesn't grow
   with how many libraries apply.
-- **`measures_fastmob_only_placeholder.tex`** (13 rows) — not a comparison
+- **`measures_fastmob_only_table.tex`** (13 rows) — not a comparison
   at all, nothing to compare against, so it drops the comparison columns
   entirely and uses that space for a one-line description instead, since a
   table that's 13 rows of `n/a` communicates nothing. Its job is to show
@@ -27,7 +27,7 @@ one shape well:
   and social/co-presence analysis are already established as gaps in the
   rest of the ecosystem — several of these 13 rows are the `measures`-side
   instances of that same gap).
-- **`measures_jump_lengths_placeholder.tex`** (1 row) — `jump_lengths` alone,
+- **`measures_jump_lengths_table.tex`** (1 row) — `jump_lengths` alone,
   because it has 8 applicable comparison libraries (more than any other
   measure by a wide margin), too many for the merged-column format to stay
   readable. Uses one column per library instead, the same shape
@@ -98,10 +98,10 @@ cell, `od_matrix`, but the merged format means that costs nothing). `PyMove`
 was considered for `home_location` but dropped — see below.
 
 `jump_lengths` had 8 applicable libraries — long enough that it was pulled
-out of `measures_comparable_placeholder.tex` entirely into its own table,
-`measures_jump_lengths_placeholder.tex`, using one column per library (the
+out of `measures_comparable_table.tex` entirely into its own table,
+`measures_jump_lengths_table.tex`, using one column per library (the
 same shape `preprocessing_placeholder.tex` uses) instead of the merged
-`Comparison libraries`/`Comparison` pair. `measures_comparable_placeholder.tex`
+`Comparison libraries`/`Comparison` pair. `measures_comparable_table.tex`
 is now 27 rows.
 
 ### `jump_lengths`: resolved by running everything through this harness
@@ -109,7 +109,7 @@ is now 27 rows.
 Rather than adapt the old hyperfine-based `jump_lengths_benchmark.{md,csv}`
 report (time-only, fastmob rows cited from a different machine/methodology —
 see git history of this file for the three gaps that made it unusable
-as-is), every row in `measures_jump_lengths_placeholder.tex` is measured
+as-is), every row in `measures_jump_lengths_table.tex` is measured
 fresh through this harness at the 4M-row tier: fastmob (pandas/polars) and
 6 of the 8 Python comparison libraries (skmob, HuMobi, movingpandas, ptrail,
 trackintel, TransBigData) go through the same `/usr/bin/time -v`
@@ -142,7 +142,7 @@ wiring found its only "home"-related function is
 distance-to-home; it does not detect home from raw trajectory data the way
 fastmob's `home_location` does. No other candidate (`stay_point_detection`
 is a general staypoint detector, not home-specific) turned up. Removed from
-`measures_comparable_placeholder.tex`'s `home_location` row; `PYMOVE_MEASURES`
+`measures_comparable_table.tex`'s `home_location` row; `PYMOVE_MEASURES`
 in the harness is now empty.
 
 ## `od_matrix` and `trajectory_entropy`: two more real TransBigData analogues found while wiring
@@ -623,7 +623,7 @@ fastmob's own sibling repo has full result JSONs from prior runs at
 `fastmob_collective_speed_{pandas,polars}.json`, etc.) covering the older
 24+9 measures against fastmob vs. skmob (+ a handful vs. movingpandas via
 hand-built analogues). Could seed real numbers for a meaningful chunk of
-`measures_comparable_placeholder.tex` without running anything new — but
+`measures_comparable_table.tex` without running anything new — but
 those runs are on different CPUs (`py312_intel_core_i7_10700_16c` /
 `py312_amd_ryzen_9_9950x3d_32c`) than this repo's own
 `py313_intel_xeon_silver_4316_40c` results, so mixing them into one table

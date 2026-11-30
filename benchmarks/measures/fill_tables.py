@@ -9,9 +9,16 @@ anyway, flagged ``[LEGACY]``.
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
-DEFAULT_CKPT_DIR = Path(__file__).parent / "results" / "py313_intel_xeon_silver_4316_40c" / "checkpoints"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common.sysinfo import build_env_slug  # noqa: E402
+
+DEFAULT_CKPT_DIR = Path(__file__).parent / "results" / build_env_slug() / "checkpoints"  # this host's results
 CURRENT_METHODS = {"vmhwm_reset", "unavailable"}
 
 
