@@ -31,17 +31,24 @@ included for readability), one per trajectory, in this directory's `data/`:
     data/trajectory_a.csv
     data/trajectory_b.csv
 
-Run once, untimed:
-    fastmob/.venv/bin/python benchmarks/preprocessing/movetk_cpp/prepare_data.py
-(any venv with pandas works equally well -- this step is not timed)
+Run once, untimed (needs `data/geolife_sorted_full.csv`, built by
+`scripts/build_derived_data.py`; any environment with pandas works):
+    python benchmarks/preprocessing/movetk_cpp/prepare_data.py [--source CSV] [--out-dir DIR]
 """
+import argparse
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
-SOURCE = REPO_ROOT / "data" / "geolife_sorted_full.csv"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import datasets  # noqa: E402
+
+SOURCE = datasets.GEOLIFE_SORTED_FULL
 OUT_DIR = HERE / "data"
 
 GEOLIFE_COLUMNS = ["user", "check-in_time", "latitude", "longitude"]
@@ -49,10 +56,17 @@ DISTANCE_PAIR_SCAN_ROWS = 1_000_000
 DISTANCE_PAIR_MAX_POINTS_PER_TRAJECTORY = 3_000
 
 
-def main():
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"Reading first {DISTANCE_PAIR_SCAN_ROWS:,} rows of {SOURCE}...")
-    raw = pd.read_csv(SOURCE, usecols=GEOLIFE_COLUMNS, nrows=DISTANCE_PAIR_SCAN_ROWS)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", type=Path, default=SOURCE, help="geolife_sorted_full.csv")
+    parser.add_argument("--out-dir", type=Path, default=OUT_DIR, help="Output directory")
+    args = parser.parse_args(argv)
+    source, out_dir = args.source, args.out_dir
+    if not source.is_file():
+        raise SystemExit(f"{source} not found; run scripts/fetch_data.sh --full (or scripts/build_derived_data.py) first")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Reading first {DISTANCE_PAIR_SCAN_ROWS:,} rows of {source}...")
+    raw = pd.read_csv(source, usecols=GEOLIFE_COLUMNS, nrows=DISTANCE_PAIR_SCAN_ROWS)
     raw["check-in_time"] = pd.to_datetime(raw["check-in_time"], errors="coerce")
     raw = raw.dropna(subset=["user", "check-in_time", "latitude", "longitude"])
 
@@ -74,7 +88,7 @@ def main():
 
     for label, user_id in (("trajectory_a", user_a), ("trajectory_b", user_b)):
         traj = user_slice(user_id)
-        out_path = OUT_DIR / f"{label}.csv"
+        out_path = out_dir / f"{label}.csv"
         traj[["latitude", "longitude"]].to_csv(out_path, index=False, header=["lat", "lon"])
         print(f"Wrote {out_path} ({len(traj):,} rows, user {user_id})")
 
