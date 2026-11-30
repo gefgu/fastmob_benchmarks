@@ -1,0 +1,36 @@
+name: New library request
+description: Ask for another mobility or trajectory library to be compared.
+labels: ["new-library"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Library
+      description: Name and source URL.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version to pin and installation method
+      description: PyPI version, source commit, or other. Python versions supported.
+    validations:
+      required: true
+  - type: textarea
+    id: ops
+    attributes:
+      label: Comparable operations
+      description: Which operations in docs/coverage_matrix.md have a real analogue, with the function names.
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The library can run on the same files and row order as the other libraries (no presorted shortcut).
+        - label: I can contribute an adapter (see CONTRIBUTING.md) or test it.

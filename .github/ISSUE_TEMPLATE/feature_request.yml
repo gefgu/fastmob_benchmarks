@@ -1,0 +1,24 @@
+name: Feature request
+description: Propose a new operation, suite, table or protocol change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should be measured or changed, and why it is needed for a fair comparison.
+    validations:
+      required: true
+  - type: textarea
+    id: protocol
+    attributes:
+      label: Protocol impact
+      description: Does it change METHODOLOGY.md (timing, memory, data order)? What data does it need and under which licence?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: It needs no dataset or dataset-derived file to be committed.
+          required: true
+        - label: I am willing to help implement or test it.

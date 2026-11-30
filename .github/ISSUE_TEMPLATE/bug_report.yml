@@ -1,0 +1,43 @@
+name: Bug report
+description: A runner, script or document does not behave as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected and what you got. Paste the error output.
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or tag
+      description: Output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, CPU model, RAM, `uv --version`, Python versions, and the library versions involved (the checkpoint JSON records most of this).
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Setup scripts
+        - Data download or derivation
+        - A suite runner (name it below)
+        - Tables or plots
+        - Optional extra (MoveTK, Spark, network, YJMob, 30 GB)
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Which suite, order (Indexed/Presorted), size and thread setting; whether it also happens on the quick data tier.

@@ -1,171 +1,125 @@
 # fastmob_benchmarks
 
-Companion repository to [fastmob](https://github.com/gefgu/fastmob) (a Rust-accelerated mobility
-analysis library). This repo hosts standalone, isolated environments for
-mobility/trajectory-analysis libraries that `fastmob` benchmarks itself
-against or is positioned next to. Each subfolder is one library: its own
-environment, a minimal runnable example, and a `README.md` with
-install/usage/docs notes for future agentic sessions.
+Benchmark protocol and harness for comparing [fastmob](https://github.com/gefgu/fastmob), a Rust-backed
+mobility-analysis library installed from PyPI, with other open-source movement-data libraries:
+scikit-mobility, MovingPandas, PTRAIL, HuMobi, trackintel, TransBigData, Tracktable, PyMove and, as optional extras,
+MoveTK (C++), SparkMobility and stplanr/OSRM. It is written for researchers and engineers who need to know how
+mobility libraries compare in runtime and peak memory on the same operations and the same data, and who want to
+re-run the comparison on their own hardware.
 
-## Getting started
+fastmob is developed by the same author. This repository therefore publishes the full protocol
+([METHODOLOGY.md](METHODOLOGY.md)), pins every Python library version (see "Reproducibility" below), and ships the code instead of numbers, so that a
+third party can check or replace any result. It is not an independent evaluation, and it is not a general survey of
+mobility software (see [docs/related-work.md](docs/related-work.md) for the libraries considered).
 
-Clone this repository and, for benchmarks that depend on a local fastmob
-checkout, clone fastmob beside it:
+## Statement of need
+
+Mobility libraries expose overlapping operations (jump lengths, radius of gyration, stay detection, simplification,
+OD matrices, ...) but differ in data model, parallelism and memory behaviour, so published speed claims are rarely
+comparable. The usual pitfalls are timing a function on already-sorted input for one library and shuffled input for
+another, mixing import and load time into the measurement, reporting a minimum, or reading memory from a tool that
+does not see native allocators. This repository fixes one protocol for all of them (except where METHODOLOGY.md lists a deviation): a fresh child process per case,
+untimed warm-up, mean of N timed iterations on fresh input copies, peak resident memory from a separate pass using
+the kernel high-water mark, genuinely different on-disk row order for "Indexed" versus "Presorted", output digests to
+catch disagreeing results, and full provenance in every result file.
+
+## Status (read this first)
+
+- The repository ships **the harness only**. No benchmark results are committed; result directories are git-ignored
+  and created by the runners. Earlier, pre-protocol results are kept only at the git tag `pre-protocol-archive`
+  (they used a different method and must not be mixed with new runs).
+- The new protocol and runners have been exercised by unit tests and small smoke runs. **No full-scale campaign has
+  been run with the current code**, so this repository makes no performance claims.
+- Full runs take hours (multi-hour campaign; the largest scales are memory-hungry). The quick path
+  (`scripts/reproduce.sh quick`) is a smoke test of the pipeline, not a source of paper numbers.
+- Optional extras (MoveTK, SparkMobility, network/OSRM, stplanr, YJMob-based suites, radius of gyration at 30 GB) are
+  **not exercised by CI** and were not re-validated end to end after the cleanup.
+- Timings depend on hardware, CPU governor and system load; compare only results from the same host.
+
+## What is in the repository
+
+| Path | Contents |
+|---|---|
+| `METHODOLOGY.md` | The measurement protocol every suite follows |
+| `benchmarks/` | One directory per suite plus shared code in `benchmarks/_common/`; index in [benchmarks/README.md](benchmarks/README.md) |
+| `benchmarks/environments/` | Exact package pins (`<library>.txt`) for each comparison library, plus the Spark recipe |
+| `scripts/` | Setup, data download/derivation, campaign driver, `reproduce.sh` entry point; `data_manifest.json` lists every source with its sha256 |
+| `movetk/` | Build recipe for the optional MoveTK C++ baseline |
+| `tests/`, `benchmarks/tests/` | Unit and smoke tests (no benchmark runs, synthetic data only) |
+| `docs/` | [coverage_matrix.md](docs/coverage_matrix.md), [plots.md](docs/plots.md), [related-work.md](docs/related-work.md) |
+| `licenses/` | Upstream licence text for MoveTK; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+
+## Quick start
+
+Linux only (the memory protocol reads `/proc/self/clear_refs` and `VmHWM`).
+
+Prerequisites: `git`, [`uv`](https://docs.astral.sh/uv/), Python >= 3.12, GNU `time` (`/usr/bin/time`), `curl`,
+`sha256sum`. Disk: the quick data tier downloads about 60 MB (Brightkite); the full tier adds a 313 MB GeoLife
+archive and derives CSVs from about 25 million rows (the sorted GeoLife CSV alone is about 1.9 GB; the full derived
+set is of the order of 10 GB, an estimate, not measured). Building the full tier needs about 6 GB of RAM
+(`scripts/fetch_data.sh --help`).
 
 ```bash
-git clone https://github.com/gefgu/fastmob_benchmarks.git
-git clone https://github.com/gefgu/fastmob.git
-cd fastmob_benchmarks
+git clone https://github.com/gefgu/fastmob_benchmarks.git && cd fastmob_benchmarks
+
+bash scripts/reproduce.sh setup [--all]          # root .venv from uv.lock; --all: also the comparison environments
+bash scripts/reproduce.sh data [--quick|--full]  # download + checksum-verify + derive inputs (default: quick)
+bash scripts/reproduce.sh quick [--synthetic] [--out DIR]   # smoke path, writes under results/quick/
+bash scripts/reproduce.sh tables [suites...]     # full, multi-hour path via scripts/run_campaign.sh
+bash scripts/reproduce.sh figures                # plots from the result directories
+bash scripts/reproduce.sh test                   # unit tests, no benchmark runs
 ```
 
-Each library and benchmark has its own dependencies and setup instructions;
-see its README or benchmark script before running it. Large local datasets and
-derived inputs are not included; small reference files are tracked. Some scripts and recorded
-results reflect the machines used for the original experiments and may require
-path or environment adjustments. See the benchmark-specific documentation for
-dataset preparation and methodology.
+`quick` produces a small end-to-end run to confirm that the environment, data and runners work; its output is not
+meant for publication. `tables` runs every case sequentially on one host and should be done with nothing else
+running and the CPU governor set to `performance` (METHODOLOGY.md, section 6). Results land in
+`benchmarks/<suite>/results/<host label>/`. Datasets can be placed elsewhere with `FASTMOB_BENCH_DATA`.
 
-Project-authored material is available under the [MIT License](LICENSE).
-Third-party packages, documentation and datasets may have their own terms.
+Individual pieces can also be run directly, for example `bash scripts/fetch_data.sh --help`,
+`bash scripts/setup_benchmark_env.sh --list`, `bash scripts/run_campaign.sh --help`, and
+`python benchmarks/<suite>/run_table_benchmarks.py --help`.
 
-**Current status (2026-07-21):** every project below has an installed,
-working environment, a verified-passing minimal example, and an
-`API_COVERAGE.md` documenting its public API (functions/classes, expected
-input shape, and output — see "API coverage" below). The Brightkite
-check-in dataset is wired in under `data/` (raw + presorted size-sliced
-CSVs, gitignored/reproducible via `benchmarks/jump_lengths/prepare_data.py`)
-and powers the first real speed comparison — see "Performance benchmarks"
-below.
+## Adding a library or an operation
 
-## Projects
+A comparison library needs a pin file in `benchmarks/environments/`, an adapter in the suite runner and an entry in
+the suite's spec table; a new operation needs a spec entry and a digest-comparable output. The checklists are in
+[CONTRIBUTING.md](CONTRIBUTING.md) and [METHODOLOGY.md](METHODOLOGY.md) ("Adding a benchmark").
 
-| Folder | Library | Language | Env type |
-|---|---|---|---|
-| `humobi/` | [HuMobi](https://github.com/SmolakK/HuMobi) | Python | `uv` venv |
-| `movetk/` | [MoveTK](https://github.com/movetk/movetk) | C++ | conda (toolchain) + CMake build |
-| `movingpandas/` | [MovingPandas](https://github.com/movingpandas/movingpandas) | Python | `uv` venv |
-| `ptrail/` | [PTRAIL](https://github.com/YakshHaranwala/PTRAIL) | Python | `uv` venv |
-| `pymove/` | [PyMove](https://github.com/InsightLab/PyMove) | Python | `uv` venv |
-| `scikitmobility/` | [scikit-mobility](https://github.com/scikit-mobility/scikit-mobility) | Python | `uv` venv |
-| `stplanr/` | [stplanr](https://github.com/ropensci/stplanr) | R | conda (R + package) |
-| `trackintel/` | [trackintel](https://github.com/mie-lab/trackintel) | Python | `uv` venv |
-| `tracktable/` | [Tracktable](https://github.com/sandialabs/tracktable) | Python (compiled core) | `uv` venv |
-| `transbigdata/` | [TransBigData](https://github.com/ni1o1/transbigdata) | Python | `uv` venv |
+## Optional extras
 
-Each project's own `README.md` has the exact install commands, the minimal
-example, and any dependency pins/gotchas discovered while setting it up
-(several of these libraries pin old pandas/numpy/shapely and break on
-current releases — see individual READMEs before re-installing).
+All are **optional and not exercised by CI**. A missing toolchain makes the runner record a skip or a per-case
+failure instead of aborting.
 
-## API coverage
+| Extra | What it needs | Where to start |
+|---|---|---|
+| MoveTK (C++ baselines: outliers, simplify, preprocessing, jump lengths) | conda-forge toolchain or system C++17, CMake, Boost, GSL, GeographicLib | `scripts/setup_movetk.sh --help`, [movetk/README.md](movetk/README.md) |
+| SparkMobility vs fastmob on GeoLife | Java 11, pinned GitHub checkout, Scala JAR | [benchmarks/environments/sparkmobility.README.md](benchmarks/environments/sparkmobility.README.md) |
+| Network routing (OSRM, stplanr) | Docker, R, OSM extracts you cut yourself | [benchmarks/network/README.md](benchmarks/network/README.md) |
+| YJMob100K suites (motifs, mobility_laws, social_recast, stvd_emd) | manual download and manual conversion of the dataset | `scripts/data_manifest.json` (entry `yjmob100k`) |
+| Radius of gyration at about 30 GB (fastmob vs PySpark) | about 30 GB disk, Java, PySpark | [benchmarks/radius_of_gyration_30gb/README.md](benchmarks/radius_of_gyration_30gb/README.md) |
 
-Every project folder (plus [`../fastmob`](../fastmob) itself) has an
-`API_COVERAGE.md`: every public function/class in that library, its
-description, expected input (dataframe type / custom structure / column
-shape), and output. For the 9 pure-Python projects and fastmob, these are
-auto-generated by introspecting the installed package
-(`scripts/gen_api_doc.py <package> <output.md>` — signatures + parsed
-docstrings, re-runnable any time the installed version changes). `stplanr`
-(R) uses `scripts/gen_api_doc_r.R`, which pulls from `tools::Rd_db()`
-instead. `movetk` (C++, no runtime reflection) uses
-`scripts/extract_cpp_api.py`, a static regex scan of the header tree — see
-that file's own intro for what that approach can and can't capture.
+## Reproducibility: what is pinned and what is not
 
-## fastmob API comparison
+Pinned: fastmob (`fastmob==0.3.4`) and the root environment through `uv.lock`; each comparison library through an
+exact `==` pin file in `benchmarks/environments/`; every downloaded dataset through the sha256 in
+`scripts/data_manifest.json` (the GeoLife hash was computed by the repository author, see the manifest); the MoveTK
+commit and Miniforge release in `scripts/setup_movetk.sh`; the Overture Maps release in the network runner. Every
+checkpoint records the interpreter, library versions, data file and hash, order, threads, iteration count, CPU model,
+governor and harness git commit.
 
-[`FASTMOB_API_COMPARISION.csv`](FASTMOB_API_COMPARISION.csv) maps every
-fastmob function (rows) against its closest-match function in each of the
-10 libraries above (columns) — empty where no close match exists.
-[`FASTMOB_API_COMPARISION.md`](FASTMOB_API_COMPARISION.md) has the stats:
-per-library and per-category coverage, which fastmob functions are most
-distinctive (matched nowhere else), and which are near-universal primitives
-across the field. Regenerate both via `scripts/build_api_comparison.py`
-(the mapping itself lives in that script, not the CSV — don't hand-edit the
-CSV directly).
+Not pinned or not controlled: the Docker image `osrm/osrm-backend` (`latest`), conda-forge packages for the MoveTK
+and R environments (resolved at build time), the OSM extract you supply, the system Java and compilers, the kernel
+and the hardware. Absolute timings are hardware-dependent; only same-host comparisons are meaningful.
 
-## Performance benchmarks
+## Licence and third-party material
 
-[`benchmarks/jump_lengths/`](benchmarks/jump_lengths/) is the first real
-speed comparison: `jump_lengths` (the most widely-matched fastmob function,
-8/10 libraries per the CSV above) measured across all 8 matched libraries
-on the real Brightkite check-in dataset at 5 sizes, via `hyperfine` (end to end; being moved to GNU `time`, see METHODOLOGY.md) with a
-baseline-subtraction design to isolate compute-only time from
-process-startup/import overhead. fastmob's own numbers are cited from its
-existing benchmark results, not re-run. See
-[`benchmarks/jump_lengths/README.md`](benchmarks/jump_lengths/README.md)
-for the full methodology and
-[`benchmarks/jump_lengths/results/`](benchmarks/jump_lengths/results/) for
-the output.
+Project-authored code and text are under the [MIT License](LICENSE). Compared libraries are installed from their
+package indexes and are not redistributed. **No dataset, and no file derived from a dataset, is committed**: each
+user downloads the data under its own terms (GeoLife, Brightkite, YJMob100K, OpenStreetMap, Overture Maps). Details
+are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Conventions
+## Citation
 
-- Python projects: `uv venv .venv --python 3.11` (Python 3.9 for `pymove`,
-  which needs `pandas<1.4` and has no cp311 wheel for it), plus a frozen
-  `requirements.txt` (`uv pip freeze`) for exact reproduction, an
-  `example.py` that runs standalone, and a `README.md`.
-- Non-Python projects (`stplanr` = R, `movetk` = C++) use a local
-  `.conda-env/` instead of `uv`, since there was no system R/CMake and no
-  root access in this sandbox — conda-forge was the no-sudo path to a full
-  toolchain. See those two READMEs for details.
-- Run examples directly with each project's own interpreter/build, e.g.:
-  ```bash
-  humobi/.venv/bin/python humobi/example.py
-  stplanr/.conda-env/bin/Rscript stplanr/example.R
-  movetk/build/examples/make_point
-  ```
-
-## Relationship to fastmob
-
-This repository is the **definitive home of the Fastmob benchmarks**: the harnesses, results, tables and figures
-all live here (the old harness in the fastmob repository was removed in its commit `c72af7c`). fastmob's docs
-build their benchmark figures from this repo's raw results with
-`scripts/make_benchmark_figures.py --bench-repo <this repo>`.
-
-The libraries in this repo (scikit-mobility, MovingPandas, HuMobi, PTRAIL, PyMove, trackintel, Tracktable,
-TransBigData, stplanr, MoveTK, SparkMobility) are the comparison set.
-
-## Methodology and reproduction
-
-- **[`METHODOLOGY.md`](METHODOLOGY.md)** is the protocol every benchmark follows (child process per case, mean of
-  N fresh-input iterations, peak-RSS from a kernel high-water-mark reset, genuine Indexed vs Presorted data,
-  thread control, provenance, output digests). It lists which harnesses already implement it.
-- **[`docs/coverage_matrix.md`](docs/coverage_matrix.md)** maps every suite to its harness, hosts and protocol status.
-- `bash scripts/reproduce.sh --help` runs setup, tables and figures; `benchmarks/environments/locks/` freezes each
-  library's environment. Point the harnesses at a fastmob interpreter with `FASTMOB_PYTHON` (or run
-  `bash scripts/setup_env.sh`).
-- `legacy/` holds the historical fastmob-era pipeline scripts; they are not part of the paper pipeline.
-
-## Fastmob workload runners
-
-Run scripts from this repository root. Create the standard environment with
-`bash scripts/setup_env.sh` (Python 3.12 or newer), or install the candidate
-Fastmob wheel into that environment before running the workload. External
-comparison libraries have separate, potentially incompatible environments:
-`bash scripts/setup_benchmark_env.sh skmob` (or `movingpandas`, `ptrail`,
-`transbigdata`, `pymove`). Those environments install only the comparison
-library stack; they do not install Fastmob.
-
-Place the Brightkite gzip file at `data/raw/loc-brightkite_totalCheckins.txt.gz`, or set `BRIGHTKITE_DATA` to its path.
-The speed suites and Rust harness use this location by default; Python speed
-suites also accept `--data-path`. For the cross-library CSV slices run
-`python benchmarks/jump_lengths/prepare_data.py`, or pass `--source PATH`.
-
-- Table runners are one per suite: `python benchmarks/<suite>/run_table_benchmarks.py --help` (see METHODOLOGY.md).
-  The older `python -m benchmarks.<group>.speed_suite` modules remain only as engines for the YJMob large-scale
-  scripts, privacy and motifs (see `docs/coverage_matrix.md`).
-- Use `python scripts/bench_fastmob_rs.py --help` for cross-language jump
-  lengths and radius of gyration. Put the Brightkite gzip file at
-  `data/raw/loc-brightkite_totalCheckins.txt.gz`, or set `BRIGHTKITE_DATA` to its path.
-- Run Criterion from `rust/` with `cargo bench --bench jump_lengths` so Cargo loads the harness configuration.
-  Once the Rust Git repository is accessible, override it with
-  `--config 'patch."https://github.com/gefgu/fastmob-rs".fastmob-rs.path="../../fastmob-rs"'`.
-  Before that repository exists, Cargo still tries to fetch the Git source even
-  with the override: use a temporary copy of `rust/` and change its `fastmob-rs`
-  dependency to `{ path = "../fastmob-rs" }`. Before `fastmob-core` 0.2.1 is
-  published, also pass `--config 'patch.crates-io.fastmob-core.path="../../fastmob-core"'`.
-  These override paths assume sibling checkouts and commands run from `rust/`.
-  Adjust the paths for a temporary harness copy. A local preview lockfile can seed the temporary harness lockfile
-  for offline resolution.
-- Historical profiler launchers are in `legacy/scripts/`. Use controlled machines for full runs
-  and record package versions, commit SHAs, Rust features, dataset version,
-  CPU, and thread count alongside results.
+See [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" reads it). Please also cite fastmob and the
+libraries and datasets you use. Community files: [CONTRIBUTING.md](CONTRIBUTING.md),
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md).
