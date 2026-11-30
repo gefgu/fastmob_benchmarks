@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Print the interpreter the benchmarks use for fastmob (see benchmarks/_common/env.py):
-# $FASTMOB_PYTHON, $FASTMOB_VENV, $FASTMOB_BENCH_VENV, <repo>/.venv, then (with a warning) the
-# legacy sibling ../fastmob/.venv. Prints nothing and exits 1 if none exists.
+# Print the interpreter the benchmarks use for fastmob: $FASTMOB_PYTHON if set,
+# otherwise <repo>/.venv/bin/python. Exits 1 with a hint if it does not exist.
 set -euo pipefail
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PYTHONPATH="$ROOT" python3 - <<'PY'
-import sys
-from benchmarks._common.env import resolve_python
-p = resolve_python("fastmob")
-if p is None:
-    sys.exit(1)
-print(p)
-PY
+PY="${FASTMOB_PYTHON:-$ROOT/.venv/bin/python}"
+if [ ! -x "$PY" ]; then
+    echo "ERROR: fastmob interpreter not found: $PY" >&2
+    echo "Run 'bash scripts/setup_env.sh' or set FASTMOB_PYTHON to a python with fastmob installed." >&2
+    exit 1
+fi
+echo "$PY"
