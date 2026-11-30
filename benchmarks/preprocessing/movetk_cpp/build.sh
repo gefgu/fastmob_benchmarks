@@ -19,6 +19,12 @@ MOVETK_ROOT="../../../movetk"
 EXAMPLES_DIR="$MOVETK_ROOT/src-repo/examples"
 EXAMPLES_CMAKE="$EXAMPLES_DIR/CMakeLists.txt"
 
+if [ ! -f "$EXAMPLES_CMAKE" ]; then
+  echo "ERROR: MoveTK source not found at $MOVETK_ROOT/src-repo." >&2
+  echo "Run scripts/setup_movetk.sh first (optional heavy extra; see movetk/README.md)." >&2
+  exit 1
+fi
+
 cp ../../_common/cpp/bench_protocol.hpp "$EXAMPLES_DIR/"
 cp src/distance_baseline.cpp "$EXAMPLES_DIR/"
 cp src/distance_frechet.cpp "$EXAMPLES_DIR/"
@@ -30,12 +36,16 @@ for name in distance_baseline distance_frechet distance_hausdorff; do
   fi
 done
 
-export PATH="$MOVETK_ROOT/.conda-env/bin:$PATH"
+PREFIX_ARGS=()
+if [ -d "$MOVETK_ROOT/.conda-env" ]; then
+  export PATH="$MOVETK_ROOT/.conda-env/bin:$PATH"
+  PREFIX_ARGS=(-DCMAKE_PREFIX_PATH="$(cd "$MOVETK_ROOT/.conda-env" && pwd)")
+fi
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
 
 cmake -S "$MOVETK_ROOT/src-repo" -B "$MOVETK_ROOT/build" \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$(cd "$MOVETK_ROOT/.conda-env" && pwd)" \
+  "${PREFIX_ARGS[@]}" \
   -DMOVETK_BUILD_TESTS=ON \
   -DMOVETK_BUILD_EXAMPLES=ON \
   -DBoost_NO_BOOST_CMAKE=ON
