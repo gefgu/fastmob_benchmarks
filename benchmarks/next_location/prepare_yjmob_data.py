@@ -23,8 +23,10 @@ Output uses the **same CSV column contract** `prepare_data.py` already writes
 only new, larger `--data`/`--label` arguments.
 
 YJMOB100K is not auto-downloadable; supply the WGS84 parquet (columns `uid`,
-`timestamp`, `lat`, `lon`) with `--source` or place it at
-`data/raw/yjmob_wgs84_simple.parquet` (see `scripts/data_manifest.json`).
+`timestamp`, `lat`, `lon`) with `--source`, `FASTMOB_YJMOB_DATA_PATH`, or place it at
+`data/raw/yjmob_wgs84_simple.parquet` (`datasets.yjmob_path()`). Obtaining it is a manual
+download plus a manual conversion from the raw HuMob CSV; no converter exists in this repo
+(see `scripts/data_manifest.json`).
 H3 ids come from `fastmob.preprocessing.latlng_to_h3` when fastmob is
 installed, otherwise from the `h3` package (same resolution-9 cells); needs polars.
 
@@ -42,7 +44,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from benchmarks._common import datasets  # noqa: E402
 
-DEFAULT_DATA_PATH = datasets.RAW_DIR / "yjmob_wgs84_simple.parquet"
+DEFAULT_DATA_PATH = datasets.yjmob_path()
 
 H3_RESOLUTION = 9
 FULL_ROWS = -1

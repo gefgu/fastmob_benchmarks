@@ -27,10 +27,39 @@ BRIGHTKITE_SORTED_4M = DATA_DIR / "brightkite_sorted_4M.csv"
 BRIGHTKITE_UNSORTED_4M = DATA_DIR / "brightkite_unsorted_4M.csv"
 GEOLIFE_SORTED_FULL = DATA_DIR / "geolife_sorted_full.csv"
 GEOLIFE_UNSORTED_FULL = DATA_DIR / "geolife_unsorted_full.csv"
-YJMOB = Path(os.environ.get("YJMOB_DATA", DATA_DIR / "yjmob_wgs84_simple.parquet"))
+YJMOB_ENV_VARS = ("FASTMOB_YJMOB_DATA_PATH", "YJMOB_DATA")  # YJMOB_DATA kept as an alias
+
+
+def yjmob_path() -> Path:
+    """YJMob100K WGS84 parquet (columns uid, timestamp, lat, lon): env override, else ``data/raw/``.
+
+    ``FASTMOB_YJMOB_DATA_PATH`` wins, then the ``YJMOB_DATA`` alias. The file is a manual
+    download plus a manual conversion (there is no converter in this repo).
+    """
+    for var in YJMOB_ENV_VARS:
+        value = os.environ.get(var)
+        if value:
+            return Path(value)
+    return RAW_DIR / "yjmob_wgs84_simple.parquet"
+
+
+YJMOB = yjmob_path()
 GEOLIFE_RAW_ZIP = RAW_DIR / "Geolife Trajectories 1.3.zip"
-# Directory holding the per-user folders (000/, 001/, ...) of the extracted GeoLife archive.
-GEOLIFE_RAW_DIR = Path(os.environ.get("GEOLIFE_RAW_DIR", RAW_DIR / "Geolife Trajectories 1.3" / "Data"))
+
+
+def geolife_data_dir(path: Path | str | None = None) -> Path:
+    """Directory holding the per-user folders (000/, 001/, ...) of the extracted GeoLife archive.
+
+    ``path`` (default: ``$GEOLIFE_RAW_DIR`` or ``data/raw/Geolife Trajectories 1.3/Data``) may be
+    the extracted root or its ``Data`` directory; the ``Data`` directory is returned either way.
+    """
+    path = Path(path or os.environ.get("GEOLIFE_RAW_DIR") or RAW_DIR / "Geolife Trajectories 1.3" / "Data")
+    if (path / "Data" / "000" / "Trajectory").is_dir():
+        return path / "Data"
+    return path
+
+
+GEOLIFE_RAW_DIR = geolife_data_dir()
 
 MANIFEST_PATH = REPO_ROOT / "scripts" / "data_manifest.json"
 TIERS = ("quick", "full")

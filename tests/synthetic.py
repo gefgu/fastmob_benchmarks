@@ -22,6 +22,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from benchmarks._common import datasets
+
 BRIGHTKITE_COLUMNS = ["user", "check-in_time", "latitude", "longitude", "location_id"]
 GEOLIFE_COLUMNS = ["user", "check-in_time", "latitude", "longitude"]
 SHUFFLE_SEED = 42
@@ -159,6 +161,10 @@ def write_fixture_set(directory: Path, seed: int = 0) -> dict[str, Path]:
     for label, rows in heads.items():  # tiny stand-ins: every tier is a prefix of the same sorted frame
         out[f"brightkite_sorted_{label}"] = directory / f"brightkite_sorted_{label}.csv"
         bk.head(rows).to_csv(out[f"brightkite_sorted_{label}"], index=False)
+    bk_users = bk["user"].unique()
+    for n_users, label in ((500, "n500"), (2_000, "n2000"), (2_757, "n2757_1M"), (8_000, "n8000"), (20_000, "n20000"), (51_406, "full")):
+        out[f"brightkite_users_{label}"] = directory / f"brightkite_users_{label}.csv"
+        bk[bk["user"].isin(set(bk_users[:n_users]))].to_csv(out[f"brightkite_users_{label}"], index=False)
     out["brightkite_unsorted_4M"] = directory / "brightkite_unsorted_4M.csv"
     shuffled(bk).to_csv(out["brightkite_unsorted_4M"], index=False)
 
@@ -167,11 +173,15 @@ def write_fixture_set(directory: Path, seed: int = 0) -> dict[str, Path]:
     gl.to_csv(out["geolife_sorted_full"], index=False)
     out["geolife_unsorted_full"] = directory / "geolife_unsorted_full.csv"
     shuffled(gl).to_csv(out["geolife_unsorted_full"], index=False)
+    users = gl["user"].unique()
+    for n_users, label in ((5, "n5"), (20, "n20"), (60, "n60")):  # user-prefix tiers, clamped like the real builder
+        out[f"geolife_sorted_{label}"] = directory / f"geolife_sorted_{label}.csv"
+        gl[gl["user"].isin(set(users[:n_users]))].to_csv(out[f"geolife_sorted_{label}"], index=False)
     out["geolife_full_locid"] = directory / "geolife_full_locid.csv"
     with_location_id(gl).to_csv(out["geolife_full_locid"], index=False)
 
     yj = yjmob_like(seed=seed)
-    out["yjmob_parquet"] = directory / "yjmob_wgs84_simple.parquet"
+    out["yjmob_parquet"] = directory / datasets.yjmob_path().name
     yj.to_parquet(out["yjmob_parquet"], index=False)
     out["yjmob_csv"] = directory / "yjmob_wgs84_simple.csv"
     yj.to_csv(out["yjmob_csv"], index=False)

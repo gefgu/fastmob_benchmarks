@@ -21,6 +21,10 @@ own them. The pieces that previously had no generator are implemented here:
   ``location_id = "<round(lat, 3)>_<round(lon, 3)>"`` (the rule of
   ``benchmarks/preprocessing/run_table_benchmarks.py``'s ``LOCATION_ID_PRECISION``).
 
+Memory: ``shuffle_csv_rows`` holds the whole CSV in RAM plus ~3 index arrays (about 3x the file size;
+roughly 6 GB for GeoLife full, 25M lines / ~1.9 GB). Building ``geolife_sorted_*`` parses every PLT file
+into one frame (several GB). ``--verify`` and ``add_location_id_csv`` stream in chunks (low memory).
+
 Steps are idempotent: a step whose outputs all exist is skipped, and existing
 files are never overwritten. Outputs are written to a scratch directory and
 moved into place, so an interrupted run never leaves a half-written file.
@@ -129,31 +133,51 @@ def add_location_id_csv(
     return total
 
 
-def verify_sorted_unsorted_pair(sorted_csv: Path, unsorted_csv: Path, group_col: str = "user") -> None:
-    """Assert identical row multiset and that the unsorted file is not grouped by ``group_col``."""
+def _fingerprint(path: Path, group_col: str, chunksize: int = 2_000_000) -> dict:
+    """Order-independent row fingerprint plus user-run count, streamed in chunks."""
+    import numpy as np
     import pandas as pd
 
-    with open(sorted_csv, "rb") as a, open(unsorted_csv, "rb") as b:
-        if a.readline() != b.readline():
-            raise AssertionError("sorted and unsorted files have different headers")
-        left = sorted(a.read().splitlines())
-        right = sorted(b.read().splitlines())
-    if left != right:
+    total = rows = runs = 0
+    previous = None
+    users: set[str] = set()
+    columns = None
+    for chunk in pd.read_csv(path, dtype=str, keep_default_na=False, chunksize=chunksize):
+        columns = list(chunk.columns)
+        total = (total + int(pd.util.hash_pandas_object(chunk, index=False).to_numpy().sum(dtype=np.uint64))) % 2**64
+        rows += len(chunk)
+        col = chunk[group_col]
+        runs += int((col != col.shift()).sum()) - (1 if previous is not None and col.iloc[0] == previous else 0)
+        previous = col.iloc[-1]
+        users.update(col.unique())
+    return {"columns": columns, "rows": rows, "hash": total, "runs": runs, "users": len(users)}
+
+
+def verify_sorted_unsorted_pair(sorted_csv: Path, unsorted_csv: Path, group_col: str = "user") -> None:
+    """Assert identical row multiset (streamed hash, low memory) and that the unsorted file is not grouped by ``group_col``."""
+    a, b = _fingerprint(sorted_csv, group_col), _fingerprint(unsorted_csv, group_col)
+    if a["columns"] != b["columns"]:
+        raise AssertionError("sorted and unsorted files have different headers")
+    if (a["rows"], a["hash"]) != (b["rows"], b["hash"]):
         raise AssertionError(f"{unsorted_csv} does not contain the same row multiset as {sorted_csv}")
-    users = pd.read_csv(unsorted_csv, usecols=[group_col], dtype=str)[group_col]
-    first_blocks = (users != users.shift()).sum()
-    if first_blocks <= users.nunique():
+    if b["runs"] <= b["users"]:
         raise AssertionError(f"{unsorted_csv} is grouped by {group_col}; it is not a genuinely unsorted file")
-    print(f"verified: {unsorted_csv.name} has the same {len(left):,} rows as {sorted_csv.name} but is not grouped by {group_col}")
+    print(f"verified: {unsorted_csv.name} has the same {a['rows']:,} rows as {sorted_csv.name} but is not grouped by {group_col}")
 
 
 def ensure_geolife_extracted(zip_path: Path, raw_dir: Path) -> Path:
-    """Extract the GeoLife zip into ``raw_dir`` (once); returns the ``Data`` directory."""
-    target = datasets.GEOLIFE_RAW_DIR
+    """Extract the GeoLife zip once; returns the directory holding ``000/``, ``001/``, ...
+
+    ``GEOLIFE_RAW_DIR`` may name the extracted root or its ``Data`` directory (or any other
+    empty target); the archive's ``Data`` directory ends up there.
+    """
+    target = datasets.geolife_data_dir(datasets.GEOLIFE_RAW_DIR)
     if (target / "000" / "Trajectory").is_dir():
         return target
     if not zip_path.is_file():
         raise SystemExit(f"GeoLife archive {zip_path} not found; run scripts/fetch_data.sh --full first")
+    if target.exists() and any(target.iterdir()):
+        raise SystemExit(f"{target} exists, is not empty and has no 000/Trajectory; remove it and re-run")
     scratch = raw_dir / ".geolife_extract_tmp"
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
@@ -163,11 +187,10 @@ def ensure_geolife_extracted(zip_path: Path, raw_dir: Path) -> Path:
     extracted = scratch / "Geolife Trajectories 1.3"
     if not (extracted / "Data" / "000" / "Trajectory").is_dir():
         raise SystemExit(f"unexpected GeoLife archive layout under {scratch}")
-    destination = target.parent
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        raise SystemExit(f"{destination} exists but has no 000/Trajectory; remove it and re-run")
-    extracted.rename(destination)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        target.rmdir()
+    (extracted / "Data").rename(target)
     shutil.rmtree(scratch, ignore_errors=True)
     return target
 
@@ -232,16 +255,20 @@ def _run_gl_locid(scratch: Path, data_dir: Path) -> None:
 
 def _run_yjmob(scratch: Path, data_dir: Path) -> None:
     load_script("benchmarks/next_location/prepare_yjmob_data.py").main(
-        ["--source", str(datasets.RAW_DIR / "yjmob_wgs84_simple.parquet"), "--data-dir", str(scratch)]
+        ["--source", str(datasets.yjmob_path()), "--data-dir", str(scratch)]
     )
 
 
-def _movetk_step(name: str, tier: str, files: list[str], script: str, argv: Callable[[], list[str]], needs: Callable[[], list[Path]]) -> Step:
-    """MoveTK driver inputs live in ``benchmarks/<suite>/movetk_cpp/data`` (git-ignored), not ``<data>/``."""
+def _movetk_step(name: str, tier: str, files: list[str], script: str, argv: Callable[[Path], list[str]], needs: Callable[[], list[Path]]) -> Step:
+    """MoveTK driver inputs live in ``benchmarks/<suite>/movetk_cpp/data`` (untracked), not ``<data>/``.
+
+    The prepare script writes into the scratch directory like every other step; ``run_step`` then moves
+    only the outputs that are missing, so an existing file is never rewritten.
+    """
     suite_dir = REPO_ROOT / script.rsplit("/", 1)[0] / "data"
 
     def run(scratch: Path, data_dir: Path) -> None:
-        load_script(script).main(argv())
+        load_script(script).main(argv(scratch))
 
     return Step(name, tier, lambda d: [suite_dir / f for f in files], run, needs)
 
@@ -257,13 +284,13 @@ def steps(yjmob: Path | None = None) -> list[Step]:
         ),
         _movetk_step(
             "movetk_outliers_brightkite", "quick", ["brightkite.csv"], "benchmarks/outliers/movetk_cpp/prepare_data.py",
-            lambda: ["--only", "brightkite", "--brightkite-source", str(data_dir / "brightkite_sorted_4M.csv")],
+            lambda scratch: ["--only", "brightkite", "--brightkite-source", str(data_dir / "brightkite_sorted_4M.csv"), "--out-dir", str(scratch)],
             lambda: [data_dir / "brightkite_sorted_4M.csv"],
         ),
         Step("brightkite_users", "full", _bk_users_outputs, _run_bk_users, lambda: [datasets.BRIGHTKITE_RAW]),
         Step(
             "geolife_sorted", "full", _gl_sorted_outputs, _run_gl_sorted,
-            lambda: [] if (datasets.GEOLIFE_RAW_DIR / "000" / "Trajectory").is_dir() else [datasets.GEOLIFE_RAW_ZIP],
+            lambda: [] if (datasets.geolife_data_dir(datasets.GEOLIFE_RAW_DIR) / "000" / "Trajectory").is_dir() else [datasets.GEOLIFE_RAW_ZIP],
         ),
         Step(
             "geolife_unsorted_full", "full", lambda d: [d / "geolife_unsorted_full.csv"], _run_gl_unsorted, sorted_gl
@@ -273,24 +300,24 @@ def steps(yjmob: Path | None = None) -> list[Step]:
         ),
         _movetk_step(
             "movetk_outliers_geolife", "full", ["geolife_4M.csv"], "benchmarks/outliers/movetk_cpp/prepare_data.py",
-            lambda: ["--only", "geolife", "--geolife-source", str(data_dir / "geolife_sorted_full.csv")], sorted_gl,
+            lambda scratch: ["--only", "geolife", "--geolife-source", str(data_dir / "geolife_sorted_full.csv"), "--out-dir", str(scratch)], sorted_gl,
         ),
         _movetk_step(
             "movetk_simplify", "full", ["geolife_4M.csv"], "benchmarks/simplify/movetk_cpp/prepare_data.py",
-            lambda: ["--source", str(data_dir / "geolife_sorted_full.csv")], sorted_gl,
+            lambda scratch: ["--source", str(data_dir / "geolife_sorted_full.csv"), "--out", str(scratch / "geolife_4M.csv")], sorted_gl,
         ),
         _movetk_step(
             "movetk_preprocessing", "full", ["trajectory_a.csv", "trajectory_b.csv"],
             "benchmarks/preprocessing/movetk_cpp/prepare_data.py",
-            lambda: ["--source", str(data_dir / "geolife_sorted_full.csv")], sorted_gl,
+            lambda scratch: ["--source", str(data_dir / "geolife_sorted_full.csv"), "--out-dir", str(scratch)], sorted_gl,
         ),
     ]
-    if yjmob is not None or (datasets.RAW_DIR / "yjmob_wgs84_simple.parquet").is_file():
+    if yjmob is not None or datasets.yjmob_path().is_file():
         out.append(
             Step(
                 "yjmob_tiers", "full",
                 lambda d: [d / f"brightkite_users_{label}.csv" for _, label in load_script("benchmarks/next_location/prepare_yjmob_data.py").SIZES],
-                _run_yjmob, lambda: [datasets.RAW_DIR / "yjmob_wgs84_simple.parquet"], optional=True,
+                _run_yjmob, lambda: [datasets.yjmob_path()], optional=True,
             )
         )
     return out
@@ -316,8 +343,7 @@ def run_step(step: Step, data_dir: Path) -> str:
             if produced.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(produced, target)  # same filesystem: atomic
-            elif not target.exists():
-                # movetk steps write straight into their suite directory
+            else:
                 raise SystemExit(f"[fail] {step.name}: expected output {target} was not produced")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -353,8 +379,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     data_dir.mkdir(parents=True, exist_ok=True)
+    if args.yjmob is not None and args.tier == "quick" and not args.only:
+        print("note: --yjmob with --quick only registers the parquet under data/raw/; the brightkite_users_yjmob* "
+              "tiers are built by --tier full (or --only yjmob_tiers); no YJMob file is built now")
     if args.yjmob is not None:
-        target = datasets.RAW_DIR / "yjmob_wgs84_simple.parquet"
+        target = datasets.yjmob_path()
         if not args.yjmob.is_file():
             raise SystemExit(f"--yjmob {args.yjmob} does not exist")
         if not target.exists():
