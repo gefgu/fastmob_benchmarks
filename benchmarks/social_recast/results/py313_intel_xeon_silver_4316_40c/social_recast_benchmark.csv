@@ -1,4 +1,0 @@
-size,fastmob_pandas_seconds,fastmob_polars_seconds
-100k,0.2540,0.2562
-1M,3.2043,3.1724
-10M,254.0531,258.6107

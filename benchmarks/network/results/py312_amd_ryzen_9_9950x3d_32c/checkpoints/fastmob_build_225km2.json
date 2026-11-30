@@ -1,8 +1,0 @@
-{
-  "average_peak_memory_mb": 3062.517098426819,
-  "ch_prep_seconds": 0.15363642387092113,
-  "fetch_seconds": 86.69364766404033,
-  "n_edges": 50131,
-  "n_nodes": 23809,
-  "status": "ok"
-}
