@@ -99,6 +99,57 @@ def test_resolve_python_prefers_explicit_variable(tmp_path: Path, monkeypatch: p
     assert env.resolve_python("skmob") == fake
 
 
+def _fake_python(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("")
+    return path
+
+
+@pytest.fixture
+def clean_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for stem in ("FASTMOB", "SKMOB", "SPARKMOBILITY", "PYMOVE"):
+        monkeypatch.delenv(f"{stem}_PYTHON", raising=False)
+    monkeypatch.setattr(env, "REPO_ROOT", tmp_path)
+    return tmp_path
+
+
+def test_resolve_python_comparison_library_uses_venvs_dir(clean_env: Path):
+    assert env.resolve_python("skmob") is None
+    # Legacy locations are no longer consulted.
+    _fake_python(clean_env / ".venv-skmob" / "bin" / "python")
+    _fake_python(clean_env / "scikitmobility" / ".venv" / "bin" / "python")
+    assert env.resolve_python("skmob") is None
+    expected = _fake_python(clean_env / ".venvs" / "skmob" / "bin" / "python")
+    assert env.resolve_python("skmob") == expected
+
+
+def test_resolve_python_explicit_variable_beats_venvs_dir(clean_env: Path, monkeypatch: pytest.MonkeyPatch):
+    _fake_python(clean_env / ".venvs" / "pymove" / "bin" / "python")
+    explicit = _fake_python(clean_env / "elsewhere" / "python")
+    monkeypatch.setenv("PYMOVE_PYTHON", str(explicit))
+    assert env.resolve_python("pymove") == explicit
+    monkeypatch.setenv("PYMOVE_PYTHON", str(clean_env / "missing"))  # nonexistent -> falls through
+    assert env.resolve_python("pymove") == clean_env / ".venvs" / "pymove" / "bin" / "python"
+
+
+def test_resolve_python_fastmob_uses_root_venv_only(clean_env: Path, monkeypatch: pytest.MonkeyPatch):
+    assert env.resolve_python("fastmob", warn=False) is None
+    _fake_python(clean_env / ".venvs" / "fastmob" / "bin" / "python")  # not a fastmob location
+    _fake_python(clean_env.parent / "fastmob" / ".venv" / "bin" / "python")  # legacy sibling: ignored
+    assert env.resolve_python("fastmob", warn=False) is None
+    root = _fake_python(clean_env / ".venv" / "bin" / "python")
+    assert env.resolve_python("fastmob") == root
+    explicit = _fake_python(clean_env / "x" / "python")
+    monkeypatch.setenv("FASTMOB_PYTHON", str(explicit))
+    assert env.resolve_python("fastmob") == explicit
+
+
+def test_resolve_python_sparkmobility_stem(clean_env: Path, monkeypatch: pytest.MonkeyPatch):
+    explicit = _fake_python(clean_env / "sp" / "python")
+    monkeypatch.setenv("SPARKMOBILITY_PYTHON", str(explicit))
+    assert env.resolve_python("sparkmobility") == explicit
+
+
 def test_sha256_is_cached_and_stable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(datasets, "_CHECKSUM_CACHE", tmp_path / "checksums.json")
     data = tmp_path / "d.csv"

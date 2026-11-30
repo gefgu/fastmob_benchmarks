@@ -1,37 +1,34 @@
 #!/usr/bin/env bash
-# Create the standard contributor environment.
+# Create the root environment (.venv) from the committed uv.lock.
 #
-# Third-party comparison libraries deliberately use their own environments:
-#   bash scripts/setup_benchmark_env.sh skmob
-#   bash scripts/setup_benchmark_env.sh pymove --python 3.10
+# fastmob comes from PyPI at the exact version pinned in pyproject.toml/uv.lock.
+# Comparison libraries use their own environments:
+#   bash scripts/setup_benchmark_env.sh --list
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-PYTHON_SPEC=""
-VENV_DIR=".venv"
+GROUPS_ARGS=()
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --python) PYTHON_SPEC="$2"; shift 2 ;;
-        --venv) VENV_DIR="$2"; shift 2 ;;
+        --test) GROUPS_ARGS+=(--group test) ;;
+        --dev) GROUPS_ARGS+=(--group dev) ;;
+        -h | --help)
+            echo "Usage: bash scripts/setup_env.sh [--test] [--dev]"
+            echo "  --test  also install the 'test' dependency group (pytest, h3, ...)"
+            echo "  --dev   also install the 'dev' dependency group (pytest, ruff, shellcheck)"
+            exit 0
+            ;;
         *)
-            echo "ERROR: unknown argument: $1"
-            echo "Usage: bash scripts/setup_env.sh [--python VERSION] [--venv PATH]"
+            echo "ERROR: unknown argument: $1" >&2
+            echo "Usage: bash scripts/setup_env.sh [--test] [--dev]" >&2
             exit 2
             ;;
     esac
+    shift
 done
 
-echo "==> Creating contributor environment at ${VENV_DIR} ..."
-if [ -n "$PYTHON_SPEC" ]; then
-    uv venv --python "$PYTHON_SPEC" "$VENV_DIR"
-else
-    uv venv "$VENV_DIR"
-fi
-
-source "$VENV_DIR/bin/activate"
-unset CONDA_PREFIX
-uv sync --active --group dev
-
-echo "Done. Activate it with: source ${VENV_DIR}/bin/activate"
+echo "==> Syncing .venv from uv.lock ..."
+UV_PROJECT_ENVIRONMENT=.venv uv sync --frozen ${GROUPS_ARGS[@]+"${GROUPS_ARGS[@]}"}
+echo "Done. Interpreter: ${REPO_ROOT}/.venv/bin/python"
