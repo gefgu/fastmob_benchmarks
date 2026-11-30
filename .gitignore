@@ -127,3 +127,6 @@ logs_indexed_presorted/
 data/.checksums.json
 # Stray plot rasters inside result trees (tracked figures are PDFs).
 benchmarks/results/**/*.png
+
+# Comparison-library environments built by scripts/setup_benchmark_env.sh
+.venvs/
