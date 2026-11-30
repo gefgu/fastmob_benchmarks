@@ -11,7 +11,7 @@
 # Plus a secondary order=1/2/3 sweep at the Brightkite n8000 tier to show
 # order-scaling on both sides. See README.md for the full methodology.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 REPO_ROOT="$(cd ../.. && pwd)"

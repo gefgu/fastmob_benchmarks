@@ -1,0 +1,8 @@
+# Conservative lint: pyflakes errors and syntax errors only. No formatter, no style or import-order rules (several runners
+# rely on sys.path setup before imports, so isort-style reordering is not behaviour-neutral).
+target-version = "py312"
+line-length = 120
+extend-exclude = ["movetk", ".venv", ".venvs", "data", "results", "logs"]
+
+[lint]
+select = ["F", "E9"]
