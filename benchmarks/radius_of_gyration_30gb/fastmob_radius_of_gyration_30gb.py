@@ -1,8 +1,29 @@
+"""fastmob.radius_of_gyration (eager polars) on the 30 GB GeoLife scale-up.
+
+Input: ``--data-path`` (default ``datasets.DATA_DIR / "geolife_full_locid_30gb.csv"``), a synthetic
+scale-up of GeoLife built by ``make_input.py`` in this directory.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import datasets  # noqa: E402
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--data-path", type=Path, default=datasets.DATA_DIR / "geolife_full_locid_30gb.csv")
+args = parser.parse_args()
+if not args.data_path.exists():
+    raise SystemExit(f"input {args.data_path} not found; build it with benchmarks/radius_of_gyration_30gb/make_input.py")
+
 import time
 import polars as pl
 import fastmob
 
-path = 'data/geolife_full_locid_30gb.csv'
+path = args.data_path
 load_start = time.perf_counter()
 points = pl.read_csv(
     path,
