@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-pd = pytest.importorskip("pandas")
+import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "benchmarks" / "radius_of_gyration_30gb" / "make_input.py"
@@ -64,7 +64,6 @@ def test_missing_input_points_to_fetch_data(tmp_path):
 
 
 def test_eager_loader_keeps_replicated_user_ids(tmp_path):
-    pytest.importorskip("polars")
     import importlib.util
 
     src, out = tmp_path / "in.csv", tmp_path / "out.csv"

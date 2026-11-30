@@ -116,8 +116,7 @@ def test_prepare_geolife_fails_with_pointer_when_inputs_missing(tmp_path, capsys
 
 
 def test_prepare_geolife_writes_only_parquet_and_meta(tmp_path):
-    pd = pytest.importorskip("pandas")
-    pytest.importorskip("pyarrow")
+    import pandas as pd
     prepare = _load("extras_spark_prepare2", "prepare_geolife.py")
     rows = pd.DataFrame(
         {

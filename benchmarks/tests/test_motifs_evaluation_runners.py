@@ -32,7 +32,6 @@ def _child_result(capsys, runner, argv: list[str]) -> dict:
 
 
 def test_make_visit_input_renames_sorts_and_adds_columns(tmp_path: Path):
-    pytest.importorskip("pandas")
     raw = visits.load_brightkite_pandas(_write_tiny_brightkite(tmp_path / "bk.txt"))
 
     result = visits.make_visit_input(raw.sample(frac=1.0, random_state=1))
@@ -43,7 +42,6 @@ def test_make_visit_input_renames_sorts_and_adds_columns(tmp_path: Path):
 
 
 def test_motif_child_runs_one_iteration_on_tiny_brightkite(tmp_path: Path, capsys, monkeypatch):
-    pytest.importorskip("pandas")
     data = _write_tiny_brightkite(tmp_path / "bk.txt")
     monkeypatch.setattr(motifs, "motif_callable", lambda: (lambda frame: frame.groupby("user_id").size(), {}))
 
@@ -85,7 +83,7 @@ def test_evaluation_cases_cover_nine_metrics_for_both_libraries():
 
 
 def test_evaluation_child_runs_one_iteration_with_numpy_metric(capsys, monkeypatch):
-    np = pytest.importorskip("numpy")
+    import numpy as np
     monkeypatch.setattr(evaluation, "metric_callable", lambda case: lambda a, b: float(np.sqrt(np.mean((a - b) ** 2))))
 
     payload = _child_result(
