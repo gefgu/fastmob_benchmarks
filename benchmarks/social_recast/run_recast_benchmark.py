@@ -49,9 +49,9 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import datasets as common_datasets  # noqa: E402
-from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug  # noqa: E402
 from benchmarks._common.output import FULL_SIZE, size_label, write_csv_rows, write_json, write_latex_table  # noqa: E402
 
 RESULT_MARKER = "__FASTMOB_RECAST_BENCH_RESULT__="
@@ -239,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.child_mode:
         return run_child(args)
     if args.results_dir is None:
-        args.results_dir = RESULTS_DIR / common_env.host_slug("fastmob", args.threads)
+        args.results_dir = RESULTS_DIR / build_env_slug(library="fastmob", threads=args.threads)
 
     if not args.data_path.is_file():
         print(f"skipped: YJMob100K parquet not found at {args.data_path} (pass --data-path)")

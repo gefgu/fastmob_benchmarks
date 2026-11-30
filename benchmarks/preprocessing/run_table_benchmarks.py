@@ -1146,7 +1146,7 @@ def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool
 
 def select_largest_size(rows: list[dict[str, Any]]) -> int | None:
     completed_sizes = [int(r["size"]) for r in rows if r.get("status") == "ok"]
-    return max(completed_sizes) if completed_sizes else None
+    return max(completed_sizes, key=lambda s: float("inf") if s == FULL_SIZE else s) if completed_sizes else None
 
 
 def row_map(rows: list[dict[str, Any]], order: str = "raw") -> dict[tuple[str, str | None, str, int], dict[str, Any]]:

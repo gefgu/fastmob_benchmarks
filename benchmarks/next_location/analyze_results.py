@@ -78,7 +78,7 @@ def load_all():
                     "status": status,
                     "average_seconds": round(avg_s, 6) if avg_s is not None else None,
                     "minimum_seconds": round(min_s, 6) if min_s is not None else None,
-                    "rows_per_second": round(n_rows / min_s, 1) if min_s else None,
+                    "rows_per_second": round(n_rows / avg_s, 1) if avg_s else None,
                     "reason": stage_result.get("reason", ""),
                 }
             )
@@ -198,7 +198,7 @@ def write_md(rows):
         "`time.perf_counter()` loop (see `utils.py:run_timed_stage`) -- there is no "
         "subprocess/interpreter-startup overhead to subtract here, unlike "
         "`../jump_lengths`.\n"
-        "- `rows_per_second` is `n_rows / minimum_seconds` for both stages, even "
+        "- `rows_per_second` is `n_rows / average_seconds` for both stages, even "
         "though `predict` operates on far fewer output rows (one prediction per "
         "user) than `fit` consumed as input -- this is deliberately each *stage's* "
         "throughput relative to the tier's original input size, so the two stages "

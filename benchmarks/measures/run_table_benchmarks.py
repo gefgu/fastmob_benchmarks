@@ -10,8 +10,7 @@ interpreter ``benchmarks._common.env.resolve_python`` returns.
 
 Covers the measures split across the paper tables
 ``measures_comparable_table.tex`` / ``measures_fastmob_only_table.tex``
-/ ``measures_jump_lengths_table.tex`` (built from the checkpoints, e.g. with
-``fill_tables.py``). Uses
+/ ``measures_jump_lengths_table.tex`` (written to ``<results>/tables/``; ``--tables-from`` rebuilds them). Uses
 Brightkite (not GeoLife): these are aggregate per-user/per-location
 statistics (radius of gyration, jump lengths, entropy, home/work detection,
 visit frequency) -- the class of measure the mobility literature originally
@@ -55,7 +54,8 @@ from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
-from benchmarks._common.output import FULL_SIZE, atomic_write_json, write_json  # noqa: E402
+from benchmarks._common.fmt import fmt_pair  # noqa: E402
+from benchmarks._common.output import FULL_SIZE, atomic_write_json, write_csv_rows, write_json, write_latex_table  # noqa: E402
 from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
 
 DEFAULT_ITERATIONS = 5
@@ -965,7 +965,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     delta_mb = memory.get("delta_mb")
     data_file, shuffled = resolve_ordered_input(args.data_path, case.order, args.size)
     result = {
-        "library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
+        "library": case.library, "backend": case.backend, "name": case.name, "order": case.order, "size": args.size,
         "rows": child.get("rows"),
         "status": run_status, "reason": run.get("reason"),
         "average_seconds": child.get("average_seconds"), "stdev_seconds": child.get("stdev_seconds"),
@@ -1000,6 +1000,7 @@ def checkpoint_is_current(checkpoint_path: Path, case: Case, args: argparse.Name
     expected = ("unsorted_file" if not shuffled else "shuffled_head") if case.order == "raw" else "sorted_file"
     return (
         old.get("data_order") == expected
+        and old.get("size") == args.size
         and old.get("memory_method") in {"vmhwm_reset", "unavailable"}
         and old.get("threads", "default") == args.threads
         and old.get("fresh_input_per_call") == (not args.no_fresh_input)
@@ -1047,7 +1048,9 @@ def run_suite(args: argparse.Namespace) -> int:
     payload = build_payload(args, results)
     json_path = output_dir / "measures_benchmarks.json"
     write_json(payload, json_path)
+    write_tables(payload, output_dir / "tables")
     print(f"Wrote {json_path}", flush=True)
+    print(f"Wrote tables under {output_dir / 'tables'}", flush=True)
     return 0
 
 
@@ -1078,6 +1081,75 @@ def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool
     return status in args.rerun_statuses
 
 
+# --------------------------------------------------------------------------
+# Tables
+# --------------------------------------------------------------------------
+
+LIBRARY_LABELS = {
+    "skmob": "skmob", "humobi": "HuMobi", "movingpandas": "movingpandas", "ptrail": "ptrail",
+    "trackintel": "trackintel", "tracktable": "Tracktable", "transbigdata": "TransBigData", "pymove": "PyMove",
+}
+JUMP_LENGTHS = "jump_lengths"
+TABLE_ORDERS = (("raw", "", "Indexed"), ("sorted", "_presorted", "Presorted"))
+TABLE_NOTE = (
+    "Cells: mean seconds / peak-RSS increase in MB; Comparison cells follow the order of Comparison libraries. "
+    "n/a: not run; >timeout: exceeded the case limit; *: output differs from fastmob's."
+)
+
+
+def _cell(rows: dict[tuple[str, str | None, str], dict[str, Any]], library: str, backend: str | None, name: str, reference: Any = None) -> str:
+    row = rows.get((library, backend, name))
+    flag = "*" if row is not None and reference is not None and common_measure.digests_disagree(reference, row.get("output_digest")) else ""
+    return fmt_pair(row, flag=flag)
+
+
+def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
+    """Per input order: ``measures_comparable_table``, ``measures_fastmob_only_table`` and ``measures_jump_lengths_table`` (.csv/.tex)."""
+    tables_dir = Path(tables_dir)
+    for order, suffix, title in TABLE_ORDERS:
+        order_rows = [r for r in payload.get("results", []) if r.get("order", "raw") == order]
+        if not order_rows:
+            continue
+        rows = {(r["library"], r.get("backend"), r["name"]): r for r in order_rows}
+        names = [spec.name for spec in ALL_METRICS if any(key[2] == spec.name for key in rows)]
+        comparable, fastmob_only, jump = [], [], []
+        for name in names:
+            libs = comparison_libraries(name)
+            reference = (rows.get(("fastmob", "pandas", name)) or rows.get(("fastmob", "polars", name)) or {}).get("output_digest")
+            base = {"measure": name, "fastmob_pandas": _cell(rows, "fastmob", "pandas", name), "fastmob_polars": _cell(rows, "fastmob", "polars", name)}
+            if name == JUMP_LENGTHS:
+                jump.append({**base, **{lib: _cell(rows, lib, None, name, reference) for lib in libs}})
+            elif libs:
+                comparable.append({**base, "libraries": " / ".join(LIBRARY_LABELS[lib] for lib in libs),
+                                   "comparison": " / ".join(_cell(rows, lib, None, name, reference) for lib in libs)})
+            else:
+                fastmob_only.append(base)
+        fm_cols = [("measure", "Measure"), ("fastmob_pandas", "Fastmob pandas s / MB"), ("fastmob_polars", "Fastmob polars s / MB")]
+        specs = [
+            ("measures_comparable_table", comparable, fm_cols + [("libraries", "Comparison libraries"), ("comparison", "Comparison s / MB")],
+             f"Runtime and memory for mobility measures with a comparison-library analogue ({title} input)."),
+            ("measures_fastmob_only_table", fastmob_only, fm_cols,
+             f"Runtime and memory for fastmob-only mobility measures ({title} input)."),
+            ("measures_jump_lengths_table", jump,
+             fm_cols + [(lib, f"{LIBRARY_LABELS[lib]} s / MB") for lib in comparison_libraries(JUMP_LENGTHS)],
+             f"Runtime and memory for jump_lengths across libraries ({title} input)."),
+        ]
+        for stem, table_rows, columns, caption in specs:
+            if not table_rows:
+                continue
+            write_csv_rows(tables_dir / f"{stem}{suffix}.csv", table_rows)
+            write_latex_table(
+                tables_dir / f"{stem}{suffix}.tex", caption=caption, label=f"tab:{stem}{suffix}",
+                columns=columns, rows=table_rows, note=TABLE_NOTE,
+            )
+
+
+def regenerate_tables(args: argparse.Namespace) -> int:
+    payload = json.loads(args.results_json.read_text(encoding="utf-8"))
+    write_tables(payload, args.output_dir or args.results_json.parent / "tables")
+    return 0
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
@@ -1106,6 +1178,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--rerun-statuses", choices=["ok", "skipped", "error", "timeout"], nargs="+", default=None)
     parser.add_argument("--case-timeout-seconds", type=float, default=900.0)
     parser.add_argument("--skip-real-entropy-first-pass", action="store_true")
+    parser.add_argument("--tables-from", dest="results_json", type=Path, default=None, help="Rebuild the tables from a measures_benchmarks.json.")
     return parser.parse_args(argv)
 
 
@@ -1113,6 +1186,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.child_mode:
         return run_child(args)
+    if args.results_json:
+        return regenerate_tables(args)
     return run_suite(args)
 
 

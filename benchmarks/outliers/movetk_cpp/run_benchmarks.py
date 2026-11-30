@@ -19,13 +19,18 @@ fast (~6-7s at 4M) and are the only two swept here.
 """
 from __future__ import annotations
 
+import atexit
 import json
+import shutil
+import tempfile
 import platform
 import re
 from pathlib import Path
 from typing import Any
 import sys
 
+SCRATCH = Path(tempfile.mkdtemp(prefix="movetk_out_"))  # drivers' output files; removed at exit
+atexit.register(shutil.rmtree, SCRATCH, ignore_errors=True)
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
@@ -86,11 +91,11 @@ def main() -> int:
         ("movetk_outliers_baseline", [str(MOVETK_BUILD / "outliers_baseline"), str(DATA)]),
         (
             "movetk_outliers_greedy_full",
-            [str(MOVETK_BUILD / "outliers_greedy"), str(DATA), "100.0", "/tmp/movetk_greedy_out.json"],
+            [str(MOVETK_BUILD / "outliers_greedy"), str(DATA), "100.0", str(SCRATCH / "movetk_greedy_out.json")],
         ),
         (
             "movetk_outliers_zheng_full",
-            [str(MOVETK_BUILD / "outliers_zheng"), str(DATA), "100.0", "1", "/tmp/movetk_zheng_out.json"],
+            [str(MOVETK_BUILD / "outliers_zheng"), str(DATA), "100.0", "1", str(SCRATCH / "movetk_zheng_out.json")],
         ),
         ("fastmob_pandas_baseline", [str(FASTMOB_PYTHON), "-c", PANDAS_READ_CODE, str(DATA)]),
         ("fastmob_polars_baseline", [str(FASTMOB_PYTHON), "-c", POLARS_READ_CODE, str(DATA)]),

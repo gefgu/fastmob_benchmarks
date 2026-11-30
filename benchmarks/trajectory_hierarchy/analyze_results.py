@@ -60,7 +60,7 @@ def load_all():
                     "status": status,
                     "average_seconds": round(avg_s, 6) if avg_s is not None else None,
                     "minimum_seconds": round(min_s, 6) if min_s is not None else None,
-                    "rows_per_second": round(n_rows / min_s, 1) if min_s else None,
+                    "rows_per_second": round(n_rows / avg_s, 1) if avg_s else None,
                     "reason": stage_result.get("reason", ""),
                 }
             )
@@ -135,7 +135,7 @@ def write_md(rows):
         "- All times in seconds, from an in-process warmup + N-iteration `time.perf_counter()` "
         "loop (see `utils.py:run_timed_stage`) -- there is no subprocess/interpreter-startup "
         "overhead to subtract here, unlike `jump_lengths`.\n"
-        "- `rows_per_second` is `n_positionfixes / minimum_seconds` for every stage, even "
+        "- `rows_per_second` is `n_positionfixes / average_seconds` for every stage, even "
         "though later stages (triplegs/trips/tours) operate on much smaller per-stage tables "
         "than the raw positionfixes count -- this is deliberately the *pipeline's* throughput "
         "relative to its original input size, not each stage's own table size, so stages are "

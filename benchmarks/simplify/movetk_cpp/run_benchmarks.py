@@ -22,13 +22,18 @@ fastmob analogue, but are run at the same epsilon for a consistent sweep.
 """
 from __future__ import annotations
 
+import atexit
 import json
+import shutil
+import tempfile
 import platform
 import re
 from pathlib import Path
 from typing import Any
 import sys
 
+SCRATCH = Path(tempfile.mkdtemp(prefix="movetk_out_"))  # drivers' output files; removed at exit
+atexit.register(shutil.rmtree, SCRATCH, ignore_errors=True)
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
@@ -90,15 +95,15 @@ def main() -> int:
         ("movetk_simplify_baseline", [str(MOVETK_BUILD / "simplify_baseline"), str(DATA)]),
         (
             "movetk_simplify_douglas_peucker_full",
-            [str(MOVETK_BUILD / "simplify_douglas_peucker"), str(DATA), EPSILON_KM, "/tmp/movetk_dp_out.json"],
+            [str(MOVETK_BUILD / "simplify_douglas_peucker"), str(DATA), EPSILON_KM, str(SCRATCH / "movetk_dp_out.json")],
         ),
         (
             "movetk_simplify_chan_chin_full",
-            [str(MOVETK_BUILD / "simplify_chan_chin"), str(DATA), EPSILON_KM, "/tmp/movetk_chanchin_out.json"],
+            [str(MOVETK_BUILD / "simplify_chan_chin"), str(DATA), EPSILON_KM, str(SCRATCH / "movetk_chanchin_out.json")],
         ),
         (
             "movetk_simplify_imai_iri_full",
-            [str(MOVETK_BUILD / "simplify_imai_iri"), str(DATA), EPSILON_KM, "/tmp/movetk_imairi_out.json"],
+            [str(MOVETK_BUILD / "simplify_imai_iri"), str(DATA), EPSILON_KM, str(SCRATCH / "movetk_imairi_out.json")],
         ),
         ("fastmob_pandas_baseline", [str(FASTMOB_PYTHON), "-c", PANDAS_READ_CODE, str(DATA)]),
         ("fastmob_polars_baseline", [str(FASTMOB_PYTHON), "-c", POLARS_READ_CODE, str(DATA)]),

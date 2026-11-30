@@ -30,7 +30,10 @@ MoveTK's own Discrete_Frechet/Discrete_Hausdorff template classes.
 """
 from __future__ import annotations
 
+import atexit
 import json
+import shutil
+import tempfile
 import os
 import platform
 import re
@@ -38,6 +41,8 @@ from pathlib import Path
 from typing import Any
 import sys
 
+SCRATCH = Path(tempfile.mkdtemp(prefix="movetk_out_"))  # drivers' output files; removed at exit
+atexit.register(shutil.rmtree, SCRATCH, ignore_errors=True)
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
@@ -116,11 +121,11 @@ def main() -> int:
         ("movetk_distance_baseline", [str(MOVETK_BUILD / "distance_baseline"), str(TRAJ_A), str(TRAJ_B)]),
         (
             "movetk_distance_frechet_full",
-            [str(MOVETK_BUILD / "distance_frechet"), str(TRAJ_A), str(TRAJ_B), "/tmp/movetk_frechet_out.json"],
+            [str(MOVETK_BUILD / "distance_frechet"), str(TRAJ_A), str(TRAJ_B), str(SCRATCH / "movetk_frechet_out.json")],
         ),
         (
             "movetk_distance_hausdorff_full",
-            [str(MOVETK_BUILD / "distance_hausdorff"), str(TRAJ_A), str(TRAJ_B), "/tmp/movetk_hausdorff_out.json"],
+            [str(MOVETK_BUILD / "distance_hausdorff"), str(TRAJ_A), str(TRAJ_B), str(SCRATCH / "movetk_hausdorff_out.json")],
         ),
         ("fastmob_pandas_baseline", [str(FASTMOB_PYTHON), "-c", PANDAS_READ_CODE, str(TRAJ_A), str(TRAJ_B)]),
         ("fastmob_polars_baseline", [str(FASTMOB_PYTHON), "-c", POLARS_READ_CODE, str(TRAJ_A), str(TRAJ_B)]),
