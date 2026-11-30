@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this benchmark protocol or harness, please cite it using the metadata below."
+title: "fastmob_benchmarks: benchmark protocol and harness for comparing fastmob with other mobility-analysis libraries"
+type: software
+version: 1.0.0
+date-released: "2026-11-30"
+authors:
+  - family-names: Santos
+    given-names: "Gustavo H."
+    # TODO: orcid
+    # TODO: affiliation
+license: MIT
+repository-code: "https://github.com/gefgu/fastmob_benchmarks"
+# TODO: doi (assign after the first Zenodo release is archived)
+keywords:
+  - benchmark
+  - human mobility
+  - trajectory analysis
+  - reproducibility
+  - fastmob
+abstract: >-
+  Reproducible benchmark protocol and harness that compares fastmob, a Rust-backed mobility-analysis
+  library, with scikit-mobility, MovingPandas, PTRAIL, HuMobi, trackintel, TransBigData, Tracktable,
+  PyMove and optional extras (MoveTK, SparkMobility, stplanr/OSRM). Each case runs in a fresh process
+  with a fixed timing and peak-memory protocol, genuinely different input row orders, output digests
+  and recorded provenance. The repository ships the harness only and no datasets or results.
