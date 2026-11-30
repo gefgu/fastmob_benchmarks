@@ -751,10 +751,8 @@ def write_tables(output_dir: Path) -> None:
     tables_dir = output_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
     write_model_table_tex(tables_dir / "model_generation_table.tex", rows)
-    write_model_table_tex(GEN_DIR / "model_generation_table.tex", rows)
     write_json({"rows": rows}, tables_dir / "model_generation_table.json")
     print(f"Wrote {tables_dir / 'model_generation_table.tex'}", flush=True)
-    print(f"Wrote {GEN_DIR / 'model_generation_table.tex'}", flush=True)
 
 
 # --------------------------------------------------------------------------

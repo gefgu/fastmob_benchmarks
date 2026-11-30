@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -31,11 +30,6 @@ def architecture_label(metadata: dict[str, Any], fallback: str = "Unknown CPU") 
         model = model.replace(token, "")
     model = " ".join(model.replace("@", " @").split())
     return f"{model} ({cores}c)" if cores else model
-
-
-def result_roots(results_dir: Path) -> list[Path]:
-    """Find machine-specific result directories, in stable order."""
-    return sorted(path for path in results_dir.iterdir() if path.is_dir() and not path.name.startswith("."))
 
 
 def import_matplotlib() -> tuple[Any, Any]:

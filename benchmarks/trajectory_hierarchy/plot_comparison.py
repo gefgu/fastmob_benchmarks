@@ -64,7 +64,7 @@ def _architecture_for_directory(directory: Path) -> str:
         if architecture:
             return architecture
     # The sibling project's original raw hierarchy results predate CPU
-    # metadata.  They are the Xeon measurements used by table.tex.
+    # metadata.  They are the Xeon measurements reported in the trajectory_hierarchy table.
     return LEGACY_RAW_ARCHITECTURE
 
 

@@ -882,7 +882,10 @@ STALE_ROOT_DIRS = {"network": {"py310_intel_xeon_silver_4316_40c"}}
 
 def suite_roots(suite: str) -> list[Path]:
     excluded = STALE_ROOT_DIRS.get(suite, set())
-    return [path for path in Path(ROOT / "benchmarks" / suite / "results").iterdir() if path.is_dir() and path.name not in excluded]
+    results = Path(ROOT / "benchmarks" / suite / "results")
+    if not results.is_dir():
+        return []  # fresh clone: results are produced by the runners, not committed
+    return [path for path in results.iterdir() if path.is_dir() and path.name not in excluded]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -906,6 +909,9 @@ def main(argv: list[str] | None = None) -> int:
     suites = SUITES if args.suite == "all" else (args.suite,)
     for suite in suites:
         roots = args.results_root if args.results_root and len(suites) == 1 else suite_roots(suite)
+        if not roots:
+            print(f"no results for {suite}; skipped")
+            continue
         rows = load_rows(suite, roots)
         if not args.include_unknown_host:
             known = [row for row in rows if row.get("cpu") != "Unknown CPU"]

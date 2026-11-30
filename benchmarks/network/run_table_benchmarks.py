@@ -986,10 +986,8 @@ def write_tables(output_dir: Path) -> None:
     tables_dir = output_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
     write_network_table_tex(tables_dir / "network_table.tex", rows)
-    write_network_table_tex(NET_DIR / "network_table.tex", rows)
     write_json({"rows": rows}, tables_dir / "network_table.json")
     print(f"Wrote {tables_dir / 'network_table.tex'}", flush=True)
-    print(f"Wrote {NET_DIR / 'network_table.tex'}", flush=True)
 
 
 # --------------------------------------------------------------------------
