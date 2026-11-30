@@ -1,6 +1,6 @@
 """Model-generation showcase benchmark: fastmob vs. HuMobi (Next-Location) and
 fastmob vs. scikit-mobility (Gravity/Radiation/EPR-family/GeoSim/STS-EPR),
-across the scale grid discussed for ``../generative_models/placeholder.tex``.
+across the scale grid of ``model_generation_table.tex``.
 
 Data sources, cheapest first:
 
@@ -8,18 +8,13 @@ Data sources, cheapest first:
    ``../next_location/results/raw/*.json`` (already benchmarked up to 100M rows
    in an earlier session). Memory is NOT in those files, so this script adds a
    small fresh Memray pass for it (see ``--child-mode next_location_memory``).
-2. Gravity/Radiation/EPR-family/GeoSim/STS-EPR speed+memory: reused from
-   fastmob's own ``benchmarks/results/py312_intel_core_i7_10700_16c/*.json``
-   wherever that CPU already measured the exact (n_locations, n_agents,
-   library, profile) cell our table needs. Gaps are filled fresh via the
-   copied+repaired ``speed_models_large_scale.py`` harness in this directory
-   (see module docstring there for the fastmob API fixes this required: a
-   ``Locations`` wrapper for spatial-generation models, and dropping the
-   now-removed ``show_progress`` kwarg on fastmob's EPR-family/GeoSim/STS_epr).
-
-Self-contained (no cross-repo imports) for the same reason as
-``../mobility_laws/run_table_benchmarks.py``: ``fastmob_benchmarks/benchmarks``
-and ``fastmob/benchmarks`` share a package name.
+2. Gravity/Radiation/EPR-family/GeoSim/STS-EPR speed+memory: reused from the
+   earlier-campaign JSONs under ``benchmarks/results/`` wherever they already
+   measured the exact (n_locations, n_agents, library, profile) cell the table
+   needs. Gaps are filled fresh via ``speed_models_large_scale.py`` in this
+   directory, which runs on the seeded synthetic inputs of
+   ``synthetic_inputs.py`` (a ``Locations`` wrapper for fastmob's
+   spatial-generation models; no ``show_progress`` kwarg for fastmob).
 
 Usage:
     python benchmarks/generative_models/run_table_benchmarks.py
@@ -29,15 +24,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import platform
-import re
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -45,19 +35,22 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common.fmt import tex_escape  # noqa: E402
+from benchmarks._common.output import atomic_write_json, write_json  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug  # noqa: E402
 
 THREADS = "default"  # set from --threads in main()
 
-FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 GEN_DIR = Path(__file__).resolve().parent
 _LEGACY_RESULTS_BASE = REPO_ROOT / "benchmarks" / "results"
-# Coverage is uneven across these three legacy sources (e.g. fastmob's own
+# Coverage is uneven across these three earlier-campaign sources (e.g. fastmob's
 # large-scale runs are complete under py311 but were cut short under py312,
-# while skmob's memory_large_scale only exists under py312) -- load_legacy()
+# while skmob's memory_large_scale only exists under py312) -- load_legacy_large_scale()
 # merges all three rather than trusting any single one to be complete.
 LEGACY_RESULTS_DIRS = [
     _LEGACY_RESULTS_BASE / "py311_intel_core_i7_10700_16c",
@@ -65,7 +58,7 @@ LEGACY_RESULTS_DIRS = [
     _LEGACY_RESULTS_BASE,
 ]
 NEXT_LOC_RAW_DIR = REPO_ROOT / "benchmarks" / "next_location" / "results" / "raw"
-NEXT_LOC_DATA_DIR = REPO_ROOT / "data"
+NEXT_LOC_DATA_DIR = common_datasets.DATA_DIR
 RESULT_MARKER = "__FASTMOB_GEN_MODELS_BENCH_RESULT__="
 
 NEXT_LOCATION_TIERS = {
@@ -76,7 +69,7 @@ NEXT_LOCATION_TIERS = {
 NEXT_LOCATION_ORDER = 2
 
 # The 10 large-scale trajectory metrics our table's EPR/DensityEPR/SpatialEPR/
-# GeoSim/STS-EPR rows draw on -- see ../generative_models/speed_models_large_scale.py.
+# GeoSim/STS-EPR rows draw on -- see speed_models_large_scale.py.
 TRAJECTORY_METRICS_FULL = [
     "epr_1000a",
     "epr_10000a",
@@ -179,69 +172,26 @@ def fastmob_python() -> Path:
     return python
 
 
-def skmob_python() -> Path:
-    python = REPO_ROOT / "scikitmobility" / ".venv" / "bin" / "python"
-    if not python.exists():
-        raise SystemExit(f"scikit-mobility .venv python not found at {python}")
+def _library_python(library: str) -> Path:
+    python = common_env.resolve_python(library)
+    if python is None:
+        raise SystemExit(
+            f"{library} interpreter not found: run scripts/setup_benchmark_env.sh {library} "
+            f"or set {library.upper()}_PYTHON"
+        )
     return python
+
+
+def skmob_python() -> Path:
+    return _library_python("skmob")
 
 
 def humobi_python() -> Path:
-    python = REPO_ROOT / "humobi" / ".venv" / "bin" / "python"
-    if not python.exists():
-        raise SystemExit(f"humobi .venv python not found at {python}")
-    return python
-
-
-def detect_cpu_info() -> dict[str, Any]:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1, "vendor_slug": "unknown"}
-    model = ""
-    for line in text.splitlines():
-        if re.match(r"model name\s*:", line, re.IGNORECASE):
-            model = line.split(":", 1)[1].strip()
-            break
-    if not model:
-        model = platform.machine() or "unknown"
-    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
-    vendor_slug = "intel" if "intel" in model.lower() else "amd" if "amd" in model.lower() else "unknown"
-    return {"model": model, "cores": cores, "vendor_slug": vendor_slug}
-
-
-def build_env_slug(cpu_info: dict[str, Any]) -> str:
-    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
-    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
-    normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"{common_env.python_tag()}_{normalized}_{cpu_info['cores']}c"
+    return _library_python("humobi")
 
 
 def get_default_output_dir(threads: str = "default") -> Path:
-    return GEN_DIR / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(threads))
-
-
-def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-        tmp_name = f.name
-    Path(tmp_name).replace(path)
-
-
-def write_json(payload: dict[str, Any], path: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return path
-
-
-def summarize_times(times: list[float]) -> dict[str, float | None]:
-    if not times:
-        return {"average_seconds": None, "minimum_seconds": None}
-    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
+    return GEN_DIR / "results" / build_env_slug(library="fastmob", threads=threads)
 
 
 # --------------------------------------------------------------------------
@@ -729,22 +679,7 @@ def build_table_rows(src: ModelDataSources) -> list[dict[str, str]]:
     return rows
 
 
-def tex_escape(value: str) -> str:
-    return (
-        value.replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-        .replace("{", r"\{")
-        .replace("}", r"\}")
-        .replace("~", r"\textasciitilde{}")
-        .replace("^", r"\textasciicircum{}")
-    )
-
-
-def write_latex_table(path: Path, rows: list[dict[str, str]]) -> None:
+def write_model_table_tex(path: Path, rows: list[dict[str, str]]) -> None:
     lines = [
         r"\begin{table}[htbp]",
         r"\scriptsize",
@@ -815,11 +750,11 @@ def write_tables(output_dir: Path) -> None:
     rows = build_table_rows(src)
     tables_dir = output_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
-    write_latex_table(tables_dir / "model_generation_table.tex", rows)
-    write_latex_table(GEN_DIR / "placeholder.tex", rows)
+    write_model_table_tex(tables_dir / "model_generation_table.tex", rows)
+    write_model_table_tex(GEN_DIR / "model_generation_table.tex", rows)
     write_json({"rows": rows}, tables_dir / "model_generation_table.json")
     print(f"Wrote {tables_dir / 'model_generation_table.tex'}", flush=True)
-    print(f"Wrote {GEN_DIR / 'placeholder.tex'}", flush=True)
+    print(f"Wrote {GEN_DIR / 'model_generation_table.tex'}", flush=True)
 
 
 # --------------------------------------------------------------------------
