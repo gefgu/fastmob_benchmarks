@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "comment": "Single source of truth for downloads and derived files. fetch_data.sh verifies the sha256 of every non-manual source; build_derived_data.py generates every derived file. Nothing derived is committed (redistribution terms of Brightkite/GeoLife-derived data are unresolved).",
+  "sources": [
+    {
+      "name": "brightkite",
+      "tier": "quick",
+      "filename": "loc-brightkite_totalCheckins.txt.gz",
+      "url": "https://snap.stanford.edu/data/loc-brightkite_totalCheckins.txt.gz",
+      "sha256": "7e35e86b74b5bc80043b7506984b054f16d2553a18e10a5f3ae121cdb0bd8361",
+      "size_bytes": 59986698,
+      "license_note": "SNAP loc-Brightkite (Cho, Myers, Leskovec, KDD 2011). SNAP states no explicit license; research use. Do not redistribute the raw file or files derived from it.",
+      "retrieved": "2026-11-30"
+    },
+    {
+      "name": "geolife",
+      "tier": "full",
+      "filename": "Geolife Trajectories 1.3.zip",
+      "url": "https://download.microsoft.com/download/F/4/8/F4894AA5-FDBC-481E-9285-D5F8C4C4F039/Geolife%20Trajectories%201.3.zip",
+      "page": "https://www.microsoft.com/en-us/download/details.aspx?id=52367",
+      "sha256": "1107c5ac064d0a23c8d021a8736a77e53abc75b227062e6260342c6a8d86bdb6",
+      "size_bytes": 313164406,
+      "checksum_provenance": "sha256 computed by the repository author from the file downloaded on the retrieval date; an independent review re-verified only the size (Content-Length), not the hash.",
+      "license_note": "Microsoft Research Asia GeoLife GPS Trajectories 1.3, released for research use under the terms on the download page. Do not redistribute the archive or files derived from it.",
+      "retrieved": "2026-11-30"
+    },
+    {
+      "name": "yjmob100k",
+      "manual": true,
+      "tier": "full",
+      "filename": "yjmob_wgs84_simple.parquet",
+      "url": "https://zenodo.org/records/10836269",
+      "instructions": "MANUAL, no converter in this repo. (1) Download the YJMob100K dataset (HuMob Challenge, Yahoo Japan; Zenodo record 10836269, file yjmob100k-dataset1.csv.gz; record URL not machine-verified). (2) Convert the raw HuMob CSV yourself into a WGS84 parquet with columns uid, timestamp, lat, lon (the repo has no script for this step) and save it as <data-dir>/raw/yjmob_wgs84_simple.parquet, or point FASTMOB_YJMOB_DATA_PATH (alias YJMOB_DATA) at it. (3) Run: scripts/fetch_data.sh --full --yjmob PATH/yjmob_wgs84_simple.parquet to build the brightkite_users_yjmob* tiers. Needed only by the YJMob-based suites (social_recast, mobility_laws, large-scale tiers).",
+      "license_note": "Terms set by the dataset authors on the record page (research use, citation required).",
+      "retrieved": null
+    },
+    {
+      "name": "osm_beijing",
+      "manual": true,
+      "tier": "full",
+      "filename": "beijing-260805.osm.pbf",
+      "url": "https://download.bbbike.org/osm/bbbike/Beijing/",
+      "instructions": "Optional extra, manual, no generator in this repo. No code reads data/beijing-260805.osm.pbf; the network benchmarks read benchmarks/network/cache/osm/bbox_{tier}.osm.pbf, which nothing in the repo generates. Download a Beijing .osm.pbf extract (for example from BBBike) only if you want to produce those bbox files yourself.",
+      "license_note": "OpenStreetMap contributors, ODbL 1.0.",
+      "retrieved": null
+    },
+    {
+      "name": "overture_maps",
+      "manual": true,
+      "tier": "full",
+      "filename": null,
+      "url": "https://docs.overturemaps.org/",
+      "instructions": "Nothing to download: road networks are fetched live from the Overture Maps S3 bucket by fastmob (network benchmarks), so this needs network access at run time. The release is pinned in the benchmark scripts.",
+      "license_note": "Overture Maps transportation theme: ODbL 1.0.",
+      "retrieved": null
+    }
+  ],
+  "derived": [
+    {"file": "brightkite_sorted_1k.csv", "tier": "quick", "builder": "benchmarks/jump_lengths/prepare_data.py"},
+    {"file": "brightkite_sorted_10k.csv", "tier": "quick", "builder": "benchmarks/jump_lengths/prepare_data.py"},
+    {"file": "brightkite_sorted_100k.csv", "tier": "quick", "builder": "benchmarks/jump_lengths/prepare_data.py"},
+    {"file": "brightkite_sorted_1M.csv", "tier": "quick", "builder": "benchmarks/jump_lengths/prepare_data.py"},
+    {"file": "brightkite_sorted_4M.csv", "tier": "quick", "builder": "benchmarks/jump_lengths/prepare_data.py"},
+    {"file": "brightkite_unsorted_4M.csv", "tier": "quick", "builder": "scripts/build_derived_data.py", "note": "brightkite_sorted_4M rows shuffled with sample(frac=1.0, random_state=42)"},
+    {"file": "benchmarks/outliers/movetk_cpp/data/brightkite.csv", "tier": "quick", "location": "repo", "builder": "benchmarks/outliers/movetk_cpp/prepare_data.py"},
+    {"file": "brightkite_users_n500.csv", "tier": "full", "builder": "benchmarks/next_location/prepare_data.py"},
+    {"file": "brightkite_users_n2000.csv", "tier": "full", "builder": "benchmarks/next_location/prepare_data.py"},
+    {"file": "brightkite_users_n2757_1M.csv", "tier": "full", "builder": "benchmarks/next_location/prepare_data.py"},
+    {"file": "brightkite_users_n8000.csv", "tier": "full", "builder": "benchmarks/next_location/prepare_data.py"},
+    {"file": "brightkite_users_n20000.csv", "tier": "full", "builder": "benchmarks/next_location/prepare_data.py"},
+    {"file": "brightkite_users_full.csv", "tier": "full", "builder": "benchmarks/next_location/prepare_data.py"},
+    {"file": "geolife_sorted_n5.csv", "tier": "full", "builder": "benchmarks/trajectory_hierarchy/prepare_data.py"},
+    {"file": "geolife_sorted_n20.csv", "tier": "full", "builder": "benchmarks/trajectory_hierarchy/prepare_data.py"},
+    {"file": "geolife_sorted_n60.csv", "tier": "full", "builder": "benchmarks/trajectory_hierarchy/prepare_data.py"},
+    {"file": "geolife_sorted_full.csv", "tier": "full", "builder": "benchmarks/trajectory_hierarchy/prepare_data.py"},
+    {"file": "geolife_unsorted_full.csv", "tier": "full", "builder": "scripts/build_derived_data.py", "note": "geolife_sorted_full rows shuffled with sample(frac=1.0, random_state=42)"},
+    {"file": "geolife_4M_locid.csv", "tier": "full", "builder": "scripts/build_derived_data.py", "note": "first 4M rows of geolife_sorted_full plus location_id = round(lat,3)_round(lon,3)"},
+    {"file": "geolife_full_locid.csv", "tier": "full", "builder": "scripts/build_derived_data.py", "note": "geolife_sorted_full plus location_id = round(lat,3)_round(lon,3)"},
+    {"file": "benchmarks/outliers/movetk_cpp/data/geolife_4M.csv", "tier": "full", "location": "repo", "builder": "benchmarks/outliers/movetk_cpp/prepare_data.py"},
+    {"file": "benchmarks/simplify/movetk_cpp/data/geolife_4M.csv", "tier": "full", "location": "repo", "builder": "benchmarks/simplify/movetk_cpp/prepare_data.py"},
+    {"file": "benchmarks/preprocessing/movetk_cpp/data/trajectory_a.csv", "tier": "full", "location": "repo", "builder": "benchmarks/preprocessing/movetk_cpp/prepare_data.py"},
+    {"file": "benchmarks/preprocessing/movetk_cpp/data/trajectory_b.csv", "tier": "full", "location": "repo", "builder": "benchmarks/preprocessing/movetk_cpp/prepare_data.py"},
+    {"file": "brightkite_users_yjmob100k.csv", "tier": "full", "optional": true, "requires": "yjmob100k", "builder": "benchmarks/next_location/prepare_yjmob_data.py"},
+    {"file": "brightkite_users_yjmob1M.csv", "tier": "full", "optional": true, "requires": "yjmob100k", "builder": "benchmarks/next_location/prepare_yjmob_data.py"},
+    {"file": "brightkite_users_yjmob10M.csv", "tier": "full", "optional": true, "requires": "yjmob100k", "builder": "benchmarks/next_location/prepare_yjmob_data.py"},
+    {"file": "brightkite_users_yjmob100M.csv", "tier": "full", "optional": true, "requires": "yjmob100k", "builder": "benchmarks/next_location/prepare_yjmob_data.py"},
+    {"file": "brightkite_users_yjmobfull.csv", "tier": "full", "optional": true, "requires": "yjmob100k", "builder": "benchmarks/next_location/prepare_yjmob_data.py"}
+  ]
+}

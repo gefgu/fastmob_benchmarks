@@ -22,18 +22,29 @@ Output uses the **same CSV column contract** `prepare_data.py` already writes
 `compute_fastmob.py`/`compute_humobi.py` need zero changes to consume it --
 only new, larger `--data`/`--label` arguments.
 
-Run through a fastmob nightly build's interpreter (needs `fastmob.preprocessing
-.latlng_to_h3` + polars), e.g.:
-    /mnt/raid5/gustavo/fastmob/.venv/bin/python \
-        benchmarks/next_location/prepare_yjmob_data.py
+YJMOB100K is not auto-downloadable; supply the WGS84 parquet (columns `uid`,
+`timestamp`, `lat`, `lon`) with `--source`, `FASTMOB_YJMOB_DATA_PATH`, or place it at
+`data/raw/yjmob_wgs84_simple.parquet` (`datasets.yjmob_path()`). Obtaining it is a manual
+download plus a manual conversion from the raw HuMob CSV; no converter exists in this repo
+(see `scripts/data_manifest.json`).
+H3 ids come from `fastmob.preprocessing.latlng_to_h3` when fastmob is
+installed, otherwise from the `h3` package (same resolution-9 cells); needs polars.
+
+    python benchmarks/next_location/prepare_yjmob_data.py [--source PARQUET] [--data-dir DIR]
 """
 from __future__ import annotations
 
+import argparse
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / "raw" / "yjmob_wgs84_simple.parquet"
-DATA_DIR = REPO_ROOT / "data"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common import datasets  # noqa: E402
+
+DEFAULT_DATA_PATH = datasets.yjmob_path()
 
 H3_RESOLUTION = 9
 FULL_ROWS = -1
@@ -50,29 +61,46 @@ SIZES = [
 ]
 
 
-def main():
+def _h3_ids(df, resolution: int):
+    """Append ``location_id`` (H3 cell) using fastmob when present, else the h3 package."""
     import polars as pl
 
-    from fastmob.preprocessing import latlng_to_h3
+    try:
+        from fastmob.preprocessing import latlng_to_h3
+    except ImportError:
+        import h3
 
-    if not DEFAULT_DATA_PATH.is_file():
+        cells = [h3.latlng_to_cell(lat, lon, resolution) for lat, lon in zip(df["lat"].to_list(), df["lon"].to_list())]
+        return df.with_columns(pl.Series("location_id", cells))
+    return latlng_to_h3(df, resolution=resolution, output_col="location_id")
+
+
+def main(argv: list[str] | None = None) -> None:
+    import polars as pl
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", type=Path, default=DEFAULT_DATA_PATH, help="YJMOB100K WGS84 parquet")
+    parser.add_argument("--data-dir", type=Path, default=datasets.DATA_DIR, help="Output directory")
+    args = parser.parse_args(argv)
+
+    if not args.source.is_file():
         raise SystemExit(
-            f"YJMob100K parquet not found at {DEFAULT_DATA_PATH} -- see "
-            "../../README.md for how it's fetched."
+            f"YJMOB100K parquet not found at {args.source}; it cannot be downloaded automatically "
+            "(see the yjmob100k entry in scripts/data_manifest.json) -- pass --source PATH"
         )
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    args.data_dir.mkdir(parents=True, exist_ok=True)
     for rows, label in SIZES:
-        out_path = DATA_DIR / f"brightkite_users_{label}.csv"
+        out_path = args.data_dir / f"brightkite_users_{label}.csv"
         if out_path.is_file():
             print(f"Reusing existing {out_path}")
             continue
 
         print(f"Loading {'full dataset' if rows == FULL_ROWS else f'{rows:,} rows'}...")
-        scan = pl.scan_parquet(DEFAULT_DATA_PATH).select(["uid", "timestamp", "lat", "lon"])
+        scan = pl.scan_parquet(args.source).select(["uid", "timestamp", "lat", "lon"])
         df = scan.collect() if rows == FULL_ROWS else scan.head(rows).collect()
         df = df.drop_nulls(subset=["uid", "timestamp", "lat", "lon"])
-        df = latlng_to_h3(df, resolution=H3_RESOLUTION, output_col="location_id")
+        df = _h3_ids(df, H3_RESOLUTION)
         df = df.sort(["uid", "timestamp"])
         df = df.rename({"uid": "user", "timestamp": "check-in_time", "lat": "latitude", "lon": "longitude"})
         df = df.select(["user", "check-in_time", "latitude", "longitude", "location_id"])

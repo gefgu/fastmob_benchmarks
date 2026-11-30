@@ -11,11 +11,11 @@ population -- confirmed live: `.head(1_000)` (jump_lengths' smallest tier) cover
 exactly **one** user. User-count tiering gives every tier a real, growing
 population instead.
 
-Reuses the already-downloaded Brightkite gzip at `../../data/raw/
-loc-brightkite_totalCheckins.txt.gz` (see `../jump_lengths/prepare_data.py`, which
-first copied it from `/mnt/raid5/gustavo/skmob2/tests/shared/data/`) -- this
-dataset's native `location_id` column means, unlike `../social_recast`/
-`../mobility_laws`'s YJMob100K inputs, no H3 tessellation step is needed here.
+Reads the checksum-verified SNAP download at `data/raw/
+loc-brightkite_totalCheckins.txt.gz` (fetched by `scripts/fetch_data.sh`; see
+`../jump_lengths/prepare_data.py` for the shared loader) -- this dataset's native
+`location_id` column means, unlike `../social_recast`/`../mobility_laws`'s
+YJMOB100K inputs, no H3 tessellation step is needed here.
 
 1. Load the raw TSV, drop rows with null/unparseable fields (mirrors
    `../jump_lengths/prepare_data.py`).
@@ -24,22 +24,23 @@ dataset's native `location_id` column means, unlike `../social_recast`/
    `../jump_lengths/prepare_data.py`'s own sort order) at each tier, write each as
    a plain headered CSV.
 
-Run once, untimed, with any modern Python (matplotlib/pandas is enough -- this
-repo's movingpandas venv is a convenient one, same as jump_lengths'/
-trajectory_hierarchy's own prepare_data.py doc-comments suggest):
-    movingpandas/.venv/bin/python benchmarks/next_location/prepare_data.py
+Run once, untimed:
+    python benchmarks/next_location/prepare_data.py [--source RAW.gz] [--data-dir DIR]
 """
 from __future__ import annotations
 
+import argparse
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RAW_GZ = REPO_ROOT / "data" / "raw" / "loc-brightkite_totalCheckins.txt.gz"
-DATA_DIR = REPO_ROOT / "data"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-BRIGHTKITE_COLUMNS = ["user", "check-in_time", "latitude", "longitude", "location_id"]
+from benchmarks._common import datasets  # noqa: E402
+from benchmarks.jump_lengths.prepare_data import load_sorted_brightkite  # noqa: E402
 
 # n_users tiers: cumulative counts of complete, real users sorted by ascending user
 # ID (not row-count slices -- see module docstring). 51406 = every user in the
@@ -58,44 +59,27 @@ TIERS = [
 ]
 
 
-def main():
-    if not RAW_GZ.is_file():
-        raise SystemExit(
-            f"Brightkite dataset not found at {RAW_GZ} -- run "
-            "../jump_lengths/prepare_data.py first to fetch it."
-        )
-
-    print("Loading raw TSV...")
-    df = pd.read_csv(RAW_GZ, sep="\t", header=None, names=BRIGHTKITE_COLUMNS)
-    print(f"Loaded {len(df):,} rows")
-
-    sort_key = pd.to_datetime(df["check-in_time"], errors="coerce", utc=True)
-    df = df.assign(__sort_key__=sort_key, __row_order__=range(len(df)))
-
-    before = len(df)
-    df = df.dropna(subset=["user", "__sort_key__", "latitude", "longitude"])
-    dropped = before - len(df)
-    if dropped:
-        print(f"Dropped {dropped} rows with null/unparseable fields")
-
-    df = df.sort_values(["user", "__sort_key__", "__row_order__"], kind="mergesort").drop(
-        columns=["__sort_key__", "__row_order__"]
-    )
-    df = df.reset_index(drop=True)
-    print("Stable-sorted by (user, check-in_time)")
-
+def write_user_tiers(df: pd.DataFrame, data_dir: Path) -> list[Path]:
     all_user_ids = sorted(df["user"].unique())
     print(f"{len(all_user_ids):,} unique users total")
-
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    written = []
     for n_users, label in TIERS:
         n_users = min(n_users, len(all_user_ids))
-        user_ids = set(all_user_ids[:n_users])
-        sliced = df[df["user"].isin(user_ids)]
-        out_path = DATA_DIR / f"brightkite_users_{label}.csv"
+        sliced = df[df["user"].isin(set(all_user_ids[:n_users]))]
+        out_path = Path(data_dir) / f"brightkite_users_{label}.csv"
         sliced.to_csv(out_path, index=False)
         print(f"Wrote {out_path} ({len(sliced):,} rows, {n_users:,} users)")
+        written.append(out_path)
+    return written
 
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", type=Path, default=datasets.BRIGHTKITE_RAW, help="Brightkite .txt.gz (default: data/raw/)")
+    parser.add_argument("--data-dir", type=Path, default=datasets.DATA_DIR, help="Output directory")
+    args = parser.parse_args(argv)
+    args.data_dir.mkdir(parents=True, exist_ok=True)
+    write_user_tiers(load_sorted_brightkite(args.source), args.data_dir)
     print("\nDone.")
 
 
