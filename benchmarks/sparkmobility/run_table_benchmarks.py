@@ -6,8 +6,12 @@ per the repo convention that suites never import each other -- the top-level
 ``benchmarks`` package name collides with fastmob's own).
 
 Libraries
-  fastmob (pandas | polars backend)   venv: ../fastmob/.venv  (or $FASTMOB_BENCH_VENV)
-  sparkmobility                        venv: sparkmobility/.venv  (local-mode Spark)
+  fastmob (pandas | polars backend)   $FASTMOB_PYTHON, else <repo>/.venv (scripts/setup_env.sh)
+  sparkmobility                        $SPARKMOBILITY_PYTHON, else <repo>/.venvs/sparkmobility
+                                       (local-mode Spark; needs Java 11, see
+                                       benchmarks/environments/sparkmobility.README.md).
+                                       Without Java 11 or that interpreter every
+                                       sparkmobility case is recorded as status "skipped".
 
 Cases (one per sparkmobility public computation; see CASES below)
   Cases that consume stays (user_selection, home_work_od, od_matrix, od_flow,
@@ -19,7 +23,8 @@ Cases (one per sparkmobility public computation; see CASES below)
 Order (see repo CLAUDE.md, "Indexed vs Presorted")
   raw    -> genuinely shuffled file (data/geolife_unsorted_full.csv / parquet),
             no presorted kwarg for any library.
-  sorted -> data/geolife_sorted_full.csv / parquet; fastmob gets presorted=True
+  sorted -> data/geolife_sorted_full.csv / parquet (the parquet files come from
+            prepare_geolife.py); fastmob gets presorted=True
             where the function accepts it.
 
 fastmob work across the whole campaign must stay one global sequential queue:
@@ -49,15 +54,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
 
-DATA = REPO_ROOT / "data"
+DATA = common_datasets.DATA_DIR
 TIME_BIN = Path("/usr/bin/time")
 RESULT_MARKER = "__FASTMOB_SPARKMOBILITY_BENCH_RESULT__="
-JAVA_HOME = os.environ.get("SPARKMOBILITY_JAVA_HOME", "/usr/lib/jvm/java-11-openjdk-amd64")
+JAVA_MISSING_REASON = "Java 11 not found (set SPARKMOBILITY_JAVA_HOME or JAVA_HOME to a JDK 11)"
 
 FASTMOB_BACKENDS = ("pandas", "polars")
 LIBRARIES = ("fastmob", "sparkmobility")
@@ -82,6 +88,50 @@ USER_SEL_DAYS = (0, 10**6)
 MODEL_TOP_K = 2000      # tessellation size for Gravity/EPR (Gravity generate is O(cells^2))
 MODEL_AGENTS = 1000
 MODEL_START, MODEL_END = "2008-10-23", "2008-11-22"  # 30 simulated days
+
+
+# --------------------------------------------------------------------------- java discovery
+def _java_major(java_bin: Path) -> int | None:
+    """Major version printed by ``java -version`` (``1.8`` counts as 8), or None."""
+    try:
+        out = subprocess.run([str(java_bin), "-version"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r'version "(\d+)(?:\.(\d+))?', out.stderr + out.stdout)
+    if not match:
+        return None
+    major = int(match.group(1))
+    return int(match.group(2) or 0) if major == 1 else major
+
+
+def find_java_home(env: dict[str, str] | None = None, jvm_root: Path = Path("/usr/lib/jvm")) -> Path | None:
+    """Locate a JDK 11 for Spark: $SPARKMOBILITY_JAVA_HOME, $JAVA_HOME, JVM_ROOT/*java-11*, ``java`` on PATH.
+
+    The two environment variables are trusted as given (they only need ``bin/java``); the glob
+    and the PATH fallback are accepted only when they are Java 11. Returns None when absent.
+    """
+    env = os.environ if env is None else env
+    for var in ("SPARKMOBILITY_JAVA_HOME", "JAVA_HOME"):
+        value = env.get(var)
+        if value and (Path(value) / "bin" / "java").exists():
+            return Path(value)
+    if jvm_root.is_dir():
+        for candidate in sorted(jvm_root.glob("*java-11*")):
+            if (candidate / "bin" / "java").exists():
+                return candidate
+    java = shutil.which("java", path=env.get("PATH"))
+    if java and _java_major(Path(java)) == 11:
+        return Path(java).resolve().parent.parent
+    return None
+
+
+def sparkmobility_skip_reason() -> str | None:
+    """Why no sparkmobility case can run on this host (None when the toolchain is present)."""
+    if find_java_home() is None:
+        return JAVA_MISSING_REASON
+    if common_env.resolve_python("sparkmobility") is None:
+        return "sparkmobility interpreter not found (set SPARKMOBILITY_PYTHON)"
+    return None
 
 
 # --------------------------------------------------------------------------- helpers
@@ -697,6 +747,9 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
     python = venv_python(case.library)
     if python is None:
         return {"status": "skipped", "reason": f"venv python not found for {case.library}", "maximum_rss_kb": None, "child": {}}
+    java_home = find_java_home() if case.library == "sparkmobility" else None
+    if case.library == "sparkmobility" and java_home is None:
+        return {"status": "skipped", "reason": JAVA_MISSING_REASON, "maximum_rss_kb": None, "child": {}}
     cmd = [str(TIME_BIN), "-v", str(python), str(Path(__file__).resolve()), "--child-mode", child_mode,
            "--library", case.library, "--name", case.name, "--iterations", str(args.iterations),
            "--size", str(args.size), "--order", case.order, "--stage-dir", str(args.stage_dir),
@@ -705,8 +758,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
         cmd += ["--backend", case.backend]
     env = common_runner.child_env(python, args.threads)
     if case.library == "sparkmobility":
-        env["JAVA_HOME"] = JAVA_HOME
-        env["PATH"] = f"{JAVA_HOME}/bin:{env['PATH']}"
+        env["JAVA_HOME"] = str(java_home)
+        env["PATH"] = f"{java_home}/bin:{env['PATH']}"
     timeout = timeout or args.case_timeout_seconds
     proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             start_new_session=True)
@@ -816,6 +869,16 @@ def run_suite(args: argparse.Namespace) -> int:
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
+            skip_reason = sparkmobility_skip_reason() if case.library == "sparkmobility" else None
+            if skip_reason:
+                reason = skip_reason
+                print(f"skipped {case.label}: {reason}", flush=True)
+                result = {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
+                          "size": args.size, "status": "skipped", "reason": reason,
+                          "average_seconds": None, "operation_memory_mb": None}
+                atomic_write_json(result, path)
+                results.append(result)
+                continue
             stage_lib = "fastmob" if case.name in MODEL_CASES else case.library
             if (case.name in NEEDS_STAGE or case.name in MODEL_CASES) and not staged_ok.setdefault(
                     (stage_lib, case.order), ensure_stage(stage_lib, case.order, args)):
@@ -889,6 +952,14 @@ def write_tables(results: list[dict], out: Path) -> None:
 
 
 # --------------------------------------------------------------------------- cli
+def default_stage_dir() -> Path:
+    """$SPARKMOBILITY_STAGE_DIR, else ``<data dir>/.sparkmobility_stage`` (staged inputs/stays are large)."""
+    explicit = os.environ.get("SPARKMOBILITY_STAGE_DIR")
+    if explicit:
+        return Path(explicit)
+    return DATA / ".sparkmobility_stage"
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--child-mode", choices=("run", "memory", "stage"))
@@ -916,7 +987,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.output_dir is None:
         args.output_dir = here / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(args.threads))
     if args.stage_dir is None:
-        args.stage_dir = Path(os.environ.get("SPARKMOBILITY_STAGE_DIR", "/mnt/raid5/tmp/sparkmobility_stage"))
+        args.stage_dir = default_stage_dir()
     return args
 
 
