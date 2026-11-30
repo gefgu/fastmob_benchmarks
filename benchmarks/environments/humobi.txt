@@ -10,7 +10,7 @@ feather-format==0.4.1
 flatbuffers==25.12.19
 gast==0.7.0
 geofeather==0.3.0
-geopandas==1.1.4
+geopandas==0.14.4
 google-pasta==0.2.0
 grpcio==1.82.1
 h5py==3.14.0

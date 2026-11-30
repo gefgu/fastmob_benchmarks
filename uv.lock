@@ -150,6 +150,7 @@ wheels = [
 name = "fastmob-benchmarks"
 version = "1.0.0"
 source = { virtual = "." }
+default-groups = []
 dependencies = [
     { name = "fastmob" },
     { name = "h3" },
@@ -169,9 +170,6 @@ dev = [
     { name = "shellcheck-py" },
 ]
 test = [
-    { name = "h3" },
-    { name = "matplotlib" },
-    { name = "psutil" },
     { name = "pytest" },
 ]
 
@@ -194,12 +192,7 @@ dev = [
     { name = "ruff" },
     { name = "shellcheck-py" },
 ]
-test = [
-    { name = "h3" },
-    { name = "matplotlib" },
-    { name = "psutil" },
-    { name = "pytest" },
-]
+test = [{ name = "pytest" }]
 
 [[package]]
 name = "fonttools"

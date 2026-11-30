@@ -3,7 +3,7 @@ name = "fastmob-benchmarks"
 version = "1.0.0"
 description = "Reproducible benchmark protocol and harness comparing fastmob with other mobility-analysis libraries."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Gustavo H. Santos" }]
 requires-python = ">=3.12"
@@ -11,9 +11,9 @@ keywords = ["benchmark", "human mobility", "trajectory", "reproducibility", "fas
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: GIS",
 ]
 # fastmob is pinned exactly and comes from PyPI; the other ranges are narrowed
@@ -36,10 +36,11 @@ Repository = "https://github.com/gefgu/fastmob_benchmarks"
 
 [dependency-groups]
 dev = ["pytest", "ruff", "shellcheck-py"]
-test = ["pytest", "matplotlib", "psutil", "h3"]
+test = ["pytest"]
 
 [tool.uv]
 package = false
+default-groups = []
 
 [tool.pytest.ini_options]
 markers = ["slow: runs a large-scale benchmark workload"]

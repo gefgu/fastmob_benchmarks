@@ -17,7 +17,7 @@ while [ "$#" -gt 0 ]; do
         -h | --help)
             echo "Usage: bash scripts/setup_env.sh [--test] [--dev]"
             echo "  --test  also install the 'test' dependency group (pytest, h3, ...)"
-            echo "  --dev   also install the 'dev' dependency group (pytest, ruff, shellcheck)"
+            echo "  --dev   also install the dev dependency group (pytest, ruff, shellcheck)"
             exit 0
             ;;
         *)

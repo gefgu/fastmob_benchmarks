@@ -29,6 +29,8 @@ available_libs() {
     local f
     for f in "$ENV_DIR"/*.txt; do
         [ -e "$f" ] || continue
+        # Only files that start with "# python X.Y" are installable environments.
+        head -n 1 "$f" | grep -q '^# python [0-9]' || continue
         basename "$f" .txt
     done
 }
@@ -85,13 +87,18 @@ for lib in "${LIBS[@]}"; do
         exit 2
     fi
     venv=".venvs/$lib"
-    if [ -x "$venv/bin/python" ] && [ "$FORCE" -eq 0 ]; then
+    if [ -f "$venv/.complete" ] && [ "$FORCE" -eq 0 ]; then
         echo "==> $lib: $venv already exists (use --force to recreate); skipping"
         continue
     fi
     echo "==> $lib: creating $venv (python $pyver)"
     rm -rf "$venv"
-    uv venv --python "$pyver" "$venv"
-    uv pip install --python "$venv/bin/python" -r "$req"
+    if ! { uv venv --python "$pyver" "$venv" &&
+        uv pip install --python "$venv/bin/python" -r "$req"; }; then
+        echo "ERROR: $lib: environment build failed; removing $venv" >&2
+        rm -rf "$venv"
+        exit 1
+    fi
+    touch "$venv/.complete"
     echo "==> $lib: done ($venv/bin/python)"
 done
