@@ -7,26 +7,17 @@ done in. fastmob-only (daily motif creation has no direct analogue in the
 comparison libraries this repo benchmarks against elsewhere), so unlike the
 preprocessing suite there is no external-library comparison here.
 
-Dependency note: this suite still imports ``benchmarks.individual.speed_suite``
-(for ``make_visit_input`` and the Brightkite loaders), ``benchmarks.benchmark_env``
-and ``benchmarks.utils``. They live in this repo (merged from fastmob's old
-harness) and are listed as "legacy engines" in ``docs/coverage_matrix.md``.
-Timing, memory and provenance come from ``benchmarks/_common``.
+Timing, memory, provenance, host labels, output and Brightkite visit inputs all come from ``benchmarks/_common``.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import os
 import platform
-import re
-import signal
-import subprocess
 import sys
-import tempfile
-import time
+import warnings
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,14 +27,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common import fmt as common_fmt  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
-from benchmarks.benchmark_env import detect_cpu_info, get_default_output_dir
-from benchmarks.utils import call_benchmark_func, size_label, summarize_times, write_json
+from benchmarks._common import output as common_output  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common import visits as visits_input  # noqa: E402
+from benchmarks._common.measure import summarize_times  # noqa: E402
+from benchmarks._common.output import atomic_write_json, size_label, write_json  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
 
 BRIGHTKITE_FILE = "loc-brightkite_totalCheckins.txt.gz"
 DEFAULT_DATA_PATH = REPO_ROOT / "data" / "raw" / BRIGHTKITE_FILE
-TIME_BIN = Path("/usr/bin/time")
 RESULT_MARKER = "__FASTMOB_MOTIF_BENCH_RESULT__="
 
 FASTMOB_BACKENDS = ("pandas", "polars")
@@ -88,16 +82,21 @@ def case_size_label(size: int) -> str:
     return "full" if size == FULL_SIZE else size_label(size)
 
 
-def load_motif_input(case: Case, data_path: Path) -> Any:
-    from benchmarks.individual import speed_suite as individual_suite
+def call_benchmark_func(func: Any, input_value: Any, kwargs: dict[str, Any]) -> Any:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        warnings.simplefilter("ignore", UserWarning)
+        return func(input_value, **kwargs)
 
+
+def load_motif_input(case: Case, data_path: Path) -> Any:
     if case.backend == "polars":
-        df = individual_suite.load_brightkite_polars(data_path).head(case.size)
+        df = visits_input.load_brightkite_polars(data_path).head(case.size)
         df = df.drop_nulls(subset=["user", "check-in_time", "location id"])
     else:
-        df = individual_suite.load_brightkite_pandas(data_path).head(case.size)
+        df = visits_input.load_brightkite_pandas(data_path).head(case.size)
         df = df.dropna(subset=["user", "check-in_time", "location id"]).reset_index(drop=True)
-    return individual_suite.make_visit_input(df)
+    return visits_input.make_visit_input(df)
 
 
 def yjmob_data_path(args: argparse.Namespace) -> Path | None:
@@ -272,7 +271,7 @@ def case_matches_filters(case: Case, args: argparse.Namespace) -> bool:
 
 
 def run_suite(args: argparse.Namespace) -> int:
-    output_dir = args.output_dir or Path(str(get_default_output_dir()) + common_runner.threads_suffix(args.threads))
+    output_dir = args.output_dir or Path(__file__).resolve().parent / "results" / build_env_slug(threads=args.threads)
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_dir = args.checkpoint_dir or (output_dir / "checkpoints")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
@@ -333,15 +332,6 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
     }
 
 
-def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-        tmp_name = f.name
-    Path(tmp_name).replace(path)
-
-
 def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool:
     if not args.rerun_statuses or not checkpoint_path.exists():
         return False
@@ -350,39 +340,6 @@ def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool
     except (OSError, json.JSONDecodeError):
         return True
     return status in args.rerun_statuses
-
-
-def tex_escape(value: Any) -> str:
-    text = str(value)
-    return (
-        text.replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-        .replace("{", r"\{")
-        .replace("}", r"\}")
-        .replace("~", r"\textasciitilde{}")
-        .replace("^", r"\textasciicircum{}")
-    )
-
-
-def fmt_seconds(value: Any) -> str:
-    return f"{float(value):.4f}" if isinstance(value, (int, float)) else "n/a"
-
-
-def fmt_memory(value: Any) -> str:
-    return f"{float(value):.1f}" if isinstance(value, (int, float)) else "n/a"
-
-
-def fmt_pair(row: dict[str, Any] | None) -> str:
-    if row is None:
-        return "n/a"
-    if row.get("status") != "ok":
-        return row.get("status") or "n/a"
-    memory = row.get("operation_memory_mb", row.get("operation_rss_delta_mb"))
-    return f"{fmt_seconds(row.get('average_seconds'))} / {fmt_memory(memory)}"
 
 
 def row_map(rows: list[dict[str, Any]]) -> dict[tuple[str, str | None, int], dict[str, Any]]:
@@ -401,60 +358,17 @@ def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
         pandas_row = by_key.get(("fastmob", "pandas", size))
         polars_row = by_key.get(("fastmob", "polars", size))
         table_rows.append(
-            {"size": case_size_label(size), "fastmob_pandas": fmt_pair(pandas_row), "fastmob_polars": fmt_pair(polars_row)}
+            {"size": case_size_label(size), "fastmob_pandas": common_fmt.fmt_pair(pandas_row), "fastmob_polars": common_fmt.fmt_pair(polars_row)}
         )
-    write_csv_rows(tables_dir / "motif_creation_table.csv", table_rows)
-    write_latex_table(
+    common_output.write_csv_rows(tables_dir / "motif_creation_table.csv", table_rows)
+    common_output.write_latex_table(
         tables_dir / "motif_creation_table.tex",
         caption="Runtime and memory benchmark for daily motif creation on YJMob-backed inputs.",
         label="tab:motif_creation_benchmark",
         columns=[("size", "Size"), ("fastmob_pandas", "Fastmob pandas s / MB"), ("fastmob_polars", "Fastmob polars s / MB")],
         rows=table_rows,
-        note=(
-            "Memory is measured in a separate Memray native-trace invocation. Timings are "
-            "profiler-free operation-only perf_counter measurements after input construction; "
-            "YJMob uses the presorted motif path."
-        ),
+        note="Cell format: mean seconds / peak-RSS increase in MB (operation-only, single call for memory).",
     )
-
-
-def write_csv_rows(path: Path, rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        return
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def write_latex_table(path: Path, *, caption: str, label: str, columns: list[tuple[str, str]], rows: list[dict[str, Any]], note: str) -> None:
-    align = "l" * len(columns)
-    lines = [
-        r"\begin{table}[htbp]",
-        r"\scriptsize",
-        r"\centering",
-        rf"\caption{{{tex_escape(caption)}}}",
-        rf"\label{{{label}}}",
-        rf"\begin{{tabular}}{{{align}}}",
-        r"\toprule",
-        " & ".join(rf"\textbf{{{header}}}" for _, header in columns) + r" \\",
-        r"\midrule",
-    ]
-    for row in rows:
-        lines.append(" & ".join(tex_escape(row[key]) for key, _ in columns) + r" \\")
-    lines.extend(
-        [
-            r"\bottomrule",
-            r"\end{tabular}",
-            r"\begin{minipage}{\linewidth}",
-            r"\vspace{1ex}",
-            rf"\footnotesize{{\textit{{Note:}} {tex_escape(note)}}}",
-            r"\end{minipage}",
-            r"\end{table}",
-            "",
-        ]
-    )
-    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def regenerate_tables(args: argparse.Namespace) -> int:
