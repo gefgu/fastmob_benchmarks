@@ -1,11 +1,9 @@
 """Run fastmob mobility-law fitting benchmarks against real YJMob100K data.
 
-Mirrors ``../preprocessing_postprocessing/run_table_benchmarks.py``'s motif suite:
-the same YJMob100K row-count size ladder (100k / 1M / 10M / 100M / full), pandas
-and polars backends, one subprocess-isolated case per (law, size, backend), and
-Memray native-trace peak memory. Self-contained (no cross-repo imports) since
-``fastmob_benchmarks/benchmarks`` and ``fastmob/benchmarks`` are both named
-``benchmarks`` and the fastmob one wins any accidental import resolution.
+Mirrors the motif suite (``../motifs/run_table_benchmarks.py``): the same
+YJMob100K row-count size ladder (100k / 1M / 10M / 100M / full), pandas and
+polars backends, one subprocess-isolated case per (law, size, backend), and
+peak memory from a separate single-call pass (see METHODOLOGY.md).
 
 Benchmarks all three laws in ``fastmob.measures.fitting``:
 
@@ -18,7 +16,7 @@ Only the fit call itself is timed/profiled; input loading and any per-law prep
 "operation-only" convention used by every other benchmark in this repo.
 
 Usage:
-    export FASTMOB_YJMOB_DATA_PATH=/path/to/yjmob_wgs84_simple.parquet
+    export FASTMOB_YJMOB_DATA_PATH=/path/to/yjmob_wgs84_simple.parquet  # default: <data>/raw/
     python benchmarks/mobility_laws/run_table_benchmarks.py
     python benchmarks/mobility_laws/run_table_benchmarks.py --tables-from <results.json>
 """
@@ -26,15 +24,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import csv
 import json
-import os
 import platform
-import re
-import subprocess
 import sys
-import tempfile
-import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,15 +36,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common.fmt import fmt_pair  # noqa: E402
+from benchmarks._common.output import FULL_SIZE, atomic_write_json, size_label, write_csv_rows, write_json, write_latex_table  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
 
-FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 RESULT_MARKER = "__FASTMOB_MOBILITY_LAW_BENCH_RESULT__="
 
 YJMOB_ENV_VAR = "FASTMOB_YJMOB_DATA_PATH"
-DEFAULT_YJMOB_PATH = REPO_ROOT / "data" / "raw" / "yjmob_wgs84_simple.parquet"
 
 LAWS = ("daily_lognormal", "truncated_powerlaw", "visitation_law")
 LAW_LABELS = {
@@ -63,7 +57,6 @@ LAW_LABELS = {
 BACKENDS = ("pandas", "polars")
 DEFAULT_SIZES = (100_000, 1_000_000, 10_000_000, 100_000_000)
 DEFAULT_H3_RESOLUTION = 9
-FULL_SIZE = -1
 
 
 class MissingYJMobDataError(FileNotFoundError):
@@ -71,84 +64,12 @@ class MissingYJMobDataError(FileNotFoundError):
 
 
 # --------------------------------------------------------------------------
-# Self-contained helpers (deliberately not imported from ../fastmob/benchmarks:
-# both repos have a top-level ``benchmarks`` package with the same name, and
-# Python's regular-package resolution silently picks whichever one is found
-# first on sys.path, which is fragile across invocation environments).
+# Helpers
 # --------------------------------------------------------------------------
 
 
-def size_label(size: int) -> str:
-    if size >= 1_000_000 and size % 1_000_000 == 0:
-        return f"{size // 1_000_000}M"
-    if size >= 1_000 and size % 1_000 == 0:
-        return f"{size // 1_000}k"
-    return str(size)
-
-
-def case_size_label(size: int) -> str:
-    return "full" if size == FULL_SIZE else size_label(size)
-
-
-def summarize_times(times: list[float]) -> dict[str, float | None]:
-    if not times:
-        return {"average_seconds": None, "minimum_seconds": None}
-    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
-
-
-def summarize_memory(peaks_mb: list[float]) -> dict[str, float | None]:
-    if not peaks_mb:
-        return {"average_peak_memory_mb": None, "minimum_peak_memory_mb": None, "maximum_peak_memory_mb": None}
-    return {
-        "average_peak_memory_mb": sum(peaks_mb) / len(peaks_mb),
-        "minimum_peak_memory_mb": min(peaks_mb),
-        "maximum_peak_memory_mb": max(peaks_mb),
-    }
-
-
-def write_json(payload: dict[str, Any], path: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return path
-
-
-def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-        tmp_name = f.name
-    Path(tmp_name).replace(path)
-
-
-def detect_cpu_info() -> dict[str, Any]:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1, "vendor_slug": "unknown"}
-    model = ""
-    for line in text.splitlines():
-        if re.match(r"model name\s*:", line, re.IGNORECASE):
-            model = line.split(":", 1)[1].strip()
-            break
-    if not model:
-        model = platform.machine() or "unknown"
-    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
-    vendor_slug = "intel" if "intel" in model.lower() else "amd" if "amd" in model.lower() else "unknown"
-    return {"model": model, "cores": cores, "vendor_slug": vendor_slug}
-
-
-def build_env_slug(cpu_info: dict[str, Any]) -> str:
-    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
-    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
-    normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"{common_env.python_tag()}_{normalized}_{cpu_info['cores']}c"
-
-
 def get_default_output_dir(threads: str = "default") -> Path:
-    return Path(__file__).resolve().parent / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(threads))
+    return Path(__file__).resolve().parent / "results" / build_env_slug(library="fastmob", threads=threads)
 
 
 def fastmob_python() -> Path:
@@ -159,11 +80,8 @@ def fastmob_python() -> Path:
 
 
 def yjmob_data_path(args: argparse.Namespace) -> Path | None:
-    path = args.yjmob_data_path or os.environ.get(YJMOB_ENV_VAR)
-    if path:
-        resolved = Path(path)
-        return resolved if resolved.is_file() else None
-    return DEFAULT_YJMOB_PATH if DEFAULT_YJMOB_PATH.is_file() else None
+    path = args.yjmob_data_path or common_datasets.yjmob_path()
+    return path if path.is_file() else None
 
 
 def yjmob_total_rows(data_path: Path) -> int:
@@ -185,7 +103,7 @@ class Case:
 
     @property
     def label(self) -> str:
-        return f"{self.law}_{self.backend}_{case_size_label(self.size)}"
+        return f"{self.law}_{self.backend}_{size_label(self.size)}"
 
     @property
     def checkpoint_name(self) -> str:
@@ -309,7 +227,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
     run, mem = run_case_subprocess(case, args)
     result = {
-        "law": case.law, "backend": case.backend, "size": case.size, "label": case_size_label(case.size),
+        "law": case.law, "backend": case.backend, "size": case.size, "label": size_label(case.size),
         **common_runner.result_fields(run, mem, threads=args.threads, python=fastmob_python()),
     }
     elapsed = result["average_seconds"]
@@ -391,77 +309,8 @@ def build_payload(args: argparse.Namespace, data_path: Path, results: list[dict[
 # --------------------------------------------------------------------------
 
 
-def tex_escape(value: Any) -> str:
-    text = str(value)
-    return (
-        text.replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-        .replace("{", r"\{")
-        .replace("}", r"\}")
-        .replace("~", r"\textasciitilde{}")
-        .replace("^", r"\textasciicircum{}")
-    )
-
-
-def fmt_pair(row: dict[str, Any] | None) -> str:
-    if row is None:
-        return "n/a"
-    if row.get("status") != "ok":
-        return row.get("status") or "n/a"
-    seconds = row.get("average_seconds")
-    memory = row.get("operation_memory_mb")
-    seconds_text = f"{float(seconds):.4f}" if isinstance(seconds, (int, float)) else "n/a"
-    memory_text = f"{float(memory):.2f}" if isinstance(memory, (int, float)) else "n/a"
-    return f"{seconds_text} / {memory_text}"
-
-
 def row_map(rows: list[dict[str, Any]]) -> dict[tuple[str, str, int], dict[str, Any]]:
     return {(r["law"], r["backend"], int(r["size"])): r for r in rows}
-
-
-def write_csv_rows(path: Path, rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        return
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def write_latex_table(
-    path: Path, *, caption: str, label: str, columns: list[tuple[str, str]], rows: list[dict[str, Any]], note: str
-) -> None:
-    align = "l" * len(columns)
-    lines = [
-        r"\begin{table}[htbp]",
-        r"\scriptsize",
-        r"\centering",
-        rf"\caption{{{tex_escape(caption)}}}",
-        rf"\label{{{label}}}",
-        rf"\begin{{tabular}}{{{align}}}",
-        r"\toprule",
-        " & ".join(rf"\textbf{{{header}}}" for _, header in columns) + r" \\",
-        r"\midrule",
-    ]
-    for row in rows:
-        lines.append(" & ".join(tex_escape(row[key]) for key, _ in columns) + r" \\")
-    lines.extend(
-        [
-            r"\bottomrule",
-            r"\end{tabular}",
-            r"\begin{minipage}{\linewidth}",
-            r"\vspace{1ex}",
-            rf"\footnotesize{{\textit{{Note:}} {tex_escape(note)}}}",
-            r"\end{minipage}",
-            r"\end{table}",
-            "",
-        ]
-    )
-    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
@@ -481,7 +330,7 @@ def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
             table_rows.append(
                 {
                     "law": LAW_LABELS[law],
-                    "size": case_size_label(size),
+                    "size": size_label(size),
                     "fastmob_pandas": fmt_pair(pandas_row),
                     "fastmob_polars": fmt_pair(polars_row),
                 }
