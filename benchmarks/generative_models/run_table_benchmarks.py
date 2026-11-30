@@ -94,7 +94,7 @@ TRAJECTORY_METRICS_SKMOB_SAFE = [m for m in TRAJECTORY_METRICS_FULL if m not in 
 
 # --------------------------------------------------------------------------
 # Fresh-run gaps: everything the merged table needs that ISN'T already sitting
-# in fastmob's legacy results dir at the right (n_locations, n_agents) cell.
+# in the earlier-campaign results dirs at the right (n_locations, n_agents) cell.
 # See the conversation this script was built in for the full gap analysis.
 # --------------------------------------------------------------------------
 GEN_INVOCATIONS: list[dict[str, Any]] = [
@@ -136,7 +136,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
     # skmob cells instead (see build_table_rows/the table note).
     {
         # fastmob's other 8 trajectory-memory metrics are already fully covered
-        # by py311's legacy large-scale run (see load_legacy_large_scale) --
+        # by py311's earlier large-scale run (see load_legacy_large_scale) --
         # only the two newly added 10,000-agent DensityEPR/SpatialEPR cells
         # actually need a fresh measurement here.
         "name": "trajectory_memory_10k_gap",
@@ -149,7 +149,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
         "timeout": 900,
     },
     {
-        # skmob's legacy memory_large_scale only ever measured epr_10000a, so
+        # skmob's earlier memory_large_scale only ever measured epr_10000a, so
         # skmob needs the rest of the metric list freshly measured here --
         # excluding density_epr_10000a/spatial_epr_10000a, which don't complete
         # on skmob at all (see TRAJECTORY_METRICS_SKMOB_SAFE's comment above).
@@ -196,9 +196,9 @@ def get_default_output_dir(threads: str = "default") -> Path:
 
 # --------------------------------------------------------------------------
 # Generative-models invocations: shell out to speed_models_large_scale.py,
-# which already writes results in the exact JSON shape as fastmob's legacy
+# which already writes results in the exact JSON shape as the earlier-campaign
 # saved data (build_output_path's naming convention), just into OUR output
-# dir instead of overwriting the legacy reference files.
+# dir instead of overwriting the earlier-campaign files.
 # --------------------------------------------------------------------------
 
 
@@ -400,7 +400,7 @@ def run_all_next_location_memory(output_dir: Path, *, rerun: bool, timeout: floa
 
 
 # --------------------------------------------------------------------------
-# Data loading (legacy + fresh) and table rendering
+# Data loading (earlier campaign + fresh) and table rendering
 # --------------------------------------------------------------------------
 
 

@@ -1,7 +1,7 @@
 """next_location benchmark: population-scale HuMobi `predictors.markov.MarkovChain`,
 timed per-stage in-process, to directly compare against fastmob's
-`NextLocationPredictor.fit()`/`.predict()` -- see `../compute_fastmob.py` and
-`../../../fastmob/fastmob/models/next_location.py`'s own module docstring, which
+`NextLocationPredictor.fit()`/`.predict()` -- see `compute_fastmob.py` and
+`fastmob.models.next_location`'s own module docstring, which
 names `MarkovChain` (`.move`/`.move_from_build`) as its HuMobi analogue.
 
 HuMobi has no population-level "fit every user at once" API of its own -- the
@@ -13,7 +13,7 @@ itself (which additionally does a train/test split and an online evaluation walk
 -- a different, evaluation-shaped job from plain fit()+predict()).
 
 Unlike fastmob (one parallel Rust call fits every user's model at once -- see
-`../../../fastmob/fastmob-core/src/models/next_location.rs::markov_fit_indexed`),
+`markov_fit_indexed` in fastmob's Rust core),
 each user's `MarkovChain` is built sequentially in pure Python here. That
 asymmetry is the real, expected shape of this comparison, not a benchmark
 artifact.
@@ -21,7 +21,7 @@ artifact.
 Prediction uses `MarkovChain.move_from_build(horizon=order + 1, update=False)`,
 which internally calls `.move()` once per predicted step -- a **stochastic** draw
 (`np.random.choice` weighted by observed transition frequency), unlike fastmob's
-**deterministic** top-1-by-count argmax (see `next_location.rs::predict_one`). Do
+**deterministic** top-1-by-count argmax (fastmob's Rust `predict_one`). Do
 not expect the two libraries' predicted locations to agree row-for-row even when
 their underlying transition counts are identical -- see README.md. `update=False`
 means `move_from_build` never mutates `self.sequence`/`self.model` (it slices a
@@ -33,9 +33,10 @@ Order 0 is deliberately never exercised here: HuMobi's own `move_from_build` sli
 not an empty one -- a real HuMobi-side quirk at `state_size=0`, not something to
 route around in this benchmark's scripts.
 
-Run through HuMobi's own venv:
-    ../../humobi/.venv/bin/python benchmarks/next_location/compute_humobi.py \
-        --data ../../data/brightkite_sorted_1k.csv --label 1k --order 2
+Run through HuMobi's own environment (`scripts/setup_benchmark_env.sh`; `$HUMOBI_PYTHON` overrides
+`.venvs/humobi`):
+    $HUMOBI_PYTHON benchmarks/next_location/compute_humobi.py \
+        --data "${FASTMOB_BENCH_DATA:-data}/brightkite_users_n500.csv" --label n500 --order 2
 """
 from __future__ import annotations
 
@@ -51,7 +52,7 @@ from utils import run_timed_stage, write_json  # noqa: E402
 
 
 def load_sequences(data_path: Path, order: int) -> dict:
-    """Load + filter to users with > order observations (matches ../compute_fastmob.py)."""
+    """Load + filter to users with > order observations (matches compute_fastmob.py)."""
     df = pd.read_csv(data_path)
     sequences = {uid: list(values) for uid, values in df.groupby("user")["location_id"]}
     return {uid: seq for uid, seq in sequences.items() if len(seq) > order}

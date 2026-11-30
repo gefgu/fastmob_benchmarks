@@ -1,15 +1,11 @@
 """Self-contained timing/reporting helpers for the trajectory_hierarchy benchmark.
 
-Modeled on fastmob's own `benchmarks/utils.py` (`run_timed_call`, `summarize_times`,
-`write_json`) but copied locally rather than cross-imported: trackintel's `.venv` has no
-fastmob installed, and `fastmob_nightly/.venv` isn't guaranteed to have this repo's other
-libraries either. Every benchmark script in this repo is meant to run standalone through its
-own library's interpreter (see `../jump_lengths/analyze_results.py`'s "no special deps beyond
-stdlib" convention).
+Thin wrappers over `benchmarks._common`. trackintel's interpreter has no fastmob installed, so
+these scripts import only the stdlib-only `_common` modules and run standalone through each
+library's own interpreter.
 """
 from __future__ import annotations
 
-import json
 import sys
 import time
 from pathlib import Path
@@ -20,9 +16,10 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common.output import write_json  # noqa: E402,F401  (re-exported)
 
 
-def size_label(n_users: int, total_users: int) -> str:
+def user_tier_label(n_users: int, total_users: int) -> str:
     return "full" if n_users >= total_users else f"n{n_users}"
 
 
@@ -74,9 +71,3 @@ def error_stage(reason: str) -> dict[str, Any]:
         "iterations_completed": 0,
         **summarize_times([]),
     }
-
-
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path

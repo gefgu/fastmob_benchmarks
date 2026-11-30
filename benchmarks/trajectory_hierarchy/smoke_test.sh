@@ -5,10 +5,12 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
-DATA="$(cd ../.. && pwd)/data/geolife_sorted_n5.csv"
+REPO_ROOT="$(cd ../.. && pwd)"
+DATA="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}/geolife_sorted_n5.csv"
+TRACKINTEL_PYTHON="${TRACKINTEL_PYTHON:-$REPO_ROOT/.venvs/trackintel/bin/python}"
 
 echo "=== trackintel (n5, 1 iteration) ==="
-timeout 300 ../../trackintel/.venv/bin/python compute_trackintel.py \
+timeout 300 "$TRACKINTEL_PYTHON" compute_trackintel.py \
     --data "$DATA" --label smoke --iterations 1
 
 echo

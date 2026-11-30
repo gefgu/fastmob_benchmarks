@@ -107,9 +107,7 @@ try/except specifically so this failure is recorded as `status="error"` for that
 ## Timing method
 
 In-process timed loop (`utils.py:run_timed_stage` — 1 warmup call + N iterations,
-`time.perf_counter()`), mirroring the pattern `../../../fastmob/benchmarks/utils.py`
-(`run_timed_call`/`summarize_times`) and `fastmob/benchmarks/trajectory/speed_suite.py`/
-`*_large_scale.py` already use — **not** `jump_lengths`'s hyperfine-subprocess design. This
+`time.perf_counter()`), mirroring the shared protocol in `benchmarks/_common/measure.py` — **not** `jump_lengths`'s hyperfine-subprocess design. This
 pipeline is 6 chained stages per tier (unlike `jump_lengths`'s single fast primitive);
 re-paying interpreter/import/data-load cost via a fresh subprocess per stage would be wasteful
 and awkward to chain (each stage consumes the *previous stage's output object*, not the raw
@@ -118,19 +116,16 @@ since every stage returns a new object rather than mutating its input.
 
 ## fastmob build
 
-Run against `/mnt/raid5/gustavo/fastmob` on the `nightly` branch (the only branch with this
-trajectory hierarchy) using its own existing `.venv` (rebuilt via
-`env -u CONDA_PREFIX uv run --no-sync maturin develop --release` when the compiled extension
-is stale relative to the currently checked-out source — confirmed necessary at the start of
-this benchmark's development, since the pre-existing `.venv` had a `_core.so` missing a
-function (`diversity_batch`) that current source imports). Both `pandas` and `polars`
-backends are swept (`--backend` on `compute_fastmob.py`), matching fastmob's own convention.
+Run through the repo's pinned fastmob interpreter (`scripts/setup_env.sh` creates `.venv`;
+`$FASTMOB_PYTHON` overrides it). Both `pandas` and `polars` backends are swept (`--backend` on
+`compute_fastmob.py`), matching fastmob's own convention.
 
 ## Running it
 
 ```bash
 # One-time setup (untimed)
-movingpandas/.venv/bin/python benchmarks/trajectory_hierarchy/prepare_data.py
+scripts/fetch_data.sh   # GeoLife raw download
+$FASTMOB_PYTHON benchmarks/trajectory_hierarchy/prepare_data.py
 
 # Sanity check before spending the full sweep's time budget
 cd benchmarks/trajectory_hierarchy && ./smoke_test.sh

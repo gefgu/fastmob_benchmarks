@@ -24,8 +24,9 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
-TRACKINTEL_PYTHON="../../trackintel/.venv/bin/python"
-DATA_DIR="$(cd ../.. && pwd)/data"
+REPO_ROOT="$(cd ../.. && pwd)"
+TRACKINTEL_PYTHON="${TRACKINTEL_PYTHON:-$REPO_ROOT/.venvs/trackintel/bin/python}"
+DATA_DIR="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}"
 # RESULTS_ROOT lets a per-host run avoid clobbering the committed
 # host-unknown results/raw/ (see MULTI_CPU_BENCHMARKS.md's "Known traps" --
 # this suite's provenance was never recorded). Passed straight through to

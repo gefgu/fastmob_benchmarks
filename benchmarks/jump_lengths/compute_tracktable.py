@@ -6,7 +6,6 @@ geomath.distance() pairwise in a loop. This is the most manual/expensive
 of the 7 Python libraries (flagged as the performance-risk outlier).
 """
 import argparse
-import datetime
 
 import pandas as pd
 from tracktable.core import geomath

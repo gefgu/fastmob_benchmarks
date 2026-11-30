@@ -6,8 +6,9 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
-HUMOBI_PYTHON="../../humobi/.venv/bin/python"
-DATA="$(cd ../.. && pwd)/data/brightkite_users_n500.csv"
+REPO_ROOT="$(cd ../.. && pwd)"
+HUMOBI_PYTHON="${HUMOBI_PYTHON:-$REPO_ROOT/.venvs/humobi/bin/python}"
+DATA="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}/brightkite_users_n500.csv"
 
 echo "=== humobi (n500, 1 iteration) ==="
 timeout 300 "$HUMOBI_PYTHON" compute_humobi.py --data "$DATA" --label smoke --order 2 --iterations 1

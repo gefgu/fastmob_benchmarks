@@ -2,9 +2,9 @@
 
 `prepare_data.py`'s Brightkite tiers top out at the **entire** dataset (~4.75M
 rows, 51,406 users) -- there's no way to reach the 100M-row scale
-`../social_recast`/`../mobility_laws`/`../preprocessing_postprocessing` sweep
+`../social_recast`/`../mobility_laws` sweep
 without a bigger source dataset. This script slices YJMob100K instead, at the
-same `.head(n)` row-count ladder those three benchmarks already use
+same `.head(n)` row-count ladder those benchmarks already use
 (100k/1M/10M/100M/full), with the same H3-tessellation location-id assignment
 (`fastmob.preprocessing.latlng_to_h3`, resolution 9) `../social_recast`/
 `../mobility_laws` already establish as this repo's YJMob convention.
@@ -43,13 +43,14 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import datasets  # noqa: E402
+from benchmarks._common import output as datasets_output  # noqa: E402
 
 DEFAULT_DATA_PATH = datasets.yjmob_path()
 
 H3_RESOLUTION = 9
-FULL_ROWS = -1
+FULL_ROWS = datasets_output.FULL_SIZE
 
-# Matches ../social_recast/../mobility_laws/../preprocessing_postprocessing's own
+# Matches ../social_recast and ../mobility_laws's own
 # DEFAULT_SIZES ladder, so this benchmark's large-scale tiers sit on the same
 # axis as every other YJMob-backed benchmark in this repo.
 SIZES = [

@@ -1,28 +1,32 @@
 #!/usr/bin/env bash
 # RETIRED with run_hyperfine.sh (METHODOLOGY.md): jump_lengths is measured by benchmarks/measures
 # (`--names jump_lengths`) and benchmarks/jump_lengths/movetk_cpp/run_benchmarks.py. This sanity pass only
-# checks that the legacy compute_*.py scripts still run once at 1k rows.
+# checks that the compute_*.py scripts still run once at 1k rows.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-REPO_ROOT="../.."
-DATA="$REPO_ROOT/data/brightkite_sorted_1k.csv"
+REPO_ROOT="$(cd ../.. && pwd)"
+DATA="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}/brightkite_sorted_1k.csv"
 
-declare -A VENVS=(
-  [humobi]="$REPO_ROOT/humobi/.venv/bin/python"
-  [movingpandas]="$REPO_ROOT/movingpandas/.venv/bin/python"
-  [ptrail]="$REPO_ROOT/ptrail/.venv/bin/python"
-  [scikitmobility]="$REPO_ROOT/scikitmobility/.venv/bin/python"
-  [trackintel]="$REPO_ROOT/trackintel/.venv/bin/python"
-  [tracktable]="$REPO_ROOT/tracktable/.venv/bin/python"
-  [transbigdata]="$REPO_ROOT/transbigdata/.venv/bin/python"
+# Interpreters: $<LIB>_PYTHON (e.g. SKMOB_PYTHON) overrides .venvs/<lib>/bin/python (scripts/setup_benchmark_env.sh).
+# compute_<lib>.py names differ from the env names for scikit-mobility (compute_scikitmobility.py <- skmob).
+declare -A ENV_FOR=(
+  [humobi]=humobi
+  [movingpandas]=movingpandas
+  [ptrail]=ptrail
+  [scikitmobility]=skmob
+  [trackintel]=trackintel
+  [tracktable]=tracktable
+  [transbigdata]=transbigdata
 )
 
 PASS=0
 FAIL=0
 
-for lib in "${!VENVS[@]}"; do
-  py="${VENVS[$lib]}"
+for lib in "${!ENV_FOR[@]}"; do
+  env_name="${ENV_FOR[$lib]}"
+  override="${env_name^^}_PYTHON"
+  py="${!override:-$REPO_ROOT/.venvs/$env_name/bin/python}"
 
   if out=$("$py" baseline_pandas.py --data "$DATA" 2>&1); then
     echo "PASS  ${lib}_baseline"

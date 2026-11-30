@@ -1,8 +1,8 @@
 """trajectory_hierarchy benchmark: fastmob's Positionfixes -> Staypoints -> Triplegs ->
 Trips -> Tours (+ Locations) pipeline, timed per-stage in-process.
 
-Call order and return shapes verified directly against fastmob's nightly-branch source
-(`fastmob/core/{positionfixes,staypoints,triplegs,trips,tours}_dataframe.py`), which unlike
+Call order and return shapes verified directly against fastmob's source
+(`fastmob.core.{positionfixes,staypoints,triplegs,trips,tours}_dataframe`), which unlike
 trackintel returns a single new object per stage rather than an updated-input tuple:
 
     pfs.generate_staypoints(...)              -> sp
@@ -12,9 +12,8 @@ trackintel returns a single new object per stage rather than an updated-input tu
     tpls.generate_trips(sp_loc, ...)          -> trips             (needs sp's 'activity' col)
     trips.generate_tours(sp_loc)              -> tours             (needs sp's 'location_id' + 'staypoint_id')
 
-Run through a fastmob nightly build's interpreter, e.g.:
-    /mnt/raid5/gustavo/fastmob/.venv/bin/python \
-        benchmarks/trajectory_hierarchy/compute_fastmob.py \
+Run through the fastmob interpreter (`scripts/setup_env.sh`; `$FASTMOB_PYTHON` overrides):
+    $FASTMOB_PYTHON benchmarks/trajectory_hierarchy/compute_fastmob.py \
         --data data/geolife_sorted_n5.csv --label n5 --backend pandas
 """
 from __future__ import annotations
@@ -50,8 +49,7 @@ def load_positionfixes(data_path: Path, backend: str):
         df["check-in_time"] = pd.to_datetime(df["check-in_time"])
 
     # Column names ('user'/'check-in_time'/'latitude'/'longitude') are already in fastmob's
-    # auto-detection candidate lists (see benchmarks/trajectory/speed_suite.py upstream), so
-    # no renaming is needed.
+    # auto-detection candidate lists, so no renaming is needed.
     return Positionfixes(df, sort=True)
 
 
