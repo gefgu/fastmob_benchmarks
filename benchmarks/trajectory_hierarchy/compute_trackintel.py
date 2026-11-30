@@ -11,8 +11,9 @@ package (`trackintel/preprocessing/{positionfixes,staypoints,triplegs,trips}.py`
     tpls.generate_trips(sp, ...)         -> (sp, tpls, trips)
     trips.generate_tours(staypoints=sp)  -> (trips, tours)
 
-Run through trackintel's own isolated venv:
-    trackintel/.venv/bin/python benchmarks/trajectory_hierarchy/compute_trackintel.py \
+Run through trackintel's own environment (`scripts/setup_benchmark_env.sh`; `$TRACKINTEL_PYTHON`
+overrides `.venvs/trackintel`):
+    $TRACKINTEL_PYTHON benchmarks/trajectory_hierarchy/compute_trackintel.py \
         --data data/geolife_sorted_n5.csv --label n5
 """
 from __future__ import annotations

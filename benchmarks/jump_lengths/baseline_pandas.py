@@ -5,9 +5,9 @@ no dtype coercion, no datetime parsing, no geometry construction. Those are
 library-specific compute work, counted in each library's own compute_*.py
 script, not here.
 
-Must be run through EACH library's own venv interpreter (not one shared
-venv), since the whole point is to cancel out that specific Python's
-process-startup + import overhead, which differs meaningfully across venvs.
+Must be run through EACH library's own interpreter (``.venvs/<lib>``; not one shared
+environment), since the whole point is to cancel out that specific Python's
+process-startup + import overhead, which differs meaningfully across environments.
 """
 import argparse
 

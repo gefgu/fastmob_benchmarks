@@ -2,28 +2,26 @@
 timed per-stage in-process.
 
 Directly ported from -- and benchmarked here against -- HuMobi's
-`predictors.markov.MarkovChain` (see `../../../fastmob/fastmob/models/
-next_location.py`'s own module docstring and `../compute_humobi.py`). fastmob fits
+`predictors.markov.MarkovChain` (see `fastmob.models.next_location`'s own module
+docstring and `compute_humobi.py`). fastmob fits
 one order-k (+backoff) Markov model per user in a **single parallel (rayon) Rust
-call** across the whole population (`fastmob-core/src/models/next_location.rs::
-markov_fit_indexed`); HuMobi builds one Python `MarkovChain` object per user in a
-**sequential Python loop** -- see `../compute_humobi.py`'s module docstring for why
+call** across the whole population (`markov_fit_indexed` in fastmob's Rust core); HuMobi builds one Python `MarkovChain` object per user in a
+**sequential Python loop** -- see `compute_humobi.py`'s module docstring for why
 that asymmetry is the real, expected shape of this comparison, not a benchmark
 artifact.
 
-Reuses this repo's existing `data/brightkite_sorted_{1k,10k,100k,1M,4M}.csv`
-(already carries a native `location_id` column from the raw Brightkite dataset --
-no H3 tessellation needed, unlike `../social_recast`/`../mobility_laws`'s YJMob100K
-inputs -- see `../jump_lengths/prepare_data.py`, which wrote these same files).
+Reads the Brightkite user-tier CSVs written by `prepare_data.py`
+(`<data>/brightkite_users_*.csv`; `scripts/fetch_data.sh` fetches the raw download). They carry a
+native `location_id` column, so no H3 tessellation is needed (unlike the YJMob100K inputs of
+`../social_recast`/`../mobility_laws`; see `prepare_yjmob_data.py`).
 
 Both scripts filter to users with more than `order` observations (the minimum for
 a Markov chain of that order to have any transitions at all) so the two libraries
-compare the identical population -- see `../compute_humobi.py`'s `load_sequences`.
+compare the identical population -- see `compute_humobi.py`'s `load_sequences`.
 
-Run through a fastmob nightly build's interpreter, e.g.:
-    /mnt/raid5/gustavo/fastmob/.venv/bin/python \
-        benchmarks/next_location/compute_fastmob.py \
-        --data ../../data/brightkite_sorted_1k.csv --label 1k --order 2 --backend pandas
+Run through the fastmob interpreter (`scripts/setup_env.sh`; `$FASTMOB_PYTHON` overrides):
+    $FASTMOB_PYTHON benchmarks/next_location/compute_fastmob.py \
+        --data "${FASTMOB_BENCH_DATA:-data}/brightkite_users_n500.csv" --label n500 --order 2 --backend pandas
 """
 from __future__ import annotations
 
@@ -77,7 +75,7 @@ def main():
     stages: dict[str, dict] = {}
 
     # Data is already stable-sorted by (user, check-in_time) -- see
-    # ../jump_lengths/prepare_data.py -- so started_at_col=None takes the fast
+    # prepare_data.py -- so started_at_col=None takes the fast
     # presorted path instead of re-sorting inside fit().
     def stage_fit():
         return NextLocationPredictor(order=args.order, backoff=True).fit(

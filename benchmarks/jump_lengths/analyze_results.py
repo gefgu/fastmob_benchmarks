@@ -6,6 +6,13 @@ import glob
 import json
 import os
 from pathlib import Path
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from benchmarks._common.output import write_csv_rows  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 # RESULTS_ROOT mirrors run_hyperfine.sh's own env var, so a per-host run's
@@ -34,7 +41,7 @@ LIBRARIES = [
 ]
 
 # fastmob's own already-computed, cited (not re-run) numbers -- transcribed
-# from fastmob/benchmarks/results/fastmob_spatial_speed_sorted_{pandas,polars}.json,
+# from an earlier fastmob in-process run (fastmob_spatial_speed_sorted_{pandas,polars}.json),
 # jump_lengths metric, sorted/presorted input order. See the top-of-README
 # caveat: these come from an in-process perf_counter() loop, NOT hyperfine
 # subprocess timing, so they have no process-startup/import overhead baked
@@ -155,8 +162,6 @@ def main():
 
 
 def write_csv(rows):
-    import csv
-
     columns = [
         "library",
         "size",
@@ -169,11 +174,7 @@ def write_csv(rows):
         "adjusted_min_s",
         "status",
     ]
-    with open(RESULTS_DIR / "jump_lengths_benchmark.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns)
-        w.writeheader()
-        for row in rows:
-            w.writerow(row)
+    write_csv_rows(RESULTS_DIR / "jump_lengths_benchmark.csv", [{column: row.get(column) for column in columns} for row in rows])
 
 
 def fmt(v):
@@ -199,8 +200,8 @@ def write_md(rows):
         "`benchmarks/jump_lengths/README.md` for the full design. The "
         "**`fastmob-pandas`/`fastmob-polars`** rows are **cited, not "
         "re-run** — copied as-is from fastmob's own already-published "
-        "results (`fastmob/benchmarks/results/fastmob_spatial_speed_sorted_"
-        "{pandas,polars}.json`), which use an in-process `perf_counter()` "
+        "results (an earlier in-process run, "
+        "`fastmob_spatial_speed_sorted_{pandas,polars}.json`), which use an in-process `perf_counter()` "
         "loop, not subprocess/hyperfine timing. fastmob's numbers therefore "
         "have **zero process-startup/import overhead baked in**, unlike "
         "the other 8 rows which have that overhead measured and "
@@ -211,8 +212,8 @@ def write_md(rows):
     )
     lines.append(
         "All 5 sizes and the sort/\"presorted\" input order mirror "
-        "fastmob's own benchmark suite (`fastmob/benchmarks/individual/"
-        "speed_suite.py`'s `DEFAULT_SIZES` and sorted-input-order concept "
+        "fastmob's own in-process benchmark suite (its default size ladder and "
+        "sorted-input-order concept "
         "— fastmob's codebase has no separate \"indexed\" concept at all, "
         "only \"raw\" and \"sorted\"/\"presorted\"; this report treats "
         "the user's \"indexed/presorted\" request as referring to that "

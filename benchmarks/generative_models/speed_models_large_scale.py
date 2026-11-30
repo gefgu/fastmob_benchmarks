@@ -4,14 +4,13 @@ Targets realistic user scenarios: 1 000 – 10 000 tile tessellations, up to 50 
 For skmob comparison (which cannot handle these scales), run at smaller sizes:
 
     # fastmob at full scale
-    python benchmarks/speed_models_large_scale.py --library fastmob --sizes 1000 5000 10000
+    python benchmarks/generative_models/speed_models_large_scale.py --library fastmob --sizes 1000 5000 10000
 
     # skmob comparison baseline (smaller sizes only)
-    python benchmarks/speed_models_large_scale.py --library skmob --sizes 100 200 500
+    python benchmarks/generative_models/speed_models_large_scale.py --library skmob --sizes 100 200 500
 
-Output files:
-    benchmarks/results/fastmob_models_large_scale_speed.json
-    benchmarks/results/skmob_models_large_scale_speed.json
+Inputs are synthetic and seeded (``synthetic_inputs.py``). Output files are written to
+``--output-dir`` (default ``results/<env slug>/``) as ``<library>_models_<profile>[_location]_large_scale.json``.
 """
 
 from __future__ import annotations
@@ -28,36 +27,37 @@ import numpy as np
 # Re-use all helpers from the existing suite
 # ---------------------------------------------------------------------------
 
-_SUITE_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(_SUITE_DIR))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-from benchmark_env import get_default_output_dir
-from speed_suite import (
+from benchmarks._common.output import size_label, write_json  # noqa: E402
+from benchmarks.generative_models.speed_suite import (  # noqa: E402
     LOCATION_MODEL_BENCHMARKS,
     SkippedBenchmark,
     benchmark_model,
     build_metadata,
     build_output_path,
+    error_result,
     expand_tessellation,
     fit_diary,
+    get_default_output_dir,
     import_model_classes,
-    load_model_inputs,
     location_case_label,
     nonnegative_float,
     positive_int,
     prepare_library_inputs,
     run_memory_call,
     run_timed_call,
-    size_label,
+    skipped_result,
     to_timestamp,
-    write_json,
 )
+from benchmarks.generative_models.synthetic_inputs import load_model_inputs  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 
-DEFAULT_REFERENCE_DIR = Path(__file__).resolve().parent / "reference_data" / "models"
 DEFAULT_SIZES = [1000, 5000, 10000]
 CUSTOM_STS_EPR_METRIC = "sts_epr_custom"
 
@@ -215,8 +215,6 @@ def benchmark_large_model(
         func = build_large_call(spec, library, tessellation, diary_training, size)
     except Exception as exc:  # noqa: BLE001
         print(f"    skipped: {exc}")
-        from speed_suite import skipped_result
-
         return skipped_result(str(exc), profile)
 
     try:
@@ -225,8 +223,6 @@ def benchmark_large_model(
         return run_timed_call(func, iterations=iterations, sleep_seconds=sleep_seconds)
     except Exception as exc:  # noqa: BLE001
         print(f"    error: {exc}")
-        from speed_suite import error_result
-
         return error_result(str(exc), profile)
 
 
@@ -246,8 +242,6 @@ def benchmark_large_size(
     try:
         tessellation, diary = prepare_library_inputs(library, size_tessellation, diary_training)
     except SkippedBenchmark as exc:
-        from speed_suite import skipped_result
-
         return {
             "size": size,
             "label": size_label(size),
@@ -335,8 +329,6 @@ def benchmark_location_large_size(
 ) -> dict[str, Any]:
     size_tessellation = expand_tessellation(base_tessellation, size)
     print(f"\nLocation-only models: {location_case_label(size)}")
-    from speed_suite import skipped_result
-
     try:
         tessellation, diary = prepare_library_inputs(library, size_tessellation, diary_training)
     except SkippedBenchmark as exc:
@@ -369,7 +361,7 @@ def benchmark_location_large_size(
 
 
 def run_large_suite(args: argparse.Namespace) -> dict[str, Any]:
-    base_tessellation, diary_training = load_model_inputs(Path(args.reference_dir))
+    base_tessellation, diary_training = load_model_inputs()
     selected_benchmarks = selected_specs(args)
 
     results = []
@@ -468,9 +460,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help=f"Agent count used when --metrics includes {CUSTOM_STS_EPR_METRIC}.",
     )
     parser.add_argument("--output-dir", type=Path, default=None)
-    parser.add_argument("--reference-dir", type=Path, default=DEFAULT_REFERENCE_DIR)
     args = parser.parse_args(argv)
-    # build_metadata (from benchmarks.models.speed_suite) expects these; they are N/A for the large-scale suite
+    # build_metadata (from speed_suite) expects these; they are N/A for the large-scale suite
     if not hasattr(args, "n_agents"):
         args.n_agents = None
     if not hasattr(args, "n_locations"):

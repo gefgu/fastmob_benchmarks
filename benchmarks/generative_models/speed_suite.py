@@ -1,40 +1,35 @@
 """Standalone generation model speed benchmark suite.
 
+Inputs are synthetic and seeded (``synthetic_inputs.py``); nothing is read from ``data/``.
 Run from the repository root, for example:
 
-    python benchmarks/models/speed_suite.py --library fastmob
-    python benchmarks/models/speed_suite.py --library skmob --n-agents 2 10 50 --n-locations 12 50 200
+    python benchmarks/generative_models/speed_suite.py --library fastmob
+    python benchmarks/generative_models/speed_suite.py --library skmob --n-agents 2 10 50 --n-locations 12 50 200
 """
 
 from __future__ import annotations
 
 import argparse
-import contextlib
-import gc
 import importlib
-import json
-import os
 import platform
 import random
 import sys
-import tempfile
-import time
 import warnings
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-# Flattened copy: this file originally lived at fastmob/benchmarks/models/speed_suite.py
-# with benchmark_env.py and the tests/shared/skmob_reference fixtures one and two levels
-# up respectively. Here everything lives directly under generative_models/, so both paths
-# resolve relative to this file's own directory instead.
-_THIS_DIR = Path(__file__).resolve().parent
-DEFAULT_REFERENCE_DIR = _THIS_DIR / "reference_data" / "models"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-if str(_THIS_DIR) not in sys.path:
-    sys.path.insert(0, str(_THIS_DIR))
-from benchmark_env import detect_cpu_info, get_default_output_dir
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common.output import size_label, write_json  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
+from benchmarks.generative_models.synthetic_inputs import load_model_inputs  # noqa: E402
+
+GEN_DIR = Path(__file__).resolve().parent
 
 DEFAULT_AGENT_COUNTS = [2, 10, 50]
 DEFAULT_LOCATION_COUNTS = [12, 50, 200]
@@ -70,12 +65,6 @@ TRAJECTORY_MODEL_BENCHMARKS = tuple(spec for spec in MODEL_BENCHMARKS if spec.ki
 
 class SkippedBenchmark(Exception):
     """Raised when a model benchmark cannot run in the selected library."""
-
-
-def size_label(size: int) -> str:
-    if size >= 1_000 and size % 1_000 == 0:
-        return f"{size // 1_000}k"
-    return str(size)
 
 
 def positive_int(value: str) -> int:
@@ -116,23 +105,8 @@ def build_output_path(output_dir: Path, library: str, profile: str = "speed") ->
     return output_dir / f"{library}_models_{profile}.json"
 
 
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path
-
-
-def load_model_inputs(reference_dir: Path) -> tuple[Any, Any]:
-    import pandas as pd
-
-    tessellation_path = reference_dir / "input.parquet"
-    diary_path = reference_dir / "diary_training.parquet"
-    if not tessellation_path.exists() or not diary_path.exists():
-        raise SystemExit(
-            f"Model benchmark inputs not found in {reference_dir}. "
-            "Run 'bash scripts/populate_skmob_cache.sh --datasets models' first."
-        )
-    return pd.read_parquet(tessellation_path), pd.read_parquet(diary_path)
+def get_default_output_dir() -> Path:
+    return GEN_DIR / "results" / build_env_slug(library="fastmob")
 
 
 def expand_tessellation(tessellation: Any, size: int) -> Any:
@@ -378,7 +352,7 @@ def fit_diary(mdg_cls: type, diary_training: Any) -> Any:
 def run_timed_call(func: Callable[[], Any], *, iterations: int, sleep_seconds: float) -> dict[str, Any]:
     """Protocol timing (METHODOLOGY.md section 3). The model call takes no input object (it generates from a fitted
     model), so there is nothing to copy; the RNG is reset before every call so rounds are comparable."""
-    return _common_measure().timed_rounds(
+    return common_measure.timed_rounds(
         lambda _value: call_benchmark_func(func), lambda: None, iterations=iterations,
         sleep_seconds=sleep_seconds, before=reset_rng,
     )
@@ -386,21 +360,9 @@ def run_timed_call(func: Callable[[], Any], *, iterations: int, sleep_seconds: f
 
 def run_memory_call(func: Callable[[], Any], *, iterations: int, sleep_seconds: float) -> dict[str, Any]:
     """Protocol memory (METHODOLOGY.md section 4): one call, peak-RSS increase. ``iterations`` is ignored on purpose."""
-    return _common_measure().memory_rounds(
+    return common_measure.memory_rounds(
         lambda _value: call_benchmark_func(func), lambda: None, sleep_seconds=sleep_seconds, before=reset_rng
     )
-
-
-def _common_measure() -> Any:
-    import sys
-    from pathlib import Path
-
-    root = str(Path(__file__).resolve().parents[2])
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    from benchmarks._common import measure
-
-    return measure
 
 
 def call_benchmark_func(func: Callable[[], Any]) -> Any:
@@ -635,25 +597,23 @@ def build_metadata(args: argparse.Namespace) -> dict[str, Any]:
         "suite": "models",
         "library": args.library,
         "profile": args.profile,
-        "input_type": "cached_skmob_model_reference",
+        "input_type": "synthetic_seeded",
         "python_version": sys.version,
         "platform": platform.platform(),
         "cpu_model": cpu["model"],
         "cpu_cores": cpu["cores"],
         "cpu_vendor": cpu["vendor_slug"],
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "reference_dir": str(args.reference_dir),
         "iterations": args.iterations,
         "sleep_seconds": args.sleep_seconds,
         "n_agents": args.n_agents,
         "n_locations": args.n_locations,
         "metrics": args.metrics,
-        
     }
 
 
 def run_suite(args: argparse.Namespace) -> dict[str, Any]:
-    base_tessellation, diary_training = load_model_inputs(Path(args.reference_dir))
+    base_tessellation, diary_training = load_model_inputs()
     results = []
     requested = {spec.name for spec in selected_specs(args)}
     location_specs = tuple(spec for spec in LOCATION_MODEL_BENCHMARKS if spec.name in requested)
@@ -731,7 +691,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Deprecated alias for --n-locations.",
     )
     parser.add_argument("--output-dir", type=Path, default=None)
-    parser.add_argument("--reference-dir", type=Path, default=DEFAULT_REFERENCE_DIR)
     args = parser.parse_args(argv)
     if args.n_locations is None:
         args.n_locations = args.sizes if args.sizes is not None else DEFAULT_LOCATION_COUNTS

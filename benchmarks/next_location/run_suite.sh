@@ -5,8 +5,8 @@
 #   - Brightkite, tiered by user count (see prepare_data.py): n500..full,
 #     topping out at Brightkite's entire ~4.75M-row dataset.
 #   - YJMob100K, tiered by row count (see prepare_yjmob_data.py) to reach the
-#     same 100k/1M/10M/100M/full row-count ladder ../social_recast/
-#     ../mobility_laws already use at that scale -- Brightkite alone can't
+#     same 100k/1M/10M/100M/full row-count ladder ../social_recast
+#     and ../mobility_laws already use at that scale -- Brightkite alone can't
 #     reach 100M rows.
 # Plus a secondary order=1/2/3 sweep at the Brightkite n8000 tier to show
 # order-scaling on both sides. See README.md for the full methodology.
@@ -14,8 +14,9 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
-HUMOBI_PYTHON="../../humobi/.venv/bin/python"
-DATA_DIR="$(cd ../.. && pwd)/data"
+REPO_ROOT="$(cd ../.. && pwd)"
+HUMOBI_PYTHON="${HUMOBI_PYTHON:-$REPO_ROOT/.venvs/humobi/bin/python}"
+DATA_DIR="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}"
 
 HUMOBI_TIMEOUT=1800
 FASTMOB_TIMEOUT=600

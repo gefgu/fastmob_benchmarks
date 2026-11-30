@@ -11,12 +11,10 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import os
 import platform
 import statistics
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -25,9 +23,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
-DEFAULT_DATA = ROOT / "data" / "raw" / "yjmob_wgs84_simple.parquet"
 
 
 def _git_sha(repo: Path) -> str | None:
@@ -123,7 +121,7 @@ def _comparison_markdown(baseline: dict[str, Any], current: dict[str, Any]) -> s
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-path", type=Path, default=Path(os.environ.get("FASTMOB_YJMOB_DATA_PATH", DEFAULT_DATA)))
+    parser.add_argument("--data-path", type=Path, default=common_datasets.yjmob_path())
     parser.add_argument("--rows", type=int, default=1_000_000)
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--output", type=Path, required=True)

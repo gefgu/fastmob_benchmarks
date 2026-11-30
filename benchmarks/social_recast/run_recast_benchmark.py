@@ -7,13 +7,10 @@ comparison-library analogue for RECAST (it is a novel classifier), so unlike
 `../jump_lengths` or `../trajectory_hierarchy` this only ever has two library
 columns.
 
-Self-contained rather than cross-imported from `../../fastmob/benchmarks`
-(see `../trajectory_hierarchy/utils.py`'s docstring for why every benchmark
-in this repo runs standalone through its own library's interpreter). Run
-through a fastmob nightly build's interpreter, e.g.:
+Run it through the fastmob interpreter (``scripts/setup_env.sh`` creates ``.venv``;
+``$FASTMOB_PYTHON`` overrides it), e.g.:
 
-    /mnt/raid5/gustavo/fastmob/.venv/bin/python \
-        benchmarks/social_recast/run_recast_benchmark.py --rows 1000000
+    $FASTMOB_PYTHON benchmarks/social_recast/run_recast_benchmark.py --rows 1000000
 
 Per row-count case, the untimed input-construction step builds one daily
 event-graph input: H3-cell location assignment (`fastmob.preprocessing.
@@ -22,28 +19,27 @@ taken from the same user's next ping (or +30 minutes for a user's last ping
 in the slice). That yields the `Staypoints`/global `Locations` pair RECAST
 requires. Only `recast_from_staypoints` itself is timed.
 
-**Scaling caution, carried over from `../../fastmob/benchmarks/
-collective_yjmob_large_scale.py`'s own finding**: YJMob100K's day-level
-co-presence structure is extremely dense (that benchmark saw average degree
-grow roughly quadratically with user count on the older contact-network
-API). RECAST's own daily event graphs are a different construction (built
-from actual encounter-interval overlap at a location, not raw day+cell
-co-presence, and gated by `min_minutes_for_encounter`), but a similar
-density risk applies at large row counts on this dataset -- watch wall time
-closely when sweeping past 10M rows rather than assuming linear scaling.
+**Scaling caution**: YJMob100K's day-level co-presence structure is extremely
+dense (average degree grows roughly quadratically with user count in a
+day+cell co-presence contact network). RECAST's daily event graphs are a
+different construction (built from actual encounter-interval overlap at a
+location, gated by `min_minutes_for_encounter`), but a similar density risk
+applies at large row counts on this dataset -- watch wall time closely when
+sweeping past 10M rows rather than assuming linear scaling.
 
 Dataset: 100,000 users, ~111.5M rows, real WGS84 coordinates, 75 days. The
-parquet itself (~572 MB) lives at `../../data/raw/yjmob_wgs84_simple.parquet`
-in this repo (see `../../README.md`); override via --data-path if needed.
+parquet (~572 MB) is a manual download, expected at
+`<data>/raw/yjmob_wgs84_simple.parquet` (`benchmarks._common.datasets.yjmob_path()`;
+override with `$FASTMOB_YJMOB_DATA_PATH` or --data-path).
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import platform
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -52,36 +48,19 @@ REPO_ROOT = HERE.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
-import time  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug  # noqa: E402
+from benchmarks._common.output import FULL_SIZE, size_label, write_csv_rows, write_json, write_latex_table  # noqa: E402
 
 RESULT_MARKER = "__FASTMOB_RECAST_BENCH_RESULT__="
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / "raw" / "yjmob_wgs84_simple.parquet"
+DEFAULT_DATA_PATH = common_datasets.yjmob_path()
 RESULTS_DIR = HERE / "results"
 
 DEFAULT_ROWS = [100_000, 1_000_000, 10_000_000, 100_000_000]
 H3_RESOLUTION = 9
-FULL_ROWS = -1
-
-
-def size_label(n: int) -> str:
-    if n == FULL_ROWS:
-        return "full"
-    if n >= 1_000_000 and n % 1_000_000 == 0:
-        return f"{n // 1_000_000}M"
-    if n >= 1_000 and n % 1_000 == 0:
-        return f"{n // 1_000}k"
-    return str(n)
-
-
-
-
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path
+FULL_ROWS = FULL_SIZE
 
 
 def _load_recast_frames(data_path: Path, rows: int, h3_resolution: int) -> tuple[Any, Any]:
@@ -192,62 +171,7 @@ def benchmark_recast(rows: int, backend: str, args: argparse.Namespace) -> dict[
     }
 
 
-def tex_escape(value: Any) -> str:
-    return (
-        str(value)
-        .replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-    )
-
-
-def write_csv_rows(path: Path, rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def write_latex_table(
-    path: Path, *, caption: str, label: str, columns: list[tuple[str, str]], rows: list[dict[str, Any]], note: str
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    align = "l" * len(columns)
-    lines = [
-        r"\begin{table}[htbp]",
-        r"\scriptsize",
-        r"\centering",
-        rf"\caption{{{tex_escape(caption)}}}",
-        rf"\label{{{label}}}",
-        rf"\begin{{tabular}}{{{align}}}",
-        r"\toprule",
-        " & ".join(rf"\textbf{{{header}}}" for _, header in columns) + r" \\",
-        r"\midrule",
-    ]
-    for row in rows:
-        lines.append(" & ".join(tex_escape(row[key]) for key, _ in columns) + r" \\")
-    lines.extend(
-        [
-            r"\bottomrule",
-            r"\end{tabular}",
-            r"\begin{minipage}{\linewidth}",
-            r"\vspace{1ex}",
-            rf"\footnotesize{{\textit{{Note:}} {tex_escape(note)}}}",
-            r"\end{minipage}",
-            r"\end{table}",
-            "",
-        ]
-    )
-    path.write_text("\n".join(lines), encoding="utf-8")
-
-
-def fmt_seconds(row: dict[str, Any] | None) -> str:
+def recast_cell(row: dict[str, Any] | None) -> str:
     if row is None:
         return "n/a"
     if row.get("status") == "timeout":
@@ -269,8 +193,8 @@ def write_recast_tables(results: list[dict[str, Any]], results_dir: Path) -> Non
         table_rows.append(
             {
                 "size": size_label(rows),
-                "fastmob_pandas_seconds": fmt_seconds(pandas_row),
-                "fastmob_polars_seconds": fmt_seconds(polars_row),
+                "fastmob_pandas_seconds": recast_cell(pandas_row),
+                "fastmob_polars_seconds": recast_cell(polars_row),
             }
         )
     write_csv_rows(results_dir / "social_recast_benchmark.csv", table_rows)
@@ -315,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.child_mode:
         return run_child(args)
     if args.results_dir is None:
-        args.results_dir = RESULTS_DIR / common_env.host_slug("fastmob", args.threads)
+        args.results_dir = RESULTS_DIR / build_env_slug(library="fastmob", threads=args.threads)
 
     if not args.data_path.is_file():
         print(f"skipped: YJMob100K parquet not found at {args.data_path} (pass --data-path)")
@@ -326,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print(
             "skipped: 'fastmob' is not importable in this interpreter -- run this script "
-            "through a fastmob nightly build's own .venv (see module docstring)"
+            "through the fastmob interpreter (see module docstring)"
         )
         return 0
 

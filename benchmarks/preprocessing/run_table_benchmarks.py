@@ -6,41 +6,27 @@ copy per call) and peak memory is a separate single-call pass using the
 kernel's resettable RSS high-water mark. "Indexed" loads a genuinely unsorted
 file for every library; "Presorted" loads the sorted file.
 
-Split out of this file's own former combined self (previously
-``preprocessing_postprocessing/run_table_benchmarks.py``, which also handled
-the motif suite -- now at ``../motifs/run_table_benchmarks.py``). Measures
-cases (mean time; peak RSS from a single-call kernel high-water-mark reset),
-comparing fastmob against whichever of
-skmob/movingpandas/ptrail has an equivalent for each operation.
+Compares fastmob against whichever of skmob/movingpandas/ptrail has an
+equivalent for each operation (see ``comparison_libraries``). The motif suite
+lives in ``../motifs/run_table_benchmarks.py``.
 
-Self-contained (no cross-repo imports): both ``fastmob_benchmarks/benchmarks``
-and ``fastmob/benchmarks`` are top-level packages named ``benchmarks``, and
-regular-package resolution silently favors whichever is found first on
-sys.path -- fragile across venvs (the fastmob venv injects the whole
-``../fastmob`` repo root via an editable-install .pth file, but the
-skmob/movingpandas/ptrail venvs used for comparison-library child processes
-do not, so they could never see ``benchmarks.preprocessing.speed_suite`` et
-al). All spec/helper logic that used to be imported from
-``benchmarks.preprocessing.speed_suite``, ``benchmarks.benchmark_env``, and
-``benchmarks.utils`` is vendored below instead, mirroring the pattern
-established in ``../mobility_laws/run_table_benchmarks.py``.
+The spec table and helpers are defined in this file (only the shared
+``benchmarks._common`` helpers are imported), so comparison-library child
+processes need nothing but this repository on ``sys.path``. Each library runs
+under the interpreter ``benchmarks._common.env.resolve_python`` returns.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import importlib
 import inspect
 import json
 import os
-import platform
 import re
 import signal
 import subprocess
 import sys
-import tempfile
-import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -54,11 +40,21 @@ from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common.captions import rows_phrase  # noqa: E402
+from benchmarks._common.fmt import fmt_pair, fmt_speedup  # noqa: E402
+from benchmarks._common.output import (  # noqa: E402
+    FULL_SIZE,
+    atomic_write_json,
+    size_label,
+    write_csv_rows,
+    write_json,
+    write_latex_table,
+)
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
 
 # GeoLife, not Brightkite: this suite used to run against Brightkite
 # check-in data (sparse, event-based -- median ~105min/mean ~5.8h gap
-# between a user's own consecutive points), inherited unchanged from
-# ../fastmob/benchmarks/preprocessing/speed_suite.py. That's a fine fit for
+# between a user's own consecutive points). That's a fine fit for
 # filter/compress/cluster/stay_locations/simplify_*, but a poor one for
 # interpolate_linear/smooth_kalman/distance_* (continuous-trajectory
 # operations -- filling "gaps" between unrelated check-ins, denoising
@@ -68,7 +64,7 @@ from benchmarks._common import metadata as common_metadata  # noqa: E402
 # elsewhere in this repo (../trajectory_hierarchy, ../network) for exactly
 # this reason.
 GEOLIFE_FILE = "geolife_sorted_full.csv"
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / GEOLIFE_FILE  # the *sorted* file; "raw" order derives the unsorted one
+DEFAULT_DATA_PATH = common_datasets.DATA_DIR / GEOLIFE_FILE  # the *sorted* file; "raw" order derives the unsorted one
 DEFAULT_ITERATIONS = 5
 PROVENANCE_PACKAGES = {
     "fastmob": ["fastmob", "polars", "pandas", "numpy"],
@@ -84,7 +80,6 @@ LOCATION_ID_PRECISION = 3  # decimal degrees (~111m grid cells at the equator)
 FASTMOB_BACKENDS = ("pandas", "polars")
 LIBRARIES = ("fastmob", "skmob", "movingpandas", "ptrail")
 DEFAULT_SIZES = (1_000, 10_000, 100_000, 1_000_000, 4_000_000)
-FULL_SIZE = -1
 
 DISTANCE_OPERATIONS = {"distance_dtw", "distance_frechet", "distance_hausdorff", "distance_lcss"}
 
@@ -118,85 +113,15 @@ INPUT_OUTPUT = {
 
 
 # --------------------------------------------------------------------------
-# Self-contained helpers (deliberately not imported from ../fastmob/benchmarks
-# -- see module docstring).
+# Helpers.
 # --------------------------------------------------------------------------
-
-
-def size_label(size: int) -> str:
-    if size >= 1_000_000 and size % 1_000_000 == 0:
-        return f"{size // 1_000_000}M"
-    if size >= 1_000 and size % 1_000 == 0:
-        return f"{size // 1_000}k"
-    return str(size)
-
-
-def case_size_label(size: int) -> str:
-    return "full" if size == FULL_SIZE else size_label(size)
 
 
 summarize_times = common_measure.summarize_times
 
 
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path
-
-
-def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-        tmp_name = f.name
-    Path(tmp_name).replace(path)
-
-
-def detect_cpu_info() -> dict[str, Any]:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1, "vendor_slug": "unknown"}
-    model = ""
-    for line in text.splitlines():
-        if re.match(r"model name\s*:", line, re.IGNORECASE):
-            model = line.split(":", 1)[1].strip()
-            break
-    if not model:
-        model = platform.machine() or "unknown"
-    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
-    vendor_slug = "intel" if "intel" in model.lower() else "amd" if "amd" in model.lower() else "unknown"
-    return {"model": model, "cores": cores, "vendor_slug": vendor_slug}
-
-
-def measured_python_tag() -> str:
-    """``py313``-style tag of the interpreter fastmob is actually measured with."""
-    python = common_env.resolve_python("fastmob", warn=False)
-    if python is not None:
-        try:
-            out = subprocess.run(
-                [str(python), "-c", "import sys; print(f'{sys.version_info[0]}{sys.version_info[1]}')"],
-                capture_output=True, text=True, timeout=30, check=True,
-            )
-            return f"py{out.stdout.strip()}"
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return f"py{sys.version_info.major}{sys.version_info.minor}"
-
-
-def build_env_slug(cpu_info: dict[str, Any]) -> str:
-    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
-    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
-    normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"{measured_python_tag()}_{normalized}_{cpu_info['cores']}c"
-
-
 def get_default_output_dir(threads: str = "default") -> Path:
-    suffix = "" if threads == "default" else f"_threads{threads}"
-    return Path(__file__).resolve().parent / "results" / (build_env_slug(detect_cpu_info()) + suffix)
+    return Path(__file__).resolve().parent / "results" / build_env_slug(library="fastmob", threads=threads)
 
 
 def call_benchmark_func(func: Callable[..., Any], input_value: Any, kwargs: dict[str, Any]) -> Any:
@@ -209,14 +134,12 @@ def call_benchmark_func(func: Callable[..., Any], input_value: Any, kwargs: dict
 
 
 # --------------------------------------------------------------------------
-# Benchmark spec table (vendored from ../fastmob/benchmarks/preprocessing/
-# speed_suite.py's PREPROCESSING_METRICS, plus 6 new operations not covered
-# there: interpolate_linear, smooth_kalman, and the four fastmob.trajectory
-# similarity metrics). skmob_module_path deliberately points at a
+# Benchmark spec table (PREPROCESSING_METRICS: the preprocessing operations plus
+# interpolate_linear, smooth_kalman and the four fastmob.trajectory similarity
+# metrics). skmob_module_path deliberately points at a
 # nonexistent submodule (a clean import failure -> treated as "no analogue")
 # for every operation confirmed, by direct source inspection, to have no
-# real skmob equivalent -- see preprocessing_placeholder.tex's footnote for
-# the verification this table's availability columns are based on.
+# real skmob equivalent (verified against skmob's source).
 # --------------------------------------------------------------------------
 
 
@@ -446,7 +369,7 @@ class Case:
         parts = ["preprocessing", self.library]
         if self.backend:
             parts.append(self.backend)
-        parts.extend([self.operation, case_size_label(self.size)])
+        parts.extend([self.operation, size_label(self.size)])
         # Every library runs on both orderings (Indexed = unsorted file,
         # Presorted = sorted file); "raw"/Indexed keeps the unsuffixed name.
         if self.order == "sorted":
@@ -1050,7 +973,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "operation": case.operation,
         "order": case.order,
         "size": case.size,
-        "label": case_size_label(case.size),
+        "label": size_label(case.size),
         "rows": child.get("rows"),
         "status": run_status,
         "reason": run.get("reason"),
@@ -1223,7 +1146,7 @@ def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool
 
 def select_largest_size(rows: list[dict[str, Any]]) -> int | None:
     completed_sizes = [int(r["size"]) for r in rows if r.get("status") == "ok"]
-    return max(completed_sizes) if completed_sizes else None
+    return max(completed_sizes, key=lambda s: float("inf") if s == FULL_SIZE else s) if completed_sizes else None
 
 
 def row_map(rows: list[dict[str, Any]], order: str = "raw") -> dict[tuple[str, str | None, str, int], dict[str, Any]]:
@@ -1244,48 +1167,10 @@ def best_comparison(operation: str, size: int, rows_by_key: dict[tuple[str, str 
     return "n/a", None
 
 
-def fmt_seconds(value: Any) -> str:
-    return f"{float(value):.4f}" if isinstance(value, (int, float)) else "n/a"
-
-
-def fmt_memory(value: Any) -> str:
-    return f"{float(value):.1f}" if isinstance(value, (int, float)) else "n/a"
-
-
-def fmt_pair(row: dict[str, Any] | None, flag: str = "") -> str:
-    if row is None:
-        return "n/a"
-    if row.get("status") == "timeout":
-        return ">timeout"
-    if row.get("status") != "ok":
-        return row.get("status") or "n/a"
-    return f"{fmt_seconds(row.get('average_seconds'))} / {fmt_memory(row.get('operation_memory_mb', row.get('operation_rss_delta_mb')))}{flag}"
-
-
-def fmt_speedup(base: dict[str, Any] | None, fast: dict[str, Any] | None) -> str:
-    if base is None or fast is None or base.get("status") != "ok" or fast.get("status") != "ok":
-        return "n/a"
-    base_s = base.get("average_seconds")
-    fast_s = fast.get("average_seconds")
-    if not isinstance(base_s, (int, float)) or not isinstance(fast_s, (int, float)) or fast_s <= 0:
-        return "n/a"
-    return f"{base_s / fast_s:.1f}x"
-
-
-def tex_escape(value: Any) -> str:
-    text = str(value)
-    return (
-        text.replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-        .replace("{", r"\{")
-        .replace("}", r"\}")
-        .replace("~", r"\textasciitilde{}")
-        .replace("^", r"\textasciicircum{}")
-    )
+def comparison_cell(row: dict[str, Any] | None, flag: str = "") -> str:
+    """``fmt_pair`` using this suite's memory key (older checkpoints only carry ``operation_rss_delta_mb``)."""
+    key = "operation_memory_mb" if row is None or "operation_memory_mb" in row else "operation_rss_delta_mb"
+    return fmt_pair(row, memory_key=key, flag=flag)
 
 
 TABLE_ORDERS = (("raw", "", "Indexed"), ("sorted", "_presorted", "Presorted"))
@@ -1319,16 +1204,16 @@ def write_order_table(rows: list[dict[str, Any]], order: str, suffix: str, title
                 "operation": operation,
                 "input_output": INPUT_OUTPUT.get(operation, "Trajectory -> Result"),
                 "comparison_library": comp_lib,
-                "comparison_time_memory": fmt_pair(comp_row, flag),
-                "fastmob_pandas_time_memory": fmt_pair(pandas_row),
-                "fastmob_polars_time_memory": fmt_pair(polars_row),
+                "comparison_time_memory": comparison_cell(comp_row, flag),
+                "fastmob_pandas_time_memory": comparison_cell(pandas_row),
+                "fastmob_polars_time_memory": comparison_cell(polars_row),
                 "speedup": fmt_speedup(comp_row, fast_for_speedup),
             }
         )
     write_csv_rows(tables_dir / f"preprocessing_table{suffix}.csv", table_rows)
     write_latex_table(
         tables_dir / f"preprocessing_table{suffix}.tex",
-        caption=f"Runtime and memory for pre-/post-processing operations at {size_label(size)} rows ({title} input).",
+        caption=f"Runtime and memory for pre-/post-processing operations {rows_phrase(size)} ({title} input).",
         label=f"tab:preprocessing_benchmark{suffix}",
         columns=[
             ("operation", "Operation"),
@@ -1346,45 +1231,6 @@ def write_order_table(rows: list[dict[str, Any]], order: str, suffix: str, title
             "*: output row count differs from fastmob's."
         ),
     )
-
-
-def write_csv_rows(path: Path, rows: list[dict[str, Any]]) -> None:
-    if not rows:
-        return
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def write_latex_table(path: Path, *, caption: str, label: str, columns: list[tuple[str, str]], rows: list[dict[str, Any]], note: str) -> None:
-    align = "l" * len(columns)
-    lines = [
-        r"\begin{table}[htbp]",
-        r"\scriptsize",
-        r"\centering",
-        rf"\caption{{{tex_escape(caption)}}}",
-        rf"\label{{{label}}}",
-        rf"\begin{{tabular}}{{{align}}}",
-        r"\toprule",
-        " & ".join(rf"\textbf{{{header}}}" for _, header in columns) + r" \\",
-        r"\midrule",
-    ]
-    for row in rows:
-        lines.append(" & ".join(tex_escape(row[key]) for key, _ in columns) + r" \\")
-    lines.extend(
-        [
-            r"\bottomrule",
-            r"\end{tabular}",
-            r"\begin{minipage}{\linewidth}",
-            r"\vspace{1ex}",
-            rf"\footnotesize{{\textit{{Note:}} {tex_escape(note)}}}",
-            r"\end{minipage}",
-            r"\end{table}",
-            "",
-        ]
-    )
-    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def regenerate_tables(args: argparse.Namespace) -> int:

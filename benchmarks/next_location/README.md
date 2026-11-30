@@ -5,7 +5,7 @@ Speed comparison of individual next-location prediction between HuMobi's
 `fastmob.models.NextLocationPredictor` — an order-*k* (+backoff) Markov chain
 fit over each user's own location-id *sequence*, used to predict that
 specific user's next location. fastmob's own
-[`fastmob/models/next_location.py`](../../../fastmob/fastmob/models/next_location.py)
+`fastmob.models.next_location`'s
 module docstring names `MarkovChain` (`.move`/`.move_from_build`) as the
 HuMobi implementation it was ported from — see also
 [`../../FASTMOB_API_COMPARISION.md`](../../FASTMOB_API_COMPARISION.md)'s
@@ -57,13 +57,13 @@ obscured or made to look like noise.
 ## Data
 
 Brightkite: reuses the already-downloaded check-in dataset at
-`../../data/raw/loc-brightkite_totalCheckins.txt.gz` (see
-[`../jump_lengths/prepare_data.py`](../jump_lengths/prepare_data.py), which
-first copied it locally). Brightkite's native `location_id` column (a
+`<data>/raw/loc-brightkite_totalCheckins.txt.gz` (fetched and
+checksum-verified by `scripts/fetch_data.sh`; see
+[`../jump_lengths/prepare_data.py`](../jump_lengths/prepare_data.py) for the shared loader). Brightkite's native `location_id` column (a
 32-character hex string) means no H3 tessellation step is needed here.
 
-YJMob100K: reuses `../../data/raw/yjmob_wgs84_simple.parquet` (see
-[`../../README.md`](../../README.md)). `location_id` is H3-assigned
+YJMob100K: reuses the manually downloaded `<data>/raw/yjmob_wgs84_simple.parquet`
+(`datasets.yjmob_path()`, override with `$FASTMOB_YJMOB_DATA_PATH`). `location_id` is H3-assigned
 (resolution 9), which lands as an integer H3 cell id, not a string — this
 difference from Brightkite's string ids turns out to matter for fastmob's
 own performance; see "Findings" below.
@@ -227,21 +227,17 @@ from scratch, since neither stage mutates its input in place.
 
 ## fastmob build
 
-Run against `/mnt/raid5/gustavo/fastmob` on the `nightly` branch using its
-own existing `.venv`, rebuilt once via `env -u CONDA_PREFIX uv run --no-sync
-maturin develop --release` at the start of this benchmark's development (the
-pre-existing `.venv`'s compiled extension predated `NextLocationModels`). The
-two rounds of `fit()`/`predict()` fixes in "Findings" above were both pure
-Python changes to `fastmob/models/next_location.py` — no Rust touched, no
-further rebuild needed. Both `pandas` and `polars` backends are swept
-(`--backend` on `compute_fastmob.py`), matching fastmob's own convention.
+Run through the repo's pinned fastmob interpreter (`scripts/setup_env.sh` creates `.venv`;
+`$FASTMOB_PYTHON` overrides it). Both `pandas` and `polars` backends are swept (`--backend` on
+`compute_fastmob.py`), matching fastmob's own convention.
 
 ## Running it
 
 ```bash
 # One-time setup (untimed)
-movingpandas/.venv/bin/python benchmarks/next_location/prepare_data.py
-/mnt/raid5/gustavo/fastmob/.venv/bin/python benchmarks/next_location/prepare_yjmob_data.py
+scripts/fetch_data.sh                                          # Brightkite raw download
+$FASTMOB_PYTHON benchmarks/next_location/prepare_data.py
+$FASTMOB_PYTHON benchmarks/next_location/prepare_yjmob_data.py   # needs the manual YJMob100K parquet
 
 # Sanity check before spending the full sweep's time budget
 cd benchmarks/next_location && ./smoke_test.sh

@@ -1,14 +1,11 @@
 """Self-contained timing/reporting helpers for the next_location benchmark.
 
-Modeled on `../trajectory_hierarchy/utils.py` (itself modeled on fastmob's own
-`benchmarks/utils.py`) but copied locally rather than cross-imported: HuMobi's
-`.venv` has no fastmob installed, and `fastmob_nightly/.venv` isn't guaranteed
-to have this repo's other libraries either. Every benchmark script in this
-repo runs standalone through its own library's interpreter.
+Thin wrappers over `benchmarks._common`. HuMobi's interpreter has no fastmob
+installed, so these scripts import only the stdlib-only `_common` modules and
+run standalone through each library's own interpreter.
 """
 from __future__ import annotations
 
-import json
 import sys
 import time
 from pathlib import Path
@@ -19,6 +16,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common.output import write_json  # noqa: E402,F401  (re-exported)
 
 
 def summarize_times(times: list[float]) -> dict[str, float | None]:
@@ -69,9 +67,3 @@ def error_stage(reason: str) -> dict[str, Any]:
         "iterations_completed": 0,
         **summarize_times([]),
     }
-
-
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path

@@ -27,12 +27,13 @@ REPO_ROOT = HERE.parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import process_bench  # noqa: E402
+from benchmarks._common.sysinfo import cpu_slug, detect_cpu_info  # noqa: E402
 
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = common_datasets.DATA_DIR
 SIZES = ("1k", "10k", "100k", "1M", "4M")
 TIMEOUT_S = 900
 
@@ -45,7 +46,7 @@ def main() -> int:
     args = parser.parse_args()
 
     cpu = common_metadata.host_provenance()
-    out_dir = args.output_dir or (HERE / "results" / common_env.host_slug("fastmob").split("_", 1)[1])
+    out_dir = args.output_dir or (HERE / "results" / cpu_slug(detect_cpu_info()))
     out_dir.mkdir(parents=True, exist_ok=True)
     cases: list[tuple[str, list[str]]] = []
     for size in args.sizes:

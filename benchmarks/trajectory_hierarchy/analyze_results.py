@@ -4,11 +4,17 @@ hyperfine baseline-subtraction step here -- these are already in-process, comput
 per-stage timings (see the module docstrings of the two compute_*.py scripts and the
 "Timing method" section of README.md for why).
 """
-import csv
 import glob
 import json
 import os
 from pathlib import Path
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from benchmarks._common.output import write_csv_rows  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 # RESULTS_ROOT mirrors compute_trackintel.py/compute_fastmob.py's own
@@ -60,7 +66,7 @@ def load_all():
                     "status": status,
                     "average_seconds": round(avg_s, 6) if avg_s is not None else None,
                     "minimum_seconds": round(min_s, 6) if min_s is not None else None,
-                    "rows_per_second": round(n_rows / min_s, 1) if min_s else None,
+                    "rows_per_second": round(n_rows / avg_s, 1) if avg_s else None,
                     "reason": stage_result.get("reason", ""),
                 }
             )
@@ -79,11 +85,7 @@ def write_csv(rows):
         "rows_per_second",
         "reason",
     ]
-    with open(RESULTS_DIR / "trajectory_hierarchy_benchmark.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns)
-        w.writeheader()
-        for row in rows:
-            w.writerow(row)
+    write_csv_rows(RESULTS_DIR / "trajectory_hierarchy_benchmark.csv", [{column: row.get(column) for column in columns} for row in rows])
 
 
 def fmt(v):
@@ -135,7 +137,7 @@ def write_md(rows):
         "- All times in seconds, from an in-process warmup + N-iteration `time.perf_counter()` "
         "loop (see `utils.py:run_timed_stage`) -- there is no subprocess/interpreter-startup "
         "overhead to subtract here, unlike `jump_lengths`.\n"
-        "- `rows_per_second` is `n_positionfixes / minimum_seconds` for every stage, even "
+        "- `rows_per_second` is `n_positionfixes / average_seconds` for every stage, even "
         "though later stages (triplegs/trips/tours) operate on much smaller per-stage tables "
         "than the raw positionfixes count -- this is deliberately the *pipeline's* throughput "
         "relative to its original input size, not each stage's own table size, so stages are "

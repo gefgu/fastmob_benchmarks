@@ -15,12 +15,19 @@ row/axis -- see README.md's "Two dataset families" note):
 Produces, per dataset family: a primary order=2 sweep across every tier, and
 (Brightkite only) a secondary order in {1, 2, 3} sweep at the n8000 tier.
 """
-import csv
 import glob
 import json
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from benchmarks._common.fmt import fmt_seconds, tex_escape  # noqa: E402
+from benchmarks._common.output import write_csv_rows  # noqa: E402
+
 RESULTS_RAW = HERE / "results" / "raw"
 RESULTS_DIR = HERE / "results"
 
@@ -71,7 +78,7 @@ def load_all():
                     "status": status,
                     "average_seconds": round(avg_s, 6) if avg_s is not None else None,
                     "minimum_seconds": round(min_s, 6) if min_s is not None else None,
-                    "rows_per_second": round(n_rows / min_s, 1) if min_s else None,
+                    "rows_per_second": round(n_rows / avg_s, 1) if avg_s else None,
                     "reason": stage_result.get("reason", ""),
                 }
             )
@@ -93,11 +100,7 @@ def write_csv(rows):
         "rows_per_second",
         "reason",
     ]
-    with open(RESULTS_DIR / "next_location_benchmark.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=columns)
-        w.writeheader()
-        for row in rows:
-            w.writerow(row)
+    write_csv_rows(RESULTS_DIR / "next_location_benchmark.csv", [{column: row.get(column) for column in columns} for row in rows])
 
 
 def fmt(v):
@@ -191,7 +194,7 @@ def write_md(rows):
         "`time.perf_counter()` loop (see `utils.py:run_timed_stage`) -- there is no "
         "subprocess/interpreter-startup overhead to subtract here, unlike "
         "`../jump_lengths`.\n"
-        "- `rows_per_second` is `n_rows / minimum_seconds` for both stages, even "
+        "- `rows_per_second` is `n_rows / average_seconds` for both stages, even "
         "though `predict` operates on far fewer output rows (one prediction per "
         "user) than `fit` consumed as input -- this is deliberately each *stage's* "
         "throughput relative to the tier's original input size, so the two stages "
@@ -220,24 +223,13 @@ def write_md(rows):
     (RESULTS_DIR / "next_location_benchmark.md").write_text("\n".join(lines))
 
 
-def tex_escape(value) -> str:
-    return (
-        str(value)
-        .replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-    )
-
-
-def fmt_pair(row) -> str:
+def time_cell(row) -> str:
+    """Mean seconds of one stage (METHODOLOGY.md reports the mean, not the minimum); status text if not ok."""
     if row is None:
         return "not run"
     if row.get("status") != "ok":
         return row.get("status") or "n/a"
-    return f"{fmt(row.get('minimum_seconds'))}"
+    return fmt_seconds(row.get("average_seconds"), digits=5)
 
 
 def dataset_table_rows(primary, dataset: str):
@@ -256,12 +248,12 @@ def dataset_table_rows(primary, dataset: str):
             {
                 "tier": tier,
                 "n_rows": f"{n_rows:,}" if n_rows else "n/a",
-                "humobi_fit": fmt_pair(fit_h),
-                "humobi_predict": fmt_pair(pred_h),
-                "fastmob_pandas_fit": fmt_pair(fit_p),
-                "fastmob_pandas_predict": fmt_pair(pred_p),
-                "fastmob_polars_fit": fmt_pair(fit_l),
-                "fastmob_polars_predict": fmt_pair(pred_l),
+                "humobi_fit": time_cell(fit_h),
+                "humobi_predict": time_cell(pred_h),
+                "fastmob_pandas_fit": time_cell(fit_p),
+                "fastmob_pandas_predict": time_cell(pred_p),
+                "fastmob_polars_fit": time_cell(fit_l),
+                "fastmob_polars_predict": time_cell(pred_l),
             }
         )
     return table_rows
@@ -277,8 +269,8 @@ def speedup_note(primary, dataset: str) -> str:
         pred_p = by_key.get(("fastmob-pandas", tier, "predict"))
         if not all(r and r.get("status") == "ok" for r in (fit_h, pred_h, fit_p, pred_p)):
             continue
-        fit_ratio = fit_h["minimum_seconds"] / fit_p["minimum_seconds"]
-        predict_ratio = pred_h["minimum_seconds"] / pred_p["minimum_seconds"]
+        fit_ratio = fit_h["average_seconds"] / fit_p["average_seconds"]
+        predict_ratio = pred_h["average_seconds"] / pred_p["average_seconds"]
         return (
             f"At the largest completed {dataset} tier ({tier}), fastmob-pandas fit() is "
             f"{fit_ratio:.2f}$\\times$ the speed of HuMobi's and predict() is "
@@ -335,7 +327,7 @@ def write_tex_table(dataset: str, dataset_label: str, primary, label_suffix: str
             r"\texttt{numpy}/\texttt{pyarrow} batch rather than a per-user Python loop; "
             r"HuMobi builds one Python \texttt{MarkovChain} object per user in a "
             r"sequential loop (there is no population-level HuMobi API of its own -- see "
-            r"\texttt{compute\_humobi.py}). Minimum time across 3 profiler-free "
+            r"\texttt{compute\_humobi.py}). Mean time across 3 profiler-free "
             r"\texttt{perf\_counter} rounds (1 untimed warmup excluded) is shown; "
             r"\texttt{not run} means that case timed out or was skipped -- see README.md. "
             + (speedup + " " if speedup else "")
