@@ -2,12 +2,8 @@
 (Beijing) data, vs. transbigdata (same-graph networkx) and stplanr/OSRM
 (external routing stack) where each has an equivalent capability.
 
-See ../network/placeholder.tex for the table this produces and its footnote
-for exactly what each competitor column does and does not cover.
-
-Self-contained (no cross-repo imports), same reasoning as every other
-run_table_benchmarks.py in this repo: fastmob_benchmarks/benchmarks and
-fastmob/benchmarks share a package name.
+Produces ``network_table.tex`` (its note says exactly what each competitor
+column does and does not cover).
 
 Usage:
     python benchmarks/network/run_table_benchmarks.py
@@ -19,8 +15,8 @@ import argparse
 import json
 import math
 import os
-import platform
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -34,18 +30,21 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common.fmt import tex_escape  # noqa: E402
+from benchmarks._common.output import atomic_write_json, write_json  # noqa: E402
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
 
 THREADS = "default"  # set from --threads in main(); applied to fastmob/transbigdata child processes
 
-FASTMOB_ROOT = REPO_ROOT.parent / "fastmob"
 NET_DIR = Path(__file__).resolve().parent
 CACHE_DIR = NET_DIR / "cache"
 OSM_DIR = CACHE_DIR / "osm"
-GEOLIFE_PATH = REPO_ROOT / "data" / "geolife_sorted_full.csv"
+GEOLIFE_PATH = common_datasets.GEOLIFE_SORTED_FULL
 RESULT_MARKER = "__FASTMOB_NETWORK_BENCH_RESULT__="
 
 OVERTURE_RELEASE = "2026-07-22.0"
@@ -90,60 +89,22 @@ def fastmob_python() -> Path:
 
 
 def transbigdata_python() -> Path:
-    python = REPO_ROOT / "transbigdata" / ".venv" / "bin" / "python"
-    if not python.exists():
-        raise SystemExit(f"transbigdata .venv python not found at {python}")
+    python = common_env.resolve_python("transbigdata")
+    if python is None:
+        raise SystemExit("transbigdata interpreter not found: run scripts/setup_benchmark_env.sh or set TRANSBIGDATA_PYTHON")
     return python
 
 
 def stplanr_rscript() -> Path:
-    rscript = REPO_ROOT / "stplanr" / ".conda-env" / "bin" / "Rscript"
-    if not rscript.exists():
-        raise SystemExit(f"stplanr conda env Rscript not found at {rscript}")
-    return rscript
-
-
-def detect_cpu_info() -> dict[str, Any]:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1}
-    model = ""
-    for line in text.splitlines():
-        if re.match(r"model name\s*:", line, re.IGNORECASE):
-            model = line.split(":", 1)[1].strip()
-            break
-    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
-    return {"model": model or platform.machine() or "unknown", "cores": cores}
-
-
-def build_env_slug() -> str:
-    cpu = detect_cpu_info()
-    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu["model"], flags=re.IGNORECASE)
-    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
-    normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"{common_env.python_tag()}_{normalized}_{cpu['cores']}c"
+    """``$STPLANR_RSCRIPT`` if set, else the first ``Rscript`` on ``PATH``."""
+    found = os.environ.get("STPLANR_RSCRIPT") or shutil.which("Rscript")
+    if not found or not Path(found).exists():
+        raise SystemExit("Rscript not found: install R with stplanr, or set STPLANR_RSCRIPT")
+    return Path(found)
 
 
 def get_default_output_dir(threads: str = "default") -> Path:
-    return NET_DIR / "results" / (build_env_slug() + common_runner.threads_suffix(threads))
-
-
-def atomic_write_json(payload: dict[str, Any], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(payload, f, indent=2, sort_keys=True)
-        f.write("\n")
-        tmp_name = f.name
-    Path(tmp_name).replace(path)
-
-
-def write_json(payload: dict[str, Any], path: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return path
+    return NET_DIR / "results" / build_env_slug(library="fastmob", threads=threads)
 
 
 def load_json(path: Path) -> dict[str, Any] | None:
@@ -770,22 +731,6 @@ def run_suite(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------
 
 
-def tex_escape(value: str) -> str:
-    return (
-        str(value)
-        .replace("\\", r"\textbackslash{}")
-        .replace("&", r"\&")
-        .replace("%", r"\%")
-        .replace("$", r"\$")
-        .replace("#", r"\#")
-        .replace("_", r"\_")
-        .replace("{", r"\{")
-        .replace("}", r"\}")
-        .replace("~", r"\textasciitilde{}")
-        .replace("^", r"\textasciicircum{}")
-    )
-
-
 def metric_pair(result: dict[str, Any] | None, *, seconds_key: str = "average_seconds", mb_key: str = "average_peak_memory_mb") -> str:
     if result is None:
         return "n/a"
@@ -939,7 +884,7 @@ def build_table_rows(checkpoint_dir: Path) -> list[dict[str, str]]:
     return rows
 
 
-def write_latex_table(path: Path, rows: list[dict[str, str]]) -> None:
+def write_network_table_tex(path: Path, rows: list[dict[str, str]]) -> None:
     lines = [
         r"\begin{table}[htbp]",
         r"\scriptsize",
@@ -1040,11 +985,11 @@ def write_tables(output_dir: Path) -> None:
     rows = build_table_rows(checkpoint_dir)
     tables_dir = output_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
-    write_latex_table(tables_dir / "network_table.tex", rows)
-    write_latex_table(NET_DIR / "placeholder.tex", rows)
+    write_network_table_tex(tables_dir / "network_table.tex", rows)
+    write_network_table_tex(NET_DIR / "network_table.tex", rows)
     write_json({"rows": rows}, tables_dir / "network_table.json")
     print(f"Wrote {tables_dir / 'network_table.tex'}", flush=True)
-    print(f"Wrote {NET_DIR / 'placeholder.tex'}", flush=True)
+    print(f"Wrote {NET_DIR / 'network_table.tex'}", flush=True)
 
 
 # --------------------------------------------------------------------------
