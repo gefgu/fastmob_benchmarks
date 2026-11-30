@@ -152,7 +152,7 @@ def plot_benchmarks(
             (("trackintel", benchmark.trackintel), ("fastmob", benchmark.fastmob))
         ):
             positions = [position + (library_index - 0.5) * width for position in center]
-            bars = axis.bar(
+            axis.bar(
                 positions,
                 [values[stage] for stage in STAGES],
                 width=width,

@@ -11,7 +11,7 @@
 # implementation, and the timed-out intermittance pandas case) need a forced
 # --rerun to pick up the new kernel, not just --rerun-statuses timeout.
 set -x
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 TIMEOUT=3600
 

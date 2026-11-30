@@ -3,7 +3,7 @@
 # (`--names jump_lengths`) and benchmarks/jump_lengths/movetk_cpp/run_benchmarks.py. This sanity pass only
 # checks that the compute_*.py scripts still run once at 1k rows.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 REPO_ROOT="$(cd ../.. && pwd)"
 DATA="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}/brightkite_sorted_1k.csv"

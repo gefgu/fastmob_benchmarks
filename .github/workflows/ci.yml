@@ -1,0 +1,54 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --frozen --group test --group dev
+      # Unit tests of the harness, the shared protocol (benchmarks/_common) and the plotting code; no benchmark runs.
+      - run: uv run pytest -q -m "not slow" benchmarks tests
+      - run: uv run ruff check .
+      - name: shellcheck
+        run: find . -name '*.sh' -not -path './.venv/*' -not -path './.git/*' -not -path './movetk/src-repo/*' -print0 | xargs -0 uv run shellcheck
+
+  quick:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --frozen --group test
+      # End-to-end smoke run on deterministic synthetic data: no dataset is downloaded.
+      - run: bash scripts/reproduce.sh quick --synthetic
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quick-results
+          path: results/quick/
+          retention-days: 7
+
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv lock --check

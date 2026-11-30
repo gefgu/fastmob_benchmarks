@@ -21,7 +21,7 @@
 # abort the whole sweep -- it's recorded as status="error" for that stage/tier and the sweep
 # continues.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 REPO_ROOT="$(cd ../.. && pwd)"
