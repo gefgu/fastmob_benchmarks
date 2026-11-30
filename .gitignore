@@ -1,97 +1,59 @@
-# Per-project Python virtual environments (uv venv) — large, reproducible
-# from requirements.txt / README.md install commands.
+# ---------------------------------------------------------------------------
+# fastmob_benchmarks: the repo ships harness only. Data, environments, build
+# outputs and benchmark results are all local/reproducible and never tracked.
+# (Pre-protocol results are archived at git tag `pre-protocol-archive`.)
+# ---------------------------------------------------------------------------
+
+# Datasets (fetched/derived by scripts/fetch_data.sh, scripts/build_derived_data.py)
+/data/
+data/.build_tmp/
+data/.checksums.json
+benchmarks/**/data/
+
+# Benchmark results: output-only. Runners create these directories themselves.
+benchmarks/results/
+benchmarks/**/results/
+
+# Run logs and caches
+*.log
+logs/
+**/logs/
+logs_indexed_presorted/
+scripts/campaign_logs*/
+**/cache/
+
+# Scratch space
+/tmp/
+
+# Python / R environments (see scripts/setup_benchmark_env.sh, setup_env.sh)
 .venv/
-
-# Per-project conda environments (stplanr, movetk) — large, reproducible
-# from the commands in each project's README.md.
+.venv*/
+.venvs/
 .conda-env/
-
-# Dedicated conda env for the `hyperfine` CLI (jump_lengths benchmark) —
-# kept isolated from the user's own anaconda3 base env, reproducible via
-# `conda create -y -p .hyperfine-env --override-channels -c conda-forge hyperfine`.
 .hyperfine-env/
-
-# Miniconda/Anaconda installer scripts — large, not part of the repo.
+.miniforge3/
 Miniconda3-*.sh
 Anaconda3-*.sh
 
-# movetk: cloned upstream source (git clone --recursive) and CMake build
-# output — both reproducible via movetk/README.md and movetk/build.sh.
+# MoveTK C++ toolchain: cloned upstream source, CMake build output, bootstrap
 movetk/src-repo/
 movetk/build/
 movetk/install/
-
-# movetk: local conda bootstrap (this host had no system conda) — large,
-# reproducible via scripts/setup_movetk_ryzen.sh.
+movetk/.conda-env/
 movetk/.miniforge3/
+benchmarks/*/movetk_cpp/build/
 
-# Brightkite dataset: raw download + derived size-sliced CSVs — large,
-# reproducible via benchmarks/jump_lengths/prepare_data.py.
-data/raw/
-data/brightkite_sorted_*.csv
+# Rust build output
+/rust/target/
 
-# GeoLife dataset: derived user-count-tiered CSVs — large, reproducible via
-# benchmarks/trajectory_hierarchy/prepare_data.py (source GeoLife copy lives
-# in the sibling ../fastmob repo, not here).
-data/geolife_sorted_*.csv
-
-# next_location benchmark: Brightkite derived user-count-tiered CSVs (large,
-# reproducible via benchmarks/next_location/prepare_data.py).
-data/brightkite_users_*.csv
-
-# Additional local datasets and derived inputs used by benchmark runs.
-data/*.csv
-data/*.osm.pbf
-data/yjmob_wgs84_simple.parquet
-# Derived GeoLife inputs for the SparkMobility benchmarks.
-data/geolife_sparkmobility_*.parquet
-data/geolife_sparkmobility_meta.json
-benchmarks/**/data/
-
-# Local checkout of the upstream SparkMobility project and temporary files.
+# Local checkout of upstream SparkMobility and temp files
 sparkmobility/src/
 sparkmobility/tmp/
 
-# Local credentials and environment overrides.
+# Local credentials and environment overrides
 .env
 .env.*
 !.env.example
-
-# Local benchmark caches and indexed run logs.
-benchmarks/**/cache/
-logs_indexed_presorted/
-.yjmob_motif_benchmark_100m.log
-
-# jump_lengths benchmark: hyperfine raw JSON exports (large, reproducible
-# via run_hyperfine.sh), the MoveTK CMake build output, and run logs.
-benchmarks/jump_lengths/results/raw/
-benchmarks/jump_lengths/movetk_cpp/build/
-benchmarks/jump_lengths/*.log
-
-# trajectory_hierarchy benchmark: per-stage timing JSON exports (large,
-# reproducible via run_suite.sh) and run logs.
-benchmarks/trajectory_hierarchy/results/raw/
-benchmarks/trajectory_hierarchy/*.log
-
-# next_location benchmark: per-stage timing JSON exports (large, reproducible
-# via run_suite.sh) and run logs.
-benchmarks/next_location/results/raw/
-benchmarks/next_location/*.log
-
-# mobility_laws benchmark: run logs (reproducible via run_table_benchmarks.py).
-benchmarks/mobility_laws/*.log
-
-# generative_models benchmark: run logs (reproducible via
-# run_table_benchmarks.py); per-case JSON results/tables are kept.
-benchmarks/generative_models/*.log
-
-# Ryzen 9950X3D campaign driver: run logs (reproducible via
-# scripts/run_ryzen_campaign.sh); the driver script itself is kept.
-scripts/campaign_logs/
-scripts/campaign_logs_i7/
-
-# Local scikitmobility virtual environment.
-scikitmobility/.venv
 
 # Python bytecode / caches
 __pycache__/
@@ -100,9 +62,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Claude Code local session state (permissions, scheduled-task locks) —
-# machine/session-specific, not project content.
+# Claude Code local session state
 .claude/
+/graphify-out/
 
 # OS cruft
 .DS_Store
@@ -110,23 +72,3 @@ __pycache__/
 # R
 .Rhistory
 .RData
-
-/graphify-out/
-/rust/target/
-/data/loc-brightkite_totalCheckins.txt.gz
-
-# --- added with the methodology/organization pass (2026-11-29) ---
-# Per-library virtual environments in any naming convention.
-.venv*/
-*/.venv/
-# Run logs: tracked tables/checkpoints are the record, not console logs.
-benchmarks/**/*.log
-benchmarks/**/logs/
-logs_indexed_presorted/
-# Checksum cache written by benchmarks/_common/datasets.py.
-data/.checksums.json
-# Stray plot rasters inside result trees (tracked figures are PDFs).
-benchmarks/results/**/*.png
-
-# Comparison-library environments built by scripts/setup_benchmark_env.sh
-.venvs/
