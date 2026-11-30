@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 CORE_SUITES="preprocessing,measures"
-ALL_SUITES="preprocessing,measures,mobility_laws,motifs,generative_models,privacy,evaluation,social_recast,network,sparkmobility,movetk"
+ALL_SUITES="preprocessing,measures,mobility_laws,motifs,generative_models,privacy,evaluation,social_recast,network,next_location,trajectory_hierarchy,sparkmobility,movetk"
 SUITES="$CORE_SUITES"
 THREADS="default"
 DRY_RUN=0
@@ -33,9 +33,17 @@ Usage: scripts/run_campaign.sh [--suites LIST|all] [--threads default|1] [--dry-
                   known: $ALL_SUITES
                   'all' = every known suite in that order
   --threads T     'default' or '1' (single-thread results directory, *_threads1);
-                  passed to every runner that supports it
+                  passed to every table/recast runner and sparkmobility. NOT passed to the
+                  MoveTK runners (single-threaded C++, no such flag) nor to next_location /
+                  trajectory_hierarchy (their run_suite.sh has no thread switch)
   --dry-run       print the commands that would run, execute nothing
   --help          show this message
+
+Indexed vs Presorted (METHODOLOGY): preprocessing runs '--order both'; measures runs twice
+('--order raw', then '--order sorted'); privacy handles both orders internally. The other
+runners have no order switch, so the campaign passes none. The order is printed per step.
+next_location and trajectory_hierarchy run their own run_suite.sh (read their README first;
+they need the humobi / trackintel environments and print their own skips).
 
 Needs: scripts/fetch_data.sh (data), scripts/setup_env.sh (fastmob venv), and for comparison
 libraries scripts/setup_benchmark_env.sh. mobility_laws, motifs and social_recast need the
@@ -117,13 +125,52 @@ need_yjmob() {
 
 run_table_suite() {
     local suite="$1"
-    run_step "$suite" "$PY" "benchmarks/$suite/run_table_benchmarks.py" --threads "$THREADS"
+    shift
+    run_step "$suite" "$PY" "benchmarks/$suite/run_table_benchmarks.py" --threads "$THREADS" "$@"
+}
+
+# Every listed file must exist (skipped in --dry-run so the commands still print).
+require_files() {
+    local suite="$1"
+    shift
+    local missing=()
+    for f in "$@"; do
+        [ -e "$f" ] || missing+=("$f")
+    done
+    if [ "${#missing[@]}" -gt 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+        skip_step "$suite" "missing: ${missing[*]}"
+        return 1
+    fi
+    return 0
+}
+
+network_ready() {
+    local missing=() osm_dir="$ROOT/benchmarks/network/cache/osm"
+    command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || missing+=("Docker (daemon reachable)")
+    [ -x "$ROOT/stplanr/.conda-env/bin/Rscript" ] || missing+=("Rscript at stplanr/.conda-env/bin/Rscript")
+    for tier in 1km2 25km2 225km2; do
+        [ -f "$osm_dir/bbox_$tier.osm.pbf" ] || missing+=("cache/osm/bbox_$tier.osm.pbf")
+    done
+    if [ "${#missing[@]}" -gt 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+        skip_step network "optional extras absent: ${missing[*]} (see benchmarks/network/README.md; run it directly to get the fastmob/transbigdata rows)"
+        return 1
+    fi
+    return 0
 }
 
 IFS=',' read -r -a SUITE_LIST <<<"$SUITES"
 for suite in "${SUITE_LIST[@]}"; do
     case "$suite" in
-        preprocessing|measures|generative_models|privacy)
+        preprocessing)
+            echo "# order: both (Indexed + Presorted)"
+            run_table_suite preprocessing --order both
+            ;;
+        measures)
+            echo "# order: raw (Indexed), then sorted (Presorted)"
+            run_step measures_raw "$PY" benchmarks/measures/run_table_benchmarks.py --threads "$THREADS" --order raw
+            run_step measures_sorted "$PY" benchmarks/measures/run_table_benchmarks.py --threads "$THREADS" --order sorted
+            ;;
+        generative_models|privacy)
             run_table_suite "$suite"
             ;;
         mobility_laws|motifs)
@@ -148,19 +195,37 @@ for suite in "${SUITE_LIST[@]}"; do
             fi
             ;;
         network)
-            run_table_suite network
+            if network_ready; then
+                run_table_suite network
+            fi
+            ;;
+        next_location|trajectory_hierarchy)
+            run_step "$suite" env FASTMOB_PYTHON="$PY" bash "benchmarks/$suite/run_suite.sh"
             ;;
         sparkmobility)
-            run_step sparkmobility bash benchmarks/sparkmobility/run_all.sh --threads "$THREADS"
+            D="${FASTMOB_BENCH_DATA:-$ROOT/data}"
+            if require_files sparkmobility "$D/geolife_sparkmobility_sorted.parquet" "$D/geolife_sparkmobility_unsorted.parquet"; then
+                run_step sparkmobility bash benchmarks/sparkmobility/run_all.sh --threads "$THREADS"
+            else
+                echo "# hint: run scripts/fetch_data.sh --full, then benchmarks/sparkmobility/prepare_geolife.py"
+            fi
             ;;
         movetk)
-            if [ ! -d "$ROOT/movetk/build/examples" ] && [ "$DRY_RUN" -eq 0 ]; then
-                skip_step movetk "MoveTK not built (run scripts/setup_movetk.sh, then benchmarks/<suite>/movetk_cpp/build.sh)"
-            else
-                for sub in outliers simplify preprocessing jump_lengths; do
+            for sub in outliers simplify preprocessing jump_lengths; do
+                case "$sub" in
+                    outliers) drivers=(outliers_greedy outliers_smart_greedy outliers_zheng outliers_baseline) ;;
+                    simplify) drivers=(simplify_chan_chin simplify_imai_iri simplify_douglas_peucker simplify_baseline) ;;
+                    preprocessing) drivers=(distance_baseline distance_frechet distance_hausdorff) ;;
+                    *) drivers=(jump_lengths_baseline jump_lengths_bench) ;;
+                esac
+                bins=()
+                for d in "${drivers[@]}"; do bins+=("$ROOT/movetk/build/examples/$d"); done
+                if require_files "movetk_$sub" "${bins[@]}"; then
                     run_step "movetk_$sub" "$PY" "benchmarks/$sub/movetk_cpp/run_benchmarks.py"
-                done
-            fi
+                else
+                    echo "# hint: scripts/setup_movetk.sh, then benchmarks/$sub/movetk_cpp/build.sh"
+                fi
+            done
             ;;
         *)
             echo "unknown suite: $suite (known: $ALL_SUITES)" >&2

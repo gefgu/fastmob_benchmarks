@@ -107,14 +107,17 @@ def _java_major(java_bin: Path) -> int | None:
 def find_java_home(env: dict[str, str] | None = None, jvm_root: Path = Path("/usr/lib/jvm")) -> Path | None:
     """Locate a JDK 11 for Spark: $SPARKMOBILITY_JAVA_HOME, $JAVA_HOME, JVM_ROOT/*java-11*, ``java`` on PATH.
 
-    The two environment variables are trusted as given (they only need ``bin/java``); the glob
-    and the PATH fallback are accepted only when they are Java 11. Returns None when absent.
+    ``SPARKMOBILITY_JAVA_HOME`` is trusted as given (it only needs ``bin/java``: an explicit
+    opt-in); ``$JAVA_HOME``, the glob and the PATH fallback are accepted only when they report
+    Java 11. Returns None when absent.
     """
     env = os.environ if env is None else env
-    for var in ("SPARKMOBILITY_JAVA_HOME", "JAVA_HOME"):
-        value = env.get(var)
-        if value and (Path(value) / "bin" / "java").exists():
-            return Path(value)
+    explicit = env.get("SPARKMOBILITY_JAVA_HOME")
+    if explicit and (Path(explicit) / "bin" / "java").exists():
+        return Path(explicit)
+    generic = env.get("JAVA_HOME")
+    if generic and (Path(generic) / "bin" / "java").exists() and _java_major(Path(generic) / "bin" / "java") == 11:
+        return Path(generic)
     if jvm_root.is_dir():
         for candidate in sorted(jvm_root.glob("*java-11*")):
             if (candidate / "bin" / "java").exists():
@@ -876,7 +879,8 @@ def run_suite(args: argparse.Namespace) -> int:
                 result = {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
                           "size": args.size, "status": "skipped", "reason": reason,
                           "average_seconds": None, "operation_memory_mb": None}
-                atomic_write_json(result, path)
+                # Toolchain skips are deliberately NOT checkpointed: they are re-evaluated on every
+                # run, so installing Java / the interpreter later takes effect without --rerun.
                 results.append(result)
                 continue
             stage_lib = "fastmob" if case.name in MODEL_CASES else case.library

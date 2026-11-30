@@ -37,15 +37,16 @@ git -C .venvs/sparkmobility-src checkout 793119791ccff36162c6375f31e1f310a472d7d
 # put the checkout on the venv's path (no native build; see "Not covered")
 SITE=$(.venvs/sparkmobility/bin/python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
 echo "$PWD/.venvs/sparkmobility-src" > "$SITE/sparkmobility_src.pth"
-# fetch the JAR by hand: the package's own download step resets
+# fetch the JAR by hand: the package's own download step failed (connection reset) in the published run
 curl -fL -o .venvs/sparkmobility-src/sparkmobility/lib/sparkmobility-1.0.0.jar \
   --create-dirs https://github.com/humnetlab/sparkmobility-scala/releases/download/v1.0.0/sparkmobility-1.0.0.jar
 ```
 
 `.venvs/` is git-ignored. The Python interpreter is found as
 `$SPARKMOBILITY_PYTHON`, else `.venvs/sparkmobility/bin/python`. Java is found
-as `$SPARKMOBILITY_JAVA_HOME`, `$JAVA_HOME`, `/usr/lib/jvm/*java-11*`, then a
-`java` on `PATH` that reports version 11.
+as `$SPARKMOBILITY_JAVA_HOME` (trusted as given), then `$JAVA_HOME`,
+`/usr/lib/jvm/*java-11*`, then a `java` on `PATH`; these last three are accepted only
+when they report version 11.
 
 `sparkmobility.frozen.txt` is the package set (python 3.12.12, incl. pyspark 3.5.9) of the
 environment used for the published run, kept for reference. It has no `# python`

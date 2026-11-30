@@ -29,10 +29,10 @@ elif [ ! -x "$ROOT/.venvs/sparkmobility/bin/python" ]; then
   echo "NOTE: no sparkmobility interpreter (SPARKMOBILITY_PYTHON or .venvs/sparkmobility); sparkmobility cases will be skipped." >&2
 fi
 
-for f in data/geolife_sparkmobility_sorted.parquet data/geolife_sparkmobility_unsorted.parquet; do
-  if [ ! -e "${FASTMOB_BENCH_DATA:-$ROOT/data}/$(basename "$f")" ]; then
-    echo "ERROR: missing $(basename "$f"); run scripts/fetch_data.sh --full, then $PY benchmarks/sparkmobility/prepare_geolife.py" >&2
-    exit 1
+for name in geolife_sparkmobility_sorted.parquet geolife_sparkmobility_unsorted.parquet; do
+  if [ ! -e "${FASTMOB_BENCH_DATA:-$ROOT/data}/$name" ]; then
+    echo "SKIP: missing $name; run scripts/fetch_data.sh --full then $PY benchmarks/sparkmobility/prepare_geolife.py" >&2
+    exit 0
   fi
 done
 

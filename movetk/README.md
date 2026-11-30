@@ -52,7 +52,9 @@ with the Boost geometry backend (CGAL backend off by default - see "Known
 issues"), builds the library, tests and examples, and uses the conda toolchain
 when `.conda-env` exists. The conda package set is
 `cmake ninja boost cgal-cpp gsl mpfr gmp cxx-compiler make geographiclib
-geographiclib-cpp`.
+geographiclib-cpp`. These packages are **not version-pinned**; the resolved versions are
+recorded in `movetk/.conda-env/versions.txt` after the build. The Miniforge installer (when
+needed) is a pinned release whose published SHA-256 is verified before it runs.
 
 Afterwards build the benchmark drivers (each fails early with a pointer back
 to `scripts/setup_movetk.sh` when `movetk/src-repo` is missing):

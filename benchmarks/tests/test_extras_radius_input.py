@@ -61,3 +61,19 @@ def test_missing_input_points_to_fetch_data(tmp_path):
     proc = _run("--input", str(tmp_path / "nope.csv"), "--output", str(tmp_path / "o.csv"), "--rows", "3")
     assert proc.returncode == 1
     assert "scripts/fetch_data.sh --full" in proc.stderr
+
+
+def test_eager_loader_keeps_replicated_user_ids(tmp_path):
+    pytest.importorskip("polars")
+    import importlib.util
+
+    src, out = tmp_path / "in.csv", tmp_path / "out.csv"
+    _tiny_geolife(src)
+    assert _run("--input", str(src), "--output", str(out), "--rows", "12").returncode == 0
+    path = REPO_ROOT / "benchmarks" / "radius_of_gyration_30gb" / "fastmob_radius_of_gyration_30gb.py"
+    spec = importlib.util.spec_from_file_location("extras_rog_eager", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    points = module.load_points(out)
+    assert points["user"].null_count() == 0
+    assert points["user"].n_unique() == 5

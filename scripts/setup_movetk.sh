@@ -20,7 +20,10 @@ set -euo pipefail
 # `git ls-remote` on 2026-11-30). Override: MOVETK_REF=<sha|tag> or --ref.
 MOVETK_REF="${MOVETK_REF:-facd6babd3f6915ccfb92ae405347da48ae5e98d}"
 MOVETK_URL="${MOVETK_URL:-https://github.com/movetk/movetk.git}"
-MINIFORGE_URL="${MINIFORGE_URL:-https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-$(uname -m).sh}"
+# Miniforge is pinned to a release; its published .sha256 (same release) is verified before running.
+MINIFORGE_VERSION="${MINIFORGE_VERSION:-26.9.4-2}"
+MINIFORGE_FILE="Miniforge3-${MINIFORGE_VERSION}-Linux-$(uname -m).sh"
+MINIFORGE_URL="${MINIFORGE_URL:-https://github.com/conda-forge/miniforge/releases/download/${MINIFORGE_VERSION}/${MINIFORGE_FILE}}"
 CONDA_PACKAGES=(cmake ninja boost cgal-cpp gsl mpfr gmp cxx-compiler make geographiclib geographiclib-cpp)
 
 DRY_RUN=0
@@ -33,11 +36,12 @@ Usage: scripts/setup_movetk.sh [--ref REF] [--system] [--no-verify] [--dry-run] 
 
   --ref REF     MoveTK commit or tag to build (default: $MOVETK_REF)
   --system      do not create a conda-forge toolchain; use the host's compilers/libs
-  --no-verify   skip the make_point example and ctest after building
+  --no-verify   skip ONLY the make_point example and ctest after building (the build still runs)
   --dry-run     print every command instead of running it
   --help        show this message
 
-Environment: MOVETK_REF, MOVETK_URL, MINIFORGE_URL override the defaults.
+Environment: MOVETK_REF, MOVETK_URL, MINIFORGE_VERSION, MINIFORGE_URL override the defaults.
+The conda-forge package set is NOT pinned; resolved versions are written to movetk/.conda-env/versions.txt.
 Result: movetk/src-repo (source), movetk/build (binaries), movetk/.conda-env.
 Afterwards build the benchmark drivers with benchmarks/<suite>/movetk_cpp/build.sh.
 USAGE
@@ -95,15 +99,33 @@ else
     fi
     if [ -z "$CONDA_BIN" ]; then
         echo "### 1/3 toolchain: no conda/mamba on PATH; installing Miniforge into $MINIFORGE_PREFIX"
-        INSTALLER="$MOVETK_DIR/.miniforge-installer.sh"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            INSTALLER_DIR="${TMPDIR:-/tmp}/miniforge-installer.XXXXXX"
+        else
+            INSTALLER_DIR="$(mktemp -d)"
+        fi
+        INSTALLER="$INSTALLER_DIR/$MINIFORGE_FILE"
         if command -v curl >/dev/null 2>&1; then
             run curl -fsSL -o "$INSTALLER" "$MINIFORGE_URL"
+            run curl -fsSL -o "$INSTALLER.sha256" "$MINIFORGE_URL.sha256"
         else
             need wget
             run wget -q -O "$INSTALLER" "$MINIFORGE_URL"
+            run wget -q -O "$INSTALLER.sha256" "$MINIFORGE_URL.sha256"
+        fi
+        if [ "$DRY_RUN" -eq 1 ]; then
+            echo "+ verify sha256 of $INSTALLER against the release's $MINIFORGE_FILE.sha256"
+        else
+            EXPECTED="$(cut -d' ' -f1 "$INSTALLER.sha256")"
+            ACTUAL="$(sha256sum "$INSTALLER" | cut -d' ' -f1)"
+            if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+                echo "ERROR: sha256 mismatch for $MINIFORGE_FILE (expected '$EXPECTED', got '$ACTUAL')" >&2
+                rm -rf "$INSTALLER_DIR"
+                exit 1
+            fi
         fi
         run bash "$INSTALLER" -b -p "$MINIFORGE_PREFIX"
-        run rm -f "$INSTALLER"
+        run rm -rf "$INSTALLER_DIR"
         CONDA_BIN="$MINIFORGE_PREFIX/bin/conda"
     fi
     echo "### 1/3 toolchain: conda-forge env at $CONDA_ENV (using $CONDA_BIN)"
@@ -136,6 +158,15 @@ fi
 # ---------------------------------------------------------------------- 3. build
 echo "### 3/3 build: movetk/build.sh"
 run "$MOVETK_DIR/build.sh"
+
+if [ "$SYSTEM" -eq 0 ] && [ -n "${CONDA_BIN:-}" ]; then
+    echo "### recording resolved conda-forge versions in $CONDA_ENV/versions.txt"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        echo "+ $CONDA_BIN list -p $CONDA_ENV > $CONDA_ENV/versions.txt"
+    else
+        "$CONDA_BIN" list -p "$CONDA_ENV" > "$CONDA_ENV/versions.txt" || echo "WARNING: could not record versions" >&2
+    fi
+fi
 
 if [ "$VERIFY" -eq 1 ]; then
     echo "### verify: make_point example + ctest"

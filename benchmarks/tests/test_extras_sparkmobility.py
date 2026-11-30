@@ -26,10 +26,12 @@ def runner():
     return _load("extras_spark_runner", "run_table_benchmarks.py")
 
 
-def _fake_jdk(root: Path, name: str) -> Path:
+def _fake_jdk(root: Path, name: str, version: str = "11.0.21") -> Path:
     home = root / name
     (home / "bin").mkdir(parents=True)
-    (home / "bin" / "java").write_text("#!/bin/sh\n")
+    java = home / "bin" / "java"
+    java.write_text(f'#!/bin/sh\necho \'openjdk version "{version}" 2024-01-01\' >&2\n')
+    java.chmod(java.stat().st_mode | stat.S_IXUSR)
     return home
 
 
@@ -47,6 +49,22 @@ def test_env_variables_take_precedence(runner, tmp_path):
     assert runner.find_java_home(env, jvm_root=tmp_path / "none") == spark_home
     env.pop("SPARKMOBILITY_JAVA_HOME")
     assert runner.find_java_home(env, jvm_root=tmp_path / "none") == java_home
+
+
+def test_java_home_must_be_version_11_but_explicit_var_is_trusted(runner, tmp_path):
+    jdk17 = _fake_jdk(tmp_path, "jdk17", "17.0.9")
+    env = {"JAVA_HOME": str(jdk17), "PATH": ""}
+    assert runner.find_java_home(env, jvm_root=tmp_path / "none") is None
+    env["SPARKMOBILITY_JAVA_HOME"] = str(jdk17)
+    assert runner.find_java_home(env, jvm_root=tmp_path / "none") == jdk17
+
+
+def test_toolchain_skip_is_not_checkpointed(runner, tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "find_java_home", lambda *a, **k: None)
+    args = runner.parse_args(["--output-dir", str(tmp_path / "out"), "--stage-dir", str(tmp_path / "stage"),
+                              "--names", "stay_count", "--orders", "sorted", "--case-libraries", "sparkmobility"])
+    assert runner.run_suite(args) == 0
+    assert list((tmp_path / "out" / "checkpoints").glob("*.json")) == []
 
 
 def test_invalid_env_falls_through_to_glob(runner, tmp_path):
