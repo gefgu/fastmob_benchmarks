@@ -267,3 +267,34 @@ def test_geolife_build_from_zip_end_to_end(tmp_path):
     locid = pd.read_csv(data_dir / "geolife_full_locid.csv", dtype={"user": str})
     assert len(locid) == len(full) and locid["location_id"].str.match(r"^\d+\.\d+_\d+\.\d+$").all()
     pd.testing.assert_frame_equal(pd.read_csv(data_dir / "geolife_4M_locid.csv", dtype={"user": str}), locid)  # < 4M rows: same file
+
+
+def test_movetk_prepare_scripts_generate_their_inputs(tmp_path):
+    geolife = synthetic.geolife_like(n_users=4, rows_per_user=3500)
+    source = tmp_path / "geolife_sorted_full.csv"
+    geolife.to_csv(source, index=False)
+    bk = tmp_path / "brightkite_sorted_4M.csv"
+    synthetic.brightkite_like(n_users=40, max_rows=500).to_csv(bk, index=False)
+
+    def run(script: str, *args: str) -> None:
+        result = subprocess.run([sys.executable, str(REPO_ROOT / script), *args], capture_output=True, text=True, cwd=REPO_ROOT)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    run("benchmarks/outliers/movetk_cpp/prepare_data.py", "--geolife-source", str(source),
+        "--brightkite-source", str(bk), "--out-dir", str(tmp_path / "outliers"))
+    outliers = pd.read_csv(tmp_path / "outliers" / "geolife_4M.csv")
+    assert list(outliers.columns) == ["uid", "row_index", "lat", "lon", "timestamp_s"] and len(outliers) == len(geolife)
+    assert outliers["timestamp_s"].iloc[0] == int(pd.Timestamp(geolife["check-in_time"].iloc[0], tz="UTC").timestamp())
+    slice_ = pd.read_csv(tmp_path / "outliers" / "brightkite.csv")
+    assert list(slice_.columns) == ["uid", "row_index", "lat", "lon", "timestamp_s"]
+    assert 0 < slice_["uid"].nunique() <= 8 and slice_.groupby("uid").size().max() <= 60
+    assert (slice_.groupby("uid")["row_index"].first() == 0).all()
+
+    run("benchmarks/simplify/movetk_cpp/prepare_data.py", "--source", str(source), "--out", str(tmp_path / "simplify" / "geolife_4M.csv"))
+    simplify = pd.read_csv(tmp_path / "simplify" / "geolife_4M.csv")
+    assert list(simplify.columns) == ["uid", "row_index", "x_km", "y_km"] and len(simplify) == len(geolife)
+
+    run("benchmarks/preprocessing/movetk_cpp/prepare_data.py", "--source", str(source), "--out-dir", str(tmp_path / "pre"))
+    for name in ("trajectory_a", "trajectory_b"):
+        traj = pd.read_csv(tmp_path / "pre" / f"{name}.csv")
+        assert list(traj.columns) == ["lat", "lon"] and 0 < len(traj) <= 3000

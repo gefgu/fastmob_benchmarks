@@ -45,6 +45,7 @@ done
 case "$DATA_DIR" in /*) ;; *) DATA_DIR="$PWD/$DATA_DIR" ;; esac
 RAW_DIR="$DATA_DIR/raw"
 export FASTMOB_BENCH_DATA="$DATA_DIR"
+export PYTHONUNBUFFERED=1
 
 [ -f "$MANIFEST" ] || die "manifest not found: $MANIFEST"
 command -v curl >/dev/null || die "curl is required"
@@ -100,7 +101,9 @@ Refusing to overwrite it. Move or delete the file yourself if you want it re-dow
 
   mkdir -p "$RAW_DIR"
   echo "[download] $name: $url"
-  curl -fL --retry 3 --retry-delay 5 -o "$dest.part" "$url" || { rm -f "$dest.part"; die "download failed for $url"; }
+  local progress=(-sS)
+  if [ -t 2 ]; then progress=(--progress-bar); fi
+  curl -fL "${progress[@]}" --retry 3 --retry-delay 5 -o "$dest.part" "$url" || { rm -f "$dest.part"; die "download failed for $url"; }
   actual="$(sha256_of "$dest.part")"
   if [ "$actual" != "$expected" ]; then
     rm -f "$dest.part"

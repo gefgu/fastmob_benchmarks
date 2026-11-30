@@ -13,8 +13,8 @@ tiers -- see `benchmarks/preprocessing/run_table_benchmarks.py`'s `GEOLIFE_FILE`
 by the C++ drivers, never used in a computation).
 
 `brightkite.csv`: a small correctness slice (440 rows) of `data/brightkite_sorted_4M.csv`:
-the first 8 users (ascending id) with between 30 and 500 check-ins, each truncated to
-their first 60 rows, with `row_index` the 0-based position inside the user's
+the first 8 users (ascending id) with between 30 and 500 check-ins (after dropping repeated
+(user, timestamp) rows), each truncated to their first 60 rows, with `row_index` the 0-based position inside the user's
 chronologically sorted trajectory. This reproduces the file that used to be committed
 byte for byte (users 5, 8, 9, 20, 22, 28, 32, 33).
 
@@ -71,6 +71,8 @@ def build_geolife(source: Path, out_path: Path) -> int:
 def build_brightkite(source: Path, out_path: Path) -> int:
     print(f"Reading {source}...")
     df = pd.read_csv(source, usecols=["user", "check-in_time", "latitude", "longitude"])
+    # trajectories need strictly increasing time: keep one row per (user, timestamp)
+    df = df.drop_duplicates(subset=["user", "check-in_time"], keep="first")
     counts = df["user"].value_counts()
     eligible = sorted(counts[(counts >= BRIGHTKITE_MIN_ROWS) & (counts <= BRIGHTKITE_MAX_ROWS)].index)[:BRIGHTKITE_USERS]
     picked = df[df["user"].isin(eligible)].sort_values("user", kind="mergesort")
