@@ -8,7 +8,7 @@ mobility libraries compare in runtime and peak memory on the same operations and
 re-run the comparison on their own hardware.
 
 fastmob is developed by the same author. This repository therefore publishes the full protocol
-([METHODOLOGY.md](METHODOLOGY.md)), pins every library version, and ships the code instead of numbers, so that a
+([METHODOLOGY.md](METHODOLOGY.md)), pins every Python library version (see "Reproducibility" below), and ships the code instead of numbers, so that a
 third party can check or replace any result. It is not an independent evaluation, and it is not a general survey of
 mobility software (see [docs/related-work.md](docs/related-work.md) for the libraries considered).
 
@@ -18,7 +18,7 @@ Mobility libraries expose overlapping operations (jump lengths, radius of gyrati
 OD matrices, ...) but differ in data model, parallelism and memory behaviour, so published speed claims are rarely
 comparable. The usual pitfalls are timing a function on already-sorted input for one library and shuffled input for
 another, mixing import and load time into the measurement, reporting a minimum, or reading memory from a tool that
-does not see native allocators. This repository fixes one protocol for all of them: a fresh child process per case,
+does not see native allocators. This repository fixes one protocol for all of them (except where METHODOLOGY.md lists a deviation): a fresh child process per case,
 untimed warm-up, mean of N timed iterations on fresh input copies, peak resident memory from a separate pass using
 the kernel high-water mark, genuinely different on-disk row order for "Indexed" versus "Presorted", output digests to
 catch disagreeing results, and full provenance in every result file.
@@ -95,7 +95,7 @@ failure instead of aborting.
 | MoveTK (C++ baselines: outliers, simplify, preprocessing, jump lengths) | conda-forge toolchain or system C++17, CMake, Boost, GSL, GeographicLib | `scripts/setup_movetk.sh --help`, [movetk/README.md](movetk/README.md) |
 | SparkMobility vs fastmob on GeoLife | Java 11, pinned GitHub checkout, Scala JAR | [benchmarks/environments/sparkmobility.README.md](benchmarks/environments/sparkmobility.README.md) |
 | Network routing (OSRM, stplanr) | Docker, R, OSM extracts you cut yourself | [benchmarks/network/README.md](benchmarks/network/README.md) |
-| YJMob100K suites (motifs, mobility_laws, social_recast) | manual download and manual conversion of the dataset | `scripts/data_manifest.json` (entry `yjmob100k`) |
+| YJMob100K suites (motifs, mobility_laws, social_recast, stvd_emd) | manual download and manual conversion of the dataset | `scripts/data_manifest.json` (entry `yjmob100k`) |
 | Radius of gyration at about 30 GB (fastmob vs PySpark) | about 30 GB disk, Java, PySpark | [benchmarks/radius_of_gyration_30gb/README.md](benchmarks/radius_of_gyration_30gb/README.md) |
 
 ## Reproducibility: what is pinned and what is not

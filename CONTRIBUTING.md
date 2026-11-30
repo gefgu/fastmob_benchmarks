@@ -39,8 +39,9 @@ fastmob process at a time on the machine.
    `lib.upper()`. Never hard-code interpreter paths in a runner.
 3. **Runner wiring.** Add the library name to the suite's `LIBRARIES`, and write an adapter that returns
    `(callable, kwargs, input_value)` from the shared raw frame. In `benchmarks/measures/run_table_benchmarks.py` that is
-   a `<lib>_callable_for_spec` function registered in `LIBRARY_DISPATCH`, with the measures it supports listed in a
-   `<LIB>_MEASURES` set that `comparison_libraries()` reads. In `benchmarks/preprocessing/run_table_benchmarks.py`
+   a `<lib>_callable_for_spec` function registered in `LIBRARY_DISPATCH`, a `<LIB>_MEASURES` set naming the measures it
+   supports, and an `if name in <LIB>_MEASURES: libs.append(...)` branch in `comparison_libraries()`. Nothing is
+   auto-discovered; all three places must be edited. In `benchmarks/preprocessing/run_table_benchmarks.py`
    availability is derived from the spec table (`BenchmarkSpec`, `comparison_libraries()`): add the field for the new
    library to the spec and fill it only for operations with a real analogue.
 4. **Fairness.** The library gets the same file and the same row order as fastmob (METHODOLOGY.md, section 2) and no
@@ -77,6 +78,15 @@ parquet/CSV fixtures and results that embed records). Add sources to `scripts/da
 and licence note, and generate derived files locally. Test fixtures are synthetic and generated in code. Do not paste
 third-party documentation or API listings into the repository. Contributions are accepted under the MIT licence of
 this repository.
+
+## Release checklist
+
+1. Update `date-released` in `CITATION.cff`.
+2. Add ORCID and affiliation to `CITATION.cff` and to the creators in `.zenodo.json` (JSON cannot hold comments, so
+   this is a manual step).
+3. Tag `v1.0.0` (or the new version) and push the tag.
+4. Enable the Zenodo-GitHub integration for the repository; the release then archives automatically.
+5. Add the resulting DOI to `CITATION.cff` and the README.
 
 ## Commits, issues and pull requests
 

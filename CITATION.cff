@@ -3,7 +3,7 @@ message: "If you use this benchmark protocol or harness, please cite it using th
 title: "fastmob_benchmarks: benchmark protocol and harness for comparing fastmob with other mobility-analysis libraries"
 type: software
 version: 1.0.0
-date-released: "2026-11-30"
+date-released: "2026-11-30"  # TODO: set at release (tag) time
 authors:
   - family-names: Santos
     given-names: "Gustavo H."

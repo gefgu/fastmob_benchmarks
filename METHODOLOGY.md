@@ -45,7 +45,8 @@ file (loading happens before the first timed call).
 
 **Input reuse.** The comparison harnesses (`preprocessing`, `measures`) and the engine suites copy the input per call.
 Harnesses whose input is captured in a closure or is a previous stage's output (`mobility_laws`, `motifs` above 10M rows,
-`social_recast`, `stvd_emd`, `trajectory_hierarchy`, `next_location`) reuse it because the operations are pure functions
+`social_recast`, `stvd_emd`, `trajectory_hierarchy`, `next_location`, and `evaluation`'s fastmob CPC cases, whose table
+wrappers do not survive `copy.deepcopy`) reuse it because the operations are pure functions
 of it (and a copy would not fit in RAM at 100M rows); the result records `fresh_input_per_call: false`.
 **Cold single-call cases** (`network`: Overture fetch, graph build, one-shot queries) have no warm-up: the first call is
 both the first timed sample and the memory-measured call (`cold_single_call: true`).
@@ -186,7 +187,7 @@ detection). How each one drives the measurement:
 | Harness | Mechanism |
 |---|---|
 | `preprocessing`, `measures` | Own child per case: `common_measure.time_calls` (timing pass, fresh input copy per call) then `measure_peak_rss` (memory pass); both orders for every library; tables per order |
-| `mobility_laws`, `motifs`, `social_recast`, `evaluation` | `common_runner.two_pass`; input reused where noted in section 3 (`motifs` copies up to 10M rows) |
+| `mobility_laws`, `motifs`, `social_recast`, `evaluation` | `common_runner.two_pass`; input reused where noted in section 3 (`motifs` copies up to 10M rows; `evaluation` copies per call except fastmob's three CPC cases) |
 | `sparkmobility` | Own child modes (`run`, `memory`, `stage`); fastmob side `measure_peak_rss`, Spark side `measure_tree_peak_rss`; state reset between iterations |
 | `network` | Cold single call per case, time and peak RSS from the same call (`measure_peak_rss`); stplanr/OSRM rows whole-process |
 | `generative_models`, `privacy` | Engines call `common_measure.timed_rounds` / `memory_rounds` (copy per call, one warm-up, one measured memory call); `generative_models` also uses `measure_peak_rss` for next-location |

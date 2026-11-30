@@ -26,7 +26,7 @@ Orders: "Indexed" = genuinely unsorted input, "Presorted" = sorted input plus th
 | `trajectory_hierarchy` | positionfixes to staypoints, triplegs, trips, tours (per stage) | `benchmarks/trajectory_hierarchy/run_suite.sh` | fastmob, trackintel | none | GeoLife tiers (full tier) |
 | `next_location` | Order-k Markov next-location fit/predict (per stage) | `benchmarks/next_location/run_suite.sh` | fastmob, HuMobi | none | Brightkite user tiers (full tier); YJMob tiers optional |
 | `jump_lengths` (Python libraries) | jump lengths | measured by `measures --names jump_lengths` | see `measures` | see `measures` | Brightkite |
-| `*/movetk_cpp` | MoveTK C++ drivers: `outliers`, `simplify`, `preprocessing`, `jump_lengths` | `benchmarks/<name>/movetk_cpp/run_benchmarks.py` | MoveTK vs fastmob rows of the Python suites | none | MoveTK inputs from `prepare_data.py` (full tier; outliers also quick tier) |
+| `*/movetk_cpp` | MoveTK C++ drivers: `outliers`, `simplify`, `preprocessing`, `jump_lengths` | `benchmarks/<name>/movetk_cpp/run_benchmarks.py` | MoveTK vs fastmob rows of the Python suites | none | MoveTK inputs from each driver's `prepare_data.py` (`jump_lengths` uses `benchmarks/jump_lengths/prepare_data.py`; full tier, outliers also quick tier) |
 | `stvd_emd` | `build_stvd` and `stvd_emd` before/after regression | `benchmarks/stvd_emd/run_yjmob_benchmark.py` | fastmob only (two builds) | none | YJMob100K (manual) |
 | `radius_of_gyration_30gb` | Out-of-core radius of gyration, about 30 GB | scripts in `benchmarks/radius_of_gyration_30gb/` | fastmob (eager, lazy) vs PySpark | none | synthetic scale-up of GeoLife |
 
@@ -75,5 +75,8 @@ are reachable at the git tag `pre-protocol-archive`.
 - POI / event integration.
 - Profile-classification k-means.
 - Density-EPR profiling workload.
+- Network routes / OD-flow benchmark on a synthetic grid.
+- Social-recast parallel-speed and full-YJMob100K-parquet variants (the current `social_recast` suite remains).
+- Markov-diary sweeps over number of agents and diary length (`markov_diary` itself remains in `generative_models`).
 - Model statistical-baseline and parity (correctness) checks; speed of the models remains in `generative_models`.
 - The shell pipelines of the old per-host campaign drivers and the memray/samply/scalene profiling scripts.
