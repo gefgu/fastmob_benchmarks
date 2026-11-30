@@ -27,12 +27,13 @@ REPO_ROOT = HERE.parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import process_bench  # noqa: E402
 
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = common_datasets.DATA_DIR
 SIZES = ("1k", "10k", "100k", "1M", "4M")
 TIMEOUT_S = 900
 

@@ -34,7 +34,6 @@ import json
 import os
 import platform
 import re
-import subprocess
 from pathlib import Path
 from typing import Any
 import sys
@@ -50,6 +49,7 @@ if str(REPO_ROOT) not in sys.path:
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import process_bench  # noqa: E402
+from benchmarks._common.sysinfo import cpu_slug, detect_cpu_info  # noqa: E402
 
 FASTMOB_PYTHON = common_env.resolve_python("fastmob") or Path("python3")
 ITERATIONS = process_bench.DEFAULT_ITERATIONS
@@ -99,31 +99,6 @@ def parse_max_rss_kb(text: str) -> int:
     if not match:
         raise ValueError(f"could not find max RSS in:\n{text}")
     return int(match.group(1))
-
-
-def detect_cpu_info() -> dict[str, Any]:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return {"model": platform.machine() or "unknown", "cores": os.cpu_count() or 1}
-    model = ""
-    for line in text.splitlines():
-        if re.match(r"model name\s*:", line, re.IGNORECASE):
-            model = line.split(":", 1)[1].strip()
-            break
-    if not model:
-        model = platform.machine() or "unknown"
-    cores = text.count("\nprocessor\t:") + (1 if text.startswith("processor\t:") else 0) or (os.cpu_count() or 1)
-    return {"model": model, "cores": cores}
-
-
-def cpu_slug(cpu_info: dict[str, Any]) -> str:
-    normalized = re.sub(r"\(R\)|\(TM\)|\(C\)", "", cpu_info["model"], flags=re.IGNORECASE)
-    normalized = re.sub(r"@\s*[\d.]+\s*GHz", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"\b(cpu|processor|\d+-core)\b", "", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"[^a-zA-Z0-9]+", "_", normalized).strip("_").lower()
-    normalized = re.sub(r"_+", "_", normalized)[:40]
-    return f"{normalized}_{cpu_info['cores']}c"
 
 
 def bench_case(label: str, cmd: list[str]) -> dict[str, Any]:
