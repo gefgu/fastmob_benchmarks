@@ -1,25 +1,24 @@
 """Standalone privacy attack speed benchmark suite.
 
-Run from the repository root, for example:
+Engine behind ``benchmarks/privacy/run_table_benchmarks.py`` (one invocation per library/profile/order). Run from the
+repository root, for example:
 
     python benchmarks/privacy/speed_suite.py --library fastmob --backend both
     python benchmarks/privacy/speed_suite.py --library skmob
+
+Without ``--data-path`` the suite writes its built-in 23-row privacy toy (the scikit-mobility documentation example,
+embedded below) next to the results and repeats it ``--repeat-dataset`` times. Timing and memory come from
+``benchmarks/_common/measure.py`` (METHODOLOGY.md).
 """
 
 from __future__ import annotations
 
 import argparse
-import contextlib
 import functools
-import gc
 import importlib
 import inspect
-import json
-import os
 import platform
 import sys
-import tempfile
-import time
 import warnings
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -27,15 +26,50 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from benchmarks.sorted_input_cache import DEFAULT_INPUT_CACHE_DIR, load_or_create_sorted_input
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA_PATH = REPO_ROOT / "scikit-mobility" / "examples" / "privacy_toy.csv"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-_BENCHMARK_DIR = Path(__file__).resolve().parents[1]
-if str(_BENCHMARK_DIR) not in sys.path:
-    sys.path.insert(0, str(_BENCHMARK_DIR))
-from benchmark_env import detect_cpu_info, get_default_output_dir
+from benchmarks._common import measure as common_measure  # noqa: E402
+from benchmarks._common.measure import summarize_times  # noqa: E402
+from benchmarks._common.output import write_json  # noqa: E402,F401  (re-exported for callers/tests)
+from benchmarks._common.sysinfo import build_env_slug, detect_cpu_info  # noqa: E402
+
+# scikit-mobility's documentation privacy example (lat, lng, datetime, uid): 7 users, 4 distinct locations.
+PRIVACY_TOY_ROWS: tuple[tuple[float, float, str, int], ...] = (
+    (43.84303954236476, 10.50794772744024, "2011-02-03 08:34:04", 1),
+    (43.54427269310719, 10.326215148015562, "2011-02-03 09:34:04", 1),
+    (43.70853629348979, 10.403622219552247, "2011-02-03 10:34:04", 1),
+    (43.779240229877395, 11.246226433781318, "2011-02-04 10:34:04", 1),
+    (43.84303954236476, 10.50794772744024, "2011-02-03 08:34:04", 2),
+    (43.70853629348979, 10.403622219552247, "2011-02-03 09:34:04", 2),
+    (43.84303954236476, 10.50794772744024, "2011-02-04 10:34:04", 2),
+    (43.54427269310719, 10.326215148015562, "2011-02-04 11:34:04", 2),
+    (43.54427269310719, 10.326215148015562, "2011-02-03 08:34:04", 3),
+    (43.70853629348979, 10.403622219552247, "2011-02-03 09:34:04", 3),
+    (43.84303954236476, 10.50794772744024, "2011-02-04 10:34:04", 3),
+    (43.779240229877395, 11.246226433781318, "2011-02-04 11:34:04", 3),
+    (43.70853629348979, 10.403622219552247, "2011-02-04 10:34:04", 4),
+    (43.54427269310719, 10.326215148015562, "2011-02-04 11:34:04", 4),
+    (43.779240229877395, 11.246226433781318, "2011-02-04 12:34:04", 4),
+    (43.70853629348979, 10.403622219552247, "2011-02-04 10:34:04", 5),
+    (43.779240229877395, 11.246226433781318, "2011-02-04 11:34:04", 5),
+    (43.84303954236476, 10.50794772744024, "2011-02-05 12:34:04", 5),
+    (43.84303954236476, 10.50794772744024, "2011-02-04 10:34:04", 6),
+    (43.54427269310719, 10.326215148015562, "2011-02-04 11:34:04", 6),
+    (43.84303954236476, 10.50794772744024, "2011-02-04 10:34:04", 7),
+    (43.84303954236476, 10.50794772744024, "2011-02-04 11:34:04", 7),
+    (43.779240229877395, 11.246226433781318, "2011-02-05 12:34:04", 7),
+)
+
+
+def write_builtin_privacy_toy(path: Path) -> Path:
+    """Write the embedded toy as a CSV (``lat,lng,datetime,uid``); needs no tracked fixture or network."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["lat,lng,datetime,uid"] + [f"{lat!r},{lng!r},{stamp},{uid}" for lat, lng, stamp, uid in PRIVACY_TOY_ROWS]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 @dataclass(frozen=True)
@@ -61,12 +95,6 @@ PRIVACY_H3_RESOLUTION = 12
 
 class SkippedAttack(Exception):
     """Raised when an attack cannot be benchmarked in the selected library."""
-
-
-def summarize_times(times: list[float]) -> dict[str, float | None]:
-    if not times:
-        return {"average_seconds": None, "minimum_seconds": None}
-    return {"average_seconds": sum(times) / len(times), "minimum_seconds": min(times)}
 
 
 def summarize_memory(peak_memory_mb: list[float]) -> dict[str, float | None]:
@@ -99,12 +127,6 @@ def build_output_path(
     else:
         filename = f"skmob_privacy_{profile}_{order_part}{timing_mode}.json"
     return output_dir / filename
-
-
-def write_json(payload: dict[str, Any], output_path: Path) -> Path:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return output_path
 
 
 def positive_int(value: str) -> int:
@@ -214,7 +236,7 @@ def run_timed_call(
     sleep_seconds: float,
 ) -> dict[str, Any]:
     """Protocol timing (METHODOLOGY.md section 3): warm-up, N rounds, fresh input per call, mean reported."""
-    return _common_measure().timed_rounds(
+    return common_measure.timed_rounds(
         lambda value: call_benchmark_func(func, value, kwargs), make_input, iterations=iterations, sleep_seconds=sleep_seconds
     )
 
@@ -228,21 +250,9 @@ def run_memory_call(
     sleep_seconds: float,
 ) -> dict[str, Any]:
     """Protocol memory (METHODOLOGY.md section 4): one call, peak-RSS increase. ``iterations`` is ignored on purpose."""
-    return _common_measure().memory_rounds(
+    return common_measure.memory_rounds(
         lambda value: call_benchmark_func(func, value, kwargs), make_input, sleep_seconds=sleep_seconds
     )
-
-
-def _common_measure() -> Any:
-    import sys
-    from pathlib import Path
-
-    root = str(Path(__file__).resolve().parents[1])
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    from benchmarks._common import measure
-
-    return measure
 
 
 def run_profiled_call(
@@ -388,8 +398,6 @@ def build_metadata(
     input_type: str,
     timing_mode: str,
     backend: str | None,
-    input_cache_path: Path | None = None,
-    input_cache_status: str = "not_applicable",
 ) -> dict[str, Any]:
     cpu = detect_cpu_info()
     return {
@@ -410,43 +418,25 @@ def build_metadata(
         "sleep_seconds": args.sleep_seconds,
         "repeat_dataset": args.repeat_dataset,
         "input_order": args.input_order,
-        "input_cache_path": None if input_cache_path is None else str(input_cache_path),
-        "input_cache_status": input_cache_status,
         "h3_resolution": PRIVACY_H3_RESOLUTION,
         **({"memory_method": "vmhwm_reset"} if args.profile == "memory" else {}),
     }
 
 
-def load_privacy_toy_for_order(
-    *,
-    data_path: Path,
-    backend: str,
-    input_order: str,
-    input_cache_dir: Path,
-    repeat_dataset: int,
-) -> tuple[Any, Path | None, str]:
-    if input_order == "raw":
-        if backend == "polars":
-            return load_privacy_toy_polars(data_path, repeat_dataset), None, "not_applicable"
-        return repeat_privacy_toy_pandas(load_privacy_toy_pandas(data_path), repeat_dataset), None, "not_applicable"
+def stable_sort_by_user_time(df: Any) -> Any:
+    """Presorted input: rows ordered by (uid, datetime), ties kept in their original order."""
+    if type(df).__module__.startswith("polars"):
+        return df.with_row_index("__row__").sort("uid", "datetime", "__row__").drop("__row__")
+    return df.sort_values(["uid", "datetime"], kind="mergesort").reset_index(drop=True)
 
-    sorted_input = load_or_create_sorted_input(
-        cache_dir=input_cache_dir,
-        suite="privacy",
-        backend=backend,
-        data_path=data_path,
-        load_raw=(
-            lambda: (
-                load_privacy_toy_polars(data_path, repeat_dataset)
-                if backend == "polars"
-                else repeat_privacy_toy_pandas(load_privacy_toy_pandas(data_path), repeat_dataset)
-            )
-        ),
-        uid_col="uid",
-        datetime_col="datetime",
-        repeat_factor=repeat_dataset,
-    )
-    return sorted_input.data, sorted_input.path, sorted_input.status
+
+def load_privacy_toy_for_order(*, data_path: Path, backend: str, input_order: str, repeat_dataset: int) -> Any:
+    """``raw`` = the repeated toy as read; ``sorted`` = the same rows stably sorted by (uid, datetime)."""
+    if backend == "polars":
+        df = load_privacy_toy_polars(data_path, repeat_dataset)
+    else:
+        df = repeat_privacy_toy_pandas(load_privacy_toy_pandas(data_path), repeat_dataset)
+    return df if input_order == "raw" else stable_sort_by_user_time(df)
 
 
 def run_suite(args: argparse.Namespace, *, backend: str | None = None) -> dict[str, Any]:
@@ -463,12 +453,8 @@ def run_suite(args: argparse.Namespace, *, backend: str | None = None) -> dict[s
         else:
             input_type = "polars.DataFrame"
         print(f"Loading {args.input_order} privacy toy into {selected_backend} from {data_path}...")
-        df, input_cache_path, input_cache_status = load_privacy_toy_for_order(
-            data_path=data_path,
-            backend=selected_backend,
-            input_order=args.input_order,
-            input_cache_dir=Path(args.input_cache_dir),
-            repeat_dataset=args.repeat_dataset,
+        df = load_privacy_toy_for_order(
+            data_path=data_path, backend=selected_backend, input_order=args.input_order, repeat_dataset=args.repeat_dataset
         )
         df = canonicalize_privacy_h3_cells(df)
         metadata = build_metadata(
@@ -476,8 +462,6 @@ def run_suite(args: argparse.Namespace, *, backend: str | None = None) -> dict[s
             input_type=input_type,
             timing_mode="measure_only",
             backend=selected_backend,
-            input_cache_path=input_cache_path,
-            input_cache_status=input_cache_status,
         )
         return {
             "metadata": metadata,
@@ -493,12 +477,8 @@ def run_suite(args: argparse.Namespace, *, backend: str | None = None) -> dict[s
         }
 
     print(f"Loading {args.input_order} privacy toy into pandas from {data_path}...")
-    raw_df, input_cache_path, input_cache_status = load_privacy_toy_for_order(
-        data_path=data_path,
-        backend="pandas",
-        input_order=args.input_order,
-        input_cache_dir=Path(args.input_cache_dir),
-        repeat_dataset=args.repeat_dataset,
+    raw_df = load_privacy_toy_for_order(
+        data_path=data_path, backend="pandas", input_order=args.input_order, repeat_dataset=args.repeat_dataset
     )
     raw_df = canonicalize_privacy_h3_cells(raw_df)
     try:
@@ -511,8 +491,6 @@ def run_suite(args: argparse.Namespace, *, backend: str | None = None) -> dict[s
         input_type="skmob.TrajDataFrame",
         timing_mode=args.timing_mode,
         backend=None,
-        input_cache_path=input_cache_path,
-        input_cache_status=input_cache_status,
     )
     return {
         "metadata": metadata,
@@ -550,7 +528,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--profile", choices=["speed", "memory"], default="speed")
     parser.add_argument("--timing-mode", choices=["prebuilt_tdf", "workflow_tdf"], default="prebuilt_tdf")
     parser.add_argument("--input-order", choices=["raw", "sorted", "both"], default="raw")
-    parser.add_argument("--input-cache-dir", type=Path, default=DEFAULT_INPUT_CACHE_DIR)
     parser.add_argument("--iterations", type=positive_int, default=5)
     parser.add_argument("--sleep", dest="sleep_seconds", type=nonnegative_float, default=0.5)
     parser.add_argument(
@@ -560,15 +537,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Repeat the privacy toy dataset this many times, forcing unique user ids for each repeat.",
     )
     parser.add_argument("--output-dir", type=Path, default=None)
-    parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
+    parser.add_argument("--data-path", type=Path, default=None, help="Privacy CSV (lat,lng,datetime,uid); default: the built-in toy.")
     args = parser.parse_args(argv)
     if args.output_dir is None:
-        args.output_dir = get_default_output_dir()
+        args.output_dir = Path(__file__).resolve().parent / "results" / build_env_slug(library=args.library)
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.data_path is None:
+        args.data_path = write_builtin_privacy_toy(Path(args.output_dir) / "inputs" / "privacy_toy.csv")
     for input_order in concrete_input_orders(args):
         order_args = argparse.Namespace(**vars(args))
         order_args.input_order = input_order

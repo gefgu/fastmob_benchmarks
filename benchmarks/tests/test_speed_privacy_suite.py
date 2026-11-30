@@ -230,8 +230,6 @@ def test_fastmob_sorted_smoke_with_tiny_pandas_dataframe(monkeypatch, tmp_path: 
             "pandas",
             "--input-order",
             "sorted",
-            "--input-cache-dir",
-            str(tmp_path / "cache"),
             "--iterations",
             "1",
             "--sleep",
@@ -245,7 +243,6 @@ def test_fastmob_sorted_smoke_with_tiny_pandas_dataframe(monkeypatch, tmp_path: 
     payload = suite.run_suite(args, backend="pandas")
 
     assert payload["metadata"]["input_order"] == "sorted"
-    assert payload["metadata"]["input_cache_status"] == "created"
     assert payload["results"][0]["metrics"]["location_kl2"]["status"] == "ok"
 
 
@@ -300,3 +297,61 @@ def _tiny_privacy_df():
             "uid": [1, 1, 2, 2],
         }
     )
+
+
+def test_builtin_privacy_toy_is_written_and_loadable(tmp_path: Path):
+    pd = pytest.importorskip("pandas")
+    path = suite.write_builtin_privacy_toy(tmp_path / "inputs" / "privacy_toy.csv")
+
+    df = suite.load_privacy_toy_pandas(path)
+
+    assert list(df.columns) == ["lat", "lng", "datetime", "uid"]
+    assert len(df) == 23 and df["uid"].nunique() == 7
+    assert pd.api.types.is_datetime64_any_dtype(df["datetime"])
+    assert len(suite.repeat_privacy_toy_pandas(df, 3)) == 69
+
+
+def test_sorted_order_is_a_stable_sort_by_user_and_time():
+    pd = pytest.importorskip("pandas")
+    shuffled = pd.DataFrame(
+        {"uid": [2, 1, 2, 1], "datetime": pd.to_datetime(["2020-01-02", "2020-01-02", "2020-01-01", "2020-01-01"]),
+         "lat": [1.0, 2.0, 3.0, 4.0], "lng": [0.0] * 4}
+    )
+
+    result = suite.stable_sort_by_user_time(shuffled)
+
+    assert result["lat"].tolist() == [4.0, 2.0, 3.0, 1.0]
+
+
+def test_main_without_data_path_uses_builtin_toy_end_to_end(tmp_path: Path):
+    """Real fastmob run on the built-in toy, one attack, one iteration (skipped where fastmob/h3 are missing)."""
+    pytest.importorskip("fastmob")
+    pytest.importorskip("h3")
+    pytest.importorskip("pandas")
+    code = suite.main(
+        ["--library", "fastmob", "--backend", "pandas", "--iterations", "1", "--sleep", "0",
+         "--repeat-dataset", "2", "--output-dir", str(tmp_path)]
+    )
+    assert code == 0
+    payload = json.loads((tmp_path / "fastmob_privacy_speed_pandas.json").read_text(encoding="utf-8"))
+    assert payload["results"][0]["rows"] == 46
+    assert payload["results"][0]["metrics"]["location_kl2"]["status"] == "ok"
+    assert (tmp_path / "inputs" / "privacy_toy.csv").is_file()
+
+
+def test_runner_renders_tables_from_result_files(tmp_path: Path):
+    from benchmarks.privacy import run_table_benchmarks as runner
+
+    def write(library, backend, seconds):
+        path = tmp_path / runner.result_name(library, "speed", "raw", backend)
+        metrics = {a: {"status": "ok", "average_seconds": seconds} for a in runner.ATTACKS}
+        path.write_text(json.dumps({"results": [{"metrics": metrics}]}), encoding="utf-8")
+
+    write("skmob", None, 2.0)
+    write("fastmob", "pandas", 0.5)
+    write("fastmob", "polars", 0.25)
+    runner.render_order(tmp_path, tmp_path / "tables", "raw", "indexed")
+
+    csv_text = (tmp_path / "tables" / "privacy_comparison_table.csv").read_text(encoding="utf-8")
+    assert "location_kl2,2.0000,0.5000,0.2500,8.0x" in csv_text
+    assert (tmp_path / "tables" / "privacy_comparison_table.tex").read_text(encoding="utf-8").count("kl2") >= 1

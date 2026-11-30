@@ -1,21 +1,19 @@
 """Run Fastmob privacy benchmarks and render indexed/presorted comparison tables.
 
-The measurement implementation is deliberately the privacy speed suite from the
-sibling Fastmob repository.  This keeps the attack registry, input construction,
-and scikit-mobility comparison semantics identical to Fastmob's own benchmarks.
-This wrapper runs the suite in its respective virtual environments and renders
-the speed result files into one CSV/LaTeX table per input path (indexed and
-presorted). Memory is measured separately (Memray) but omitted from the
-tables since it is uniformly low across every attack, backend, and input.
+The measurement engine is ``speed_suite.py`` in this directory (attack registry, input construction, and the
+scikit-mobility comparison). This wrapper runs it once per library/backend/profile/input order in each library's own
+virtual environment and renders the speed result files into one CSV/LaTeX table per input path (indexed and
+presorted). Memory (separate single-call pass, METHODOLOGY.md section 4) is written to the result JSONs but omitted
+from the tables.
+
+Without ``--data-path`` the engine uses its built-in 23-row privacy toy (the scikit-mobility documentation example),
+repeated ``--repeat-dataset`` times; no fixture or sibling checkout is needed.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
-import os
-import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -27,9 +25,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from benchmarks._common import env as common_env  # noqa: E402
+from benchmarks._common import fmt as common_fmt  # noqa: E402
+from benchmarks._common import output as common_output  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
 
-DEFAULT_FASTMOB_ROOT = REPO_ROOT  # this repo hosts the privacy speed suite and reference fixtures
+SUITE = Path(__file__).resolve().parent / "speed_suite.py"
 ATTACKS = (
     "location_kl2",
     "location_sequence_kl2",
@@ -40,10 +40,6 @@ ATTACKS = (
     "location_proportion_kl2",
     "home_work",
 )
-
-
-def tex_escape(value: object) -> str:
-    return str(value).replace("\\", r"\textbackslash{}").replace("_", r"\_").replace("%", r"\%").replace("&", r"\&")
 
 
 def host_output_dir(threads: str = "default") -> Path:
@@ -64,32 +60,8 @@ def result_name(library: str, profile: str, order: str, backend: str | None = No
     return f"skmob_privacy_{profile}_{order_part}prebuilt_tdf.json"
 
 
-def resolve_data_path(args: argparse.Namespace, fastmob_python: Path) -> Path:
-    if args.data_path is not None:
-        if not args.data_path.is_file():
-            raise SystemExit(f"Privacy dataset not found: {args.data_path}")
-        return args.data_path
-    legacy_csv = args.fastmob_root / "scikit-mobility" / "examples" / "privacy_toy.csv"
-    if legacy_csv.is_file():
-        return legacy_csv
-    source_parquet = args.fastmob_root / "tests" / "shared" / "skmob_reference" / "privacy_toy" / "input.parquet"
-    if not source_parquet.is_file():
-        raise SystemExit(f"Privacy dataset not found: {legacy_csv} or {source_parquet}")
-    generated_csv = args.output_dir / "inputs" / "privacy_toy.csv"
-    generated_csv.parent.mkdir(parents=True, exist_ok=True)
-    if not generated_csv.is_file() or generated_csv.stat().st_mtime < source_parquet.stat().st_mtime:
-        subprocess.run(
-            [str(fastmob_python), "-c", "import polars as p,sys;p.read_parquet(sys.argv[1]).write_csv(sys.argv[2])", str(source_parquet), str(generated_csv)],
-            check=True,
-        )
-    return generated_csv
-
-
 def run_suite(args: argparse.Namespace) -> None:
-    suite = args.fastmob_root / "benchmarks" / "privacy" / "speed_suite.py"
-    if not suite.is_file():
-        raise SystemExit(f"Fastmob privacy suite not found: {suite}")
-    fastmob_python = common_env.resolve_python("fastmob") or (args.fastmob_root / ".venv" / "bin" / "python")
+    fastmob_python = common_env.resolve_python("fastmob") or REPO_ROOT / ".venv" / "bin" / "python"
     skmob_python = args.skmob_venv / "bin" / "python"
     runs = (
         (fastmob_python, "fastmob", "pandas"),
@@ -108,18 +80,17 @@ def run_suite(args: argparse.Namespace) -> None:
                 if result_path.is_file():
                     print(f"Stale (older methodology), re-measuring: {result_path}", flush=True)
                 command = [
-                    str(python), str(suite), "--library", library, "--profile", profile,
+                    str(python), str(SUITE), "--library", library, "--profile", profile,
                     "--input-order", order, "--iterations", str(args.iterations),
                     "--sleep", str(args.sleep), "--repeat-dataset", str(args.repeat_dataset),
                     "--output-dir", str(args.output_dir),
-                    "--data-path", str(resolve_data_path(args, fastmob_python)),
                 ]
+                if args.data_path is not None:
+                    command.extend(["--data-path", str(args.data_path)])
                 if backend:
                     command.extend(["--backend", backend])
                 print("Running:", " ".join(command), flush=True)
-                environment = common_runner.child_env(None, args.threads)
-                environment["PYTHONPATH"] = f"{args.fastmob_root}{os.pathsep}{environment.get('PYTHONPATH', '')}"
-                subprocess.run(command, cwd=args.fastmob_root, env=environment, check=True)
+                subprocess.run(command, cwd=REPO_ROOT, env=common_runner.child_env(None, args.threads), check=True)
 
 
 def load_metrics(path: Path) -> dict[str, Any]:
@@ -133,10 +104,7 @@ def load_metrics(path: Path) -> dict[str, Any]:
 def speed_cell(speed: dict[str, Any] | None) -> str:
     if not speed or speed.get("status") != "ok":
         return "n/a"
-    average = speed.get("average_seconds")
-    if not isinstance(average, (float, int)):
-        return "n/a"
-    return f"{average:.4f}"
+    return common_fmt.fmt_seconds(speed.get("average_seconds"))
 
 
 def speedup(comparison: dict[str, Any] | None, candidates: list[dict[str, Any] | None]) -> str:
@@ -150,34 +118,24 @@ def speedup(comparison: dict[str, Any] | None, candidates: list[dict[str, Any] |
     return f"{reference / min(valid):.1f}x"
 
 
-def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
 def write_tex(path: Path, rows: list[dict[str, str]], input_label: str) -> None:
-    lines = [
-        r"\begin{table}[htbp]", r"\scriptsize", r"\centering",
-        rf"\caption{{Runtime benchmark for {input_label} privacy-attack inputs.}}",
-        rf"\label{{tab:privacy_comparison_{input_label}}}", r"\begin{tabular}{lllll}", r"\toprule",
-        r"\textbf{Attack} & \textbf{scikit-mobility avg s} & \textbf{Fastmob pandas avg s} & \textbf{Fastmob polars avg s} & \textbf{Fastmob speedup} \\", r"\midrule",
-    ]
-    for row in rows:
-        lines.append(" & ".join(tex_escape(row[key]) for key in row) + r" \\")
-    lines.extend([
-        r"\bottomrule", r"\end{tabular}", r"\begin{minipage}{\linewidth}", r"\vspace{1ex}",
-        rf"\footnotesize{{\textit{{Note:}} Each cell is the average profiler-free operation-only time across timed "
-        r"rounds after warm-up. \texttt{kl2} denotes an attacker background-knowledge length of 2 (the attacker "
-        rf"is assumed to know 2 of the target's location/time observations); \texttt{{home\_work}} has no "
-        rf"knowledge-length variant. This table uses Fastmob's {input_label} input path; scikit-mobility uses a "
-        r"prebuilt TrajDataFrame. Speedup is scikit-mobility's average time divided by the fastest successful "
-        r"Fastmob backend's average time. Peak memory, measured separately via Memray, was under 2\,MB for every "
-        r"attack / backend / input combination and is omitted from the table.}",
-        r"\end{minipage}", r"\end{table}", "",
-    ])
-    path.write_text("\n".join(lines), encoding="utf-8")
+    common_output.write_latex_table(
+        path,
+        caption=f"Runtime benchmark for {input_label} privacy-attack inputs.",
+        label=f"tab:privacy_comparison_{input_label}",
+        columns=[
+            ("attack", "Attack"),
+            ("skmob", "scikit-mobility avg s"),
+            ("fastmob_pandas", "Fastmob pandas avg s"),
+            ("fastmob_polars", "Fastmob polars avg s"),
+            ("speedup", "Fastmob speedup"),
+        ],
+        rows=rows,
+        note=(
+            "Mean seconds over timed rounds after one warm-up; kl2 = attacker knowledge length 2. "
+            "Speedup = scikit-mobility mean / fastest Fastmob backend mean."
+        ),
+    )
 
 
 def render_order(results_dir: Path, tables_dir: Path, order: str, input_label: str) -> None:
@@ -205,27 +163,25 @@ def render_order(results_dir: Path, tables_dir: Path, order: str, input_label: s
         )
     tables_dir.mkdir(parents=True, exist_ok=True)
     suffix = "" if order == "raw" else "_sorted"
-    write_csv(tables_dir / f"privacy_comparison{suffix}_table.csv", rows)
+    common_output.write_csv_rows(tables_dir / f"privacy_comparison{suffix}_table.csv", rows)
     write_tex(tables_dir / f"privacy_comparison{suffix}_table.tex", rows, input_label)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fastmob-root", type=Path, default=DEFAULT_FASTMOB_ROOT)
-    parser.add_argument("--skmob-venv", type=Path, default=Path(common_env.resolve_python("skmob") or DEFAULT_FASTMOB_ROOT / ".venv-skmob" / "bin" / "python").parents[1])
+    parser.add_argument("--skmob-venv", type=Path, default=Path(common_env.resolve_python("skmob") or REPO_ROOT / ".venv-skmob" / "bin" / "python").parents[1])
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--threads", choices=["default", "1"], default="default")
     parser.add_argument("--iterations", type=int, default=5)
     parser.add_argument("--sleep", type=float, default=0.5)
     parser.add_argument("--repeat-dataset", type=int, default=1000)
-    parser.add_argument("--data-path", type=Path, default=None, help="Privacy toy CSV; defaults to Fastmob's reference fixture.")
+    parser.add_argument("--data-path", type=Path, default=None, help="Privacy CSV (lat,lng,datetime,uid); default: the engine's built-in toy.")
     parser.add_argument("--tables-from", type=Path, default=None, help="Render existing result JSON without running benchmarks.")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    args.fastmob_root = args.fastmob_root.resolve()
     if args.output_dir is None:
         args.output_dir = host_output_dir(args.threads)
     args.skmob_venv = args.skmob_venv.resolve()
