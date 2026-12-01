@@ -175,7 +175,7 @@ cmd_quick() {
     local sizes size data_path tmp src
     tmp="$(mktemp -d)"
     # shellcheck disable=SC2064
-    trap "rm -rf '$tmp'" EXIT
+    trap "rm -rf $(printf '%q' "$tmp")" EXIT
     if [ "$synthetic" -eq 1 ]; then
         PYTHONPATH="$ROOT" "$PY" - "$tmp" <<'PYEOF'
 import sys
@@ -192,6 +192,7 @@ PYEOF
         src="${FASTMOB_BENCH_DATA:-$ROOT/data}/brightkite_sorted_1M.csv"
         [ -f "$src" ] || die "$src not found; run 'scripts/reproduce.sh data --quick' first (or use --synthetic)"
         ln -s "$src" "$tmp/brightkite_sorted_1M.csv"
+        export FASTMOB_BENCH_DATA="$tmp"  # checksum caches etc. go to the temp dir, never into data/
         sizes="10000 100000"  # strictly below 1M rows: Indexed = seeded shuffle of the head
         size=100000
     fi
@@ -214,7 +215,7 @@ PYEOF
     for lib in skmob movingpandas ptrail; do
         have_lib_env "$lib" && prep_libs+=("$lib")
     done
-    for lib in skmob movingpandas ptrail; do
+    for lib in skmob humobi movingpandas ptrail trackintel tracktable transbigdata pymove; do
         have_lib_env "$lib" && meas_libs+=("$lib")
     done
 
@@ -278,13 +279,19 @@ PYEOF
 
 cmd_tables() {
     wants_help "$@" && { usage_tables; return 0; }
-    local suites=("$@") list gov
+    local suites=() passthrough=() arg list gov
+    for arg in "$@"; do
+        case "$arg" in
+            --*|-*) passthrough+=("$arg") ;;   # e.g. --threads 1 / --dry-run are forwarded to run_campaign.sh
+            *) if [ ${#passthrough[@]} -gt 0 ] && [ "${passthrough[-1]}" = "--threads" ]; then passthrough+=("$arg"); else suites+=("$arg"); fi ;;
+        esac
+    done
     [ ${#suites[@]} -eq 0 ] && suites=(preprocessing measures)
     list="$(IFS=,; echo "${suites[*]}")"
     gov="$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unknown)"
     [ "$gov" = "performance" ] || echo "WARNING: CPU governor is '$gov', not 'performance' (results are recorded with it)." >&2
     echo "Full campaign (multi-hour): suites=$list" >&2
-    bash scripts/run_campaign.sh --suites "$list"
+    bash scripts/run_campaign.sh --suites "$list" ${passthrough[@]+"${passthrough[@]}"}
 }
 
 cmd_figures() {
