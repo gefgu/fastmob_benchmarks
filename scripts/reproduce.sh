@@ -165,7 +165,8 @@ cmd_quick() {
         shift
     done
     case "$out" in /*) ;; *) out="$CALLER_PWD/$out" ;; esac
-    out="$(cd "$(dirname "$out")" 2>/dev/null && pwd)/$(basename "$out")" || die "cannot resolve --out"
+    mkdir -p "$(dirname "$out")" || die "cannot create the parent of --out: $out"
+    out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
     case "$ROOT/" in "$out"/*) die "--out must not be the repository root or one of its parents: $out" ;; esac
     [ "$out" != "/" ] || die "--out must not be /"
 
