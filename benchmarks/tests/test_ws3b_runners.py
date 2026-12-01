@@ -88,7 +88,6 @@ def test_measures_indexed_order_shuffles_head_when_no_unsorted_slice_exists(tmp_
 
 
 def test_generative_models_suite_runs_fastmob_on_synthetic_inputs(tmp_path):
-    pytest.importorskip("fastmob.models")
     from benchmarks.generative_models import speed_suite
 
     out = tmp_path / "gen"

@@ -79,7 +79,7 @@ def test_write_json_serializes_payload(tmp_path: Path):
 
 
 def test_repeat_privacy_toy_offsets_user_ids():
-    pd = pytest.importorskip("pandas")
+    import pandas as pd
     df = pd.DataFrame(
         {
             "lat": [1.0, 2.0],
@@ -96,8 +96,7 @@ def test_repeat_privacy_toy_offsets_user_ids():
 
 
 def test_canonicalize_privacy_h3_cells_replaces_coordinates_with_centers():
-    pytest.importorskip("h3")
-    pd = pytest.importorskip("pandas")
+    import pandas as pd
     source = pd.DataFrame({"lat": [37.769377], "lng": [-122.388519]})
 
     result = suite.canonicalize_privacy_h3_cells(source)
@@ -174,8 +173,6 @@ def test_skmob_workflow_tdf_builds_inside_each_timed_run(monkeypatch):
 
 
 def test_fastmob_smoke_with_tiny_pandas_dataframe(monkeypatch, tmp_path: Path):
-    pytest.importorskip("fastmob")
-    pytest.importorskip("h3")
     tiny = _tiny_privacy_df()
     data_path = tmp_path / "privacy_toy.csv"
     data_path.write_text("placeholder", encoding="utf-8")
@@ -211,8 +208,6 @@ def test_fastmob_smoke_with_tiny_pandas_dataframe(monkeypatch, tmp_path: Path):
 
 
 def test_fastmob_sorted_smoke_with_tiny_pandas_dataframe(monkeypatch, tmp_path: Path):
-    pytest.importorskip("fastmob")
-    pytest.importorskip("h3")
     tiny = _tiny_privacy_df()
     data_path = tmp_path / "privacy_toy.csv"
     data_path.write_text("placeholder", encoding="utf-8")
@@ -288,7 +283,7 @@ def _install_fake_skmob(monkeypatch):
 
 
 def _tiny_privacy_df():
-    pd = pytest.importorskip("pandas")
+    import pandas as pd
     return pd.DataFrame(
         {
             "lat": [0.0, 0.0, 1.0, 1.0],
@@ -302,7 +297,7 @@ def _tiny_privacy_df():
 
 
 def test_builtin_privacy_toy_is_written_and_loadable(tmp_path: Path):
-    pd = pytest.importorskip("pandas")
+    import pandas as pd
     path = suite.write_builtin_privacy_toy(tmp_path / "inputs" / "privacy_toy.csv")
 
     df = suite.load_privacy_toy_pandas(path)
@@ -314,7 +309,7 @@ def test_builtin_privacy_toy_is_written_and_loadable(tmp_path: Path):
 
 
 def test_sorted_order_is_a_stable_sort_by_user_and_time():
-    pd = pytest.importorskip("pandas")
+    import pandas as pd
     shuffled = pd.DataFrame(
         {"uid": [2, 1, 2, 1], "datetime": pd.to_datetime(["2020-01-02", "2020-01-02", "2020-01-01", "2020-01-01"]),
          "lat": [1.0, 2.0, 3.0, 4.0], "lng": [0.0] * 4}
@@ -327,9 +322,6 @@ def test_sorted_order_is_a_stable_sort_by_user_and_time():
 
 def test_main_without_data_path_uses_builtin_toy_end_to_end(tmp_path: Path):
     """Real fastmob run on the built-in toy, one attack, one iteration (skipped where fastmob/h3 are missing)."""
-    pytest.importorskip("fastmob")
-    pytest.importorskip("h3")
-    pytest.importorskip("pandas")
     code = suite.main(
         ["--library", "fastmob", "--backend", "pandas", "--iterations", "1", "--sleep", "0",
          "--repeat-dataset", "2", "--output-dir", str(tmp_path)]
@@ -360,7 +352,6 @@ def test_runner_renders_tables_from_result_files(tmp_path: Path):
 
 
 def test_raw_and_sorted_orders_differ_but_hold_the_same_rows(tmp_path: Path):
-    pytest.importorskip("pandas")
     data = suite.write_builtin_privacy_toy(tmp_path / "toy.csv")
     kwargs = {"data_path": data, "backend": "pandas", "repeat_dataset": 5}
 

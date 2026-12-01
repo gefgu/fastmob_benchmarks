@@ -21,6 +21,9 @@ def test_schemas():
     assert list(yj.columns) == ["uid", "timestamp", "lat", "lon"]
     assert bk["user"].is_monotonic_increasing and gl["user"].is_monotonic_increasing
     assert gl["user"].iloc[0] == "000"
+    # the real YJMob parquet carries datetimes: runners add pl.duration(...) to it, which fails on epoch integers
+    assert pd.api.types.is_datetime64_any_dtype(yj["timestamp"])
+    assert yj.groupby("uid")["timestamp"].apply(lambda t: t.is_monotonic_increasing).all()
 
 
 def test_fixture_set_pairs_have_same_rows_in_different_order(synthetic_data_dir):

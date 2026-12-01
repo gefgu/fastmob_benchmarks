@@ -89,11 +89,11 @@ def geolife_like(n_users: int = 6, rows_per_user: int = 60, seed: int = 0) -> pd
 
 
 def yjmob_like(n_users: int = 8, rows_per_user: int = 50, seed: int = 0) -> pd.DataFrame:
-    """YJMob100K-shaped frame: ``uid, timestamp (epoch s), lat, lon`` over a small Tokyo-area box."""
+    """YJMob100K-shaped frame: ``uid, timestamp (datetime), lat, lon`` over a small Tokyo-area box."""
     rng = np.random.default_rng(seed)
     n = n_users * rows_per_user
     uid = np.repeat(np.arange(n_users), rows_per_user)
-    ts = (np.tile(np.arange(rows_per_user), n_users) * 1800 + 1_600_000_000).astype("int64")
+    ts = pd.to_datetime(np.tile(np.arange(rows_per_user), n_users) * 1800 + 1_600_000_000, unit="s")  # 30-minute grid
     return pd.DataFrame(
         {
             "uid": uid.astype("int64"),

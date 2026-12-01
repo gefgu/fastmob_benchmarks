@@ -171,7 +171,7 @@ def _load_runner(name: str, relative: str):
 
 
 def test_preprocessing_indexed_and_presorted_use_different_order_same_content(tmp_path: Path):
-    pd = pytest.importorskip("pandas")
+    import pandas as pd
     runner = _load_runner("pp_runner", "preprocessing/run_table_benchmarks.py")
     rows = [(u, t) for u in range(1, 9) for t in range(5)]
     sorted_df = pd.DataFrame(rows, columns=["user", "t"])
@@ -249,7 +249,6 @@ def test_memory_rounds_makes_exactly_one_measured_call():
 
 
 def test_tree_peak_rss_sees_a_child_process():
-    pytest.importorskip("psutil")
     import subprocess
 
     def run_child():
