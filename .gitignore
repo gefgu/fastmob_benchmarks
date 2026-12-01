@@ -31,7 +31,6 @@ scripts/campaign_logs*/
 .venv*/
 .venvs/
 .conda-env/
-.hyperfine-env/
 .miniforge3/
 Miniconda3-*.sh
 Anaconda3-*.sh
@@ -45,7 +44,6 @@ movetk/.miniforge3/
 benchmarks/*/movetk_cpp/build/
 
 # Rust build output
-/rust/target/
 
 # Local checkout of upstream SparkMobility and temp files
 sparkmobility/src/

@@ -9,8 +9,7 @@
 #   - n60 (11.6M rows) / full (24.9M rows): scaling from n5->n20 is roughly linear in row
 #     count, projecting to ~5-11 min per single run at these tiers. iterations=3 (4 total runs
 #     incl. warmup) would run 20-45 min *per tier* -- capped to iterations=1 (2 runs incl.
-#     warmup) here to keep total sweep time bounded, mirroring jump_lengths' Tracktable
-#     1M/4M-only asymmetric tiering (`../jump_lengths/README.md`'s "hyperfine tuning" section).
+#     warmup) here to keep total sweep time bounded, keeping the total sweep time bounded.
 #
 # fastmob is dramatically faster at every tier tested (the full 24.9M-row tier took ~59s for
 # a single pandas-backend run, vs. trackintel's ~127s for a *20-user, 5M-row* tier) so it always
@@ -27,9 +26,7 @@ FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scrip
 REPO_ROOT="$(cd ../.. && pwd)"
 TRACKINTEL_PYTHON="${TRACKINTEL_PYTHON:-$REPO_ROOT/.venvs/trackintel/bin/python}"
 DATA_DIR="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}"
-# RESULTS_ROOT lets a per-host run avoid clobbering the committed
-# host-unknown results/raw/ (see MULTI_CPU_BENCHMARKS.md's "Known traps" --
-# this suite's provenance was never recorded). Passed straight through to
+# RESULTS_ROOT picks the output directory (default: this suite's results/raw/). Passed straight through to
 # compute_trackintel.py/compute_fastmob.py's own --output-dir.
 RESULTS_ROOT="${RESULTS_ROOT:-results}"
 OUTPUT_DIR="$RESULTS_ROOT/raw"

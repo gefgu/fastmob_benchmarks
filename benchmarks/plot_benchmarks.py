@@ -46,7 +46,7 @@ LIBRARY_COLOR_ORDER = (
     "ptrail", "skmob", "stplanr", "trackintel", "tracktable", "transbigdata",
 )
 LIBRARY_COLORS = {library: MEASURE_LIBRARY_PALETTE[index % len(MEASURE_LIBRARY_PALETTE)] for index, library in enumerate(LIBRARY_COLOR_ORDER)}
-MEMORY_FIELDS = ("average_peak_memory_mb", "operation_memray_peak_mb", "operation_memory_mb", "average_peak_memory")
+MEMORY_FIELDS = ("average_peak_memory_mb", "operation_memory_mb", "average_peak_memory")
 CONTEXT_KEYS = {
     "library", "backend", "operation", "name", "benchmark", "algorithm", "stage", "law", "size", "rows",
     "tier", "order", "dataset", "profile", "input_order",

@@ -2,7 +2,7 @@
 // MoveTK.
 //
 // Same metric-choice reasoning as distance_frechet.cpp (see that file's
-// header comment and this suite's results_notes.md): MoveTK's own
+// header comment): MoveTK's own
 // `movetk::metric::Discrete_Hausdorff<Kernel, Norm>`
 // (movetk/src-repo/src/include/movetk/metric/distances/DiscreteHausdorff.h)
 // only sees vector differences between already-projected points, so it

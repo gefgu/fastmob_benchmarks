@@ -350,7 +350,7 @@ def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
         ],
         rows=table_rows,
         note=(
-            "Memory is measured via a separate Memray native-trace invocation. Timings are "
+            "Memory is the peak-RSS increase of one call in a separate child pass. Timings are "
             "profiler-free operation-only perf_counter measurements after input construction "
             "and any per-law preparation (H3 tessellation for daily_lognormal, jump-length "
             "extraction for truncated_powerlaw); only the fit call itself is timed."

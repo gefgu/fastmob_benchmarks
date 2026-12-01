@@ -20,7 +20,7 @@ Cases (one per sparkmobility public computation; see CASES below)
   ``--child-mode stage`` process, so the prerequisite's peak RSS never leaks
   into the measured case.
 
-Order (see repo CLAUDE.md, "Indexed vs Presorted")
+Order (see METHODOLOGY.md section 2, "Data and input order")
   raw    -> genuinely shuffled file (data/geolife_unsorted_full.csv / parquet),
             no presorted kwarg for any library.
   sorted -> data/geolife_sorted_full.csv / parquet (the parquet files come from

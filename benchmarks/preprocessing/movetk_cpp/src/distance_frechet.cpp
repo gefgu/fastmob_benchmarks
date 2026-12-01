@@ -1,6 +1,6 @@
 // distance oracle driver: discrete Fréchet distance, for MoveTK.
 //
-// Metric-choice note (see this suite's results_notes.md "Unit/coordinate
+// Metric-choice note ("Unit/coordinate
 // system" section for the full reasoning): MoveTK's own
 // `movetk::metric::Discrete_Frechet<Kernel, Norm>`
 // (movetk/src-repo/src/include/movetk/metric/distances/DiscreteFrechet.h)

@@ -7,14 +7,14 @@ planar kilometre coordinates the same way fastmob's own
 project_local_planar_km does, so this and fastmob's simplify_* operations
 compare apples-to-apples on identical coordinates) ITERATIONS times under
 `/usr/bin/time -v`, reporting the average elapsed wall-clock time and
-average peak RSS -- this repo's standard methodology (CLAUDE.md's "Report
+average peak RSS -- this repo's standard methodology (METHODOLOGY.md's "Report
 average time, not minimum"; ../../preprocessing/run_table_benchmarks.py's
 GNU-time RSS approach).
 
 Added 2026-08-30, modeled on ../../outliers/movetk_cpp/run_benchmarks.py.
 Before this script existed, only douglas_peucker had ever been run here
 (build.sh compiles all four binaries, but nothing ran chan_chin/imai_iri --
-see results_notes.md). This script covers all three simplification
+see the git tag `pre-protocol-archive`). This script covers all three simplification
 algorithms plus baseline, all at epsilon_km=0.05 to match fastmob's own
 simplify_douglas_peucker spec (see PREPROCESSING_METRICS in
 ../../preprocessing/run_table_benchmarks.py) -- chan_chin/imai_iri have no

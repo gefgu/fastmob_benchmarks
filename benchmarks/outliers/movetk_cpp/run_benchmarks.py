@@ -5,7 +5,7 @@ Runs each driver against the same 4M-row GeoLife slice the preprocessing
 table uses (data/geolife_4M.csv, uid/row_index/lat/lon/timestamp_s schema)
 ITERATIONS times under `/usr/bin/time -v`, reporting the average elapsed
 wall-clock time and average peak RSS -- this repo's standard methodology
-(CLAUDE.md's "Report average time, not minimum";
+(METHODOLOGY.md's "report the mean, not the minimum";
 ../../preprocessing/run_table_benchmarks.py's GNU-time RSS approach).
 
 Replaces the previous hyperfine-based run_hyperfine.sh (removed 2026-08-30

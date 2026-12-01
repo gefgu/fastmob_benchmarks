@@ -26,7 +26,6 @@ markdown-it-py==4.2.0
 markupsafe==3.0.3
 mdit-py-plugins==0.6.1
 mdurl==0.1.2
-memray==1.19.3
 ml-dtypes==0.5.4
 namex==0.1.0
 narwhals==2.24.0

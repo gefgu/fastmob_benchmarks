@@ -1,7 +1,7 @@
 # stplanr/OSRM child: routes each OD pair via stplanr::route_osrm() against a
 # locally running OSRM server (R -> HTTP -> OSRM C++ daemon -> HTTP -> R), a
 # whole-stack comparison, not an isolated-algorithm one -- see
-# ../network/placeholder.tex's footnote for why. Timing is measured here in R
+# the footnote of the network table for why. Timing is measured here in R
 # (Sys.time()); the parent Python orchestrator wraps this whole process with
 # `/usr/bin/time -v` for whole-process peak RSS (no R-native profiler used).
 #

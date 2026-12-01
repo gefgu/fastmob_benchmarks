@@ -30,8 +30,8 @@ Orders: "Indexed" = genuinely unsorted input, "Presorted" = sorted input plus th
 | `stvd_emd` | `build_stvd` and `stvd_emd` before/after regression | `benchmarks/stvd_emd/run_yjmob_benchmark.py` | fastmob only (two builds) | none | YJMob100K (manual) |
 | `radius_of_gyration_30gb` | Out-of-core radius of gyration, about 30 GB | scripts in `benchmarks/radius_of_gyration_30gb/` | fastmob (eager, lazy) vs PySpark | none | synthetic scale-up of GeoLife |
 
-`jump_lengths/` still holds the superseded per-library scripts and `run_hyperfine.sh`, which exits with a
-retirement message. Their output is not comparable with the current protocol.
+`jump_lengths/` keeps only `prepare_data.py` and the MoveTK extra; the retired hyperfine sweep is at tag
+`pre-protocol-archive`.
 
 ## 2. Optional extras and CI
 
