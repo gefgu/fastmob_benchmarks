@@ -143,8 +143,6 @@ def test_tables_from_only_renders_and_marks_missing_cases_na(net, tmp_path):
     assert not list(tmp_path.glob("checkpoints/*_1.json"))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG benchmarks/network/run_table_benchmarks.py:745-746 metric_pair prints the placeholder "
-                   "'X.XX' when an ok checkpoint lacks seconds or MB; the table legend says n/a")
 def test_network_table_never_prints_the_x_placeholder(net):
     cell = net.metric_pair({"status": "ok", "average_seconds": 1.0})
     assert not re.search(r"X\.XX", cell), cell

@@ -5,7 +5,6 @@ import sys
 import types
 from pathlib import Path
 
-import pytest
 from benchmarks.privacy import speed_suite as suite
 
 

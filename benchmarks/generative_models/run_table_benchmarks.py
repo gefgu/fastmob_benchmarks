@@ -7,7 +7,7 @@ Data sources, cheapest first:
 1. Next-Location (order-2 Markov) speed: reused as-is from
    ``../next_location/results/raw/*.json`` (already benchmarked up to 100M rows
    in an earlier session). Memory is NOT in those files, so this script adds a
-   small fresh Memray pass for it (see ``--child-mode next_location_memory``).
+   small fresh peak-RSS pass for it (see ``--child-mode next_location_memory``).
 2. Gravity/Radiation/EPR-family/GeoSim/STS-EPR speed+memory: reused from the
    earlier-campaign JSONs under ``benchmarks/results/`` wherever they already
    measured the exact (n_locations, n_agents, library, profile) cell the table
@@ -48,15 +48,10 @@ THREADS = "default"  # set from --threads in main()
 
 GEN_DIR = Path(__file__).resolve().parent
 _LEGACY_RESULTS_BASE = REPO_ROOT / "benchmarks" / "results"
-# Coverage is uneven across these three earlier-campaign sources (e.g. fastmob's
-# large-scale runs are complete under py311 but were cut short under py312,
-# while skmob's memory_large_scale only exists under py312) -- load_legacy_large_scale()
-# merges all three rather than trusting any single one to be complete.
-LEGACY_RESULTS_DIRS = [
-    _LEGACY_RESULTS_BASE / "py311_intel_core_i7_10700_16c",
-    _LEGACY_RESULTS_BASE / "py312_intel_core_i7_10700_16c",
-    _LEGACY_RESULTS_BASE,
-]
+# Earlier-campaign result directories that may be merged into the table (their payloads are accepted only
+# when they record seeded-synthetic inputs, see load_synthetic_json). None ship with the repository; add a
+# directory here to merge your own earlier runs.
+LEGACY_RESULTS_DIRS: list[Path] = []
 NEXT_LOC_RAW_DIR = REPO_ROOT / "benchmarks" / "next_location" / "results" / "raw"
 NEXT_LOC_DATA_DIR = common_datasets.DATA_DIR
 RESULT_MARKER = "__FASTMOB_GEN_MODELS_BENCH_RESULT__="
@@ -433,8 +428,8 @@ def index_large_scale_results(payload: dict[str, Any] | None) -> dict[int, dict[
 
 
 def metric_pair(seconds: float | None, mb: float | None) -> str:
-    seconds_text = f"{seconds:.2f}" if isinstance(seconds, (int, float)) else "X.XX"
-    mb_text = f"{mb:.2f}" if isinstance(mb, (int, float)) else "X.XX"
+    seconds_text = f"{seconds:.2f}" if isinstance(seconds, (int, float)) else "n/a"
+    mb_text = f"{mb:.2f}" if isinstance(mb, (int, float)) else "n/a"
     return f"{seconds_text} / {mb_text}"
 
 
@@ -748,7 +743,7 @@ def write_model_table_tex(path: Path, rows: list[dict[str, str]]) -> None:
             r"fastmob completed the same cells in under 3 minutes total. "
             r"\texttt{n/a}/\texttt{timeout}/\texttt{error} mark cells that did not complete -- see "
             r"\texttt{gen\_invocations\_log.json} and the \texttt{next\_location\_memory\_*.json} checkpoints "
-            r"for details. Speed values are averages across iterations; memory is Memray native-trace peak. "
+            r"for details. Speed values are averages across iterations; memory is the peak-RSS increase of one call (METHODOLOGY.md section 4). "
             r"Model inputs are seeded synthetic data; numbers are not comparable with earlier reference-diary runs.}",
             r"\end{minipage}",
             r"\end{table}",

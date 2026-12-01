@@ -7,7 +7,7 @@ Runs each driver against the fixed two-trajectory pair from prepare_data.py
 user pair, same 3000-row-per-user cap, as
 ../run_table_benchmarks.py's load_distance_pair()) ITERATIONS times under
 `/usr/bin/time -v`, reporting the average elapsed wall-clock time and
-average peak RSS -- this repo's standard methodology (CLAUDE.md's "Report
+average peak RSS -- this repo's standard methodology (METHODOLOGY.md's "Report
 average time, not minimum"; ../../outliers/movetk_cpp/run_benchmarks.py /
 ../../simplify/movetk_cpp/run_benchmarks.py's identical approach).
 
@@ -109,7 +109,7 @@ def parse_max_rss_kb(text: str) -> int:
 def bench_case(label: str, cmd: list[str]) -> dict[str, Any]:
     """Protocol runs of one command (see benchmarks/_common/process_bench.py): end-to-end figures from
     GNU ``time -v`` plus, for the instrumented drivers, operation-only time and peak-RSS delta."""
-    return process_bench.bench_process(label, cmd, iterations=ITERATIONS, timeout=TIMEOUT_S)
+    return process_bench.bench_process(label, cmd, iterations=ITERATIONS, timeout=TIMEOUT_S, env=SINGLE_THREADED_ENV)
 
 
 def main() -> int:

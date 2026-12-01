@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -75,8 +73,6 @@ def test_generative_table_is_built_from_a_fresh_gap_result(gen, tmp_path):
     assert r"\begin{tabular}" in tex and "Gravity" in tex and "-1" not in tex
 
 
-@pytest.mark.xfail(strict=True, reason="BUG benchmarks/generative_models/run_table_benchmarks.py:436 metric_pair prints the "
-                   "placeholder 'X.XX' when only one of seconds/MB was measured; the table legend says n/a")
 def test_generative_table_has_no_placeholder_for_an_unmeasured_half(gen, tmp_path):
     _, _, cell, _ = _gravity_table_from_fresh_speed_result(gen, tmp_path)
     assert "X.XX" not in cell["fastmob"], cell

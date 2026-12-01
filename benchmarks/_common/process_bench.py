@@ -32,8 +32,10 @@ def parse_elapsed(text: str) -> float:
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
-def _run_once(cmd: list[str], timeout: float) -> dict[str, Any]:
-    proc = subprocess.run(["/usr/bin/time", "-v", "timeout", str(timeout), *cmd], capture_output=True, text=True, check=False)
+def _run_once(cmd: list[str], timeout: float, env: dict[str, str] | None = None) -> dict[str, Any]:
+    proc = subprocess.run(
+        ["/usr/bin/time", "-v", "timeout", str(timeout), *cmd], capture_output=True, text=True, check=False, env=env
+    )
     if proc.returncode != 0:
         return {"status": "timeout" if proc.returncode == 124 else "error", "returncode": proc.returncode,
                 "stderr_tail": proc.stderr[-2000:]}
@@ -56,14 +58,14 @@ def _stats(values: list[float]) -> tuple[float, float]:
 
 
 def bench_process(label: str, cmd: list[str], *, iterations: int = DEFAULT_ITERATIONS, timeout: float = 600.0,
-                  warmup: bool = True, log=print) -> dict[str, Any]:
-    """One untimed warm-up run (primes the page cache for the input file), then ``iterations`` measured runs."""
+                  warmup: bool = True, log=print, env: dict[str, str] | None = None) -> dict[str, Any]:
+    """One untimed warm-up run (primes the page cache for the input file), then ``iterations`` measured runs; ``env`` (optional) replaces the child environment."""
     log(f"=== {label} ===")
     if warmup:
-        _run_once(cmd, timeout)
+        _run_once(cmd, timeout, env)
     runs: list[dict[str, Any]] = []
     for i in range(iterations):
-        result = _run_once(cmd, timeout)
+        result = _run_once(cmd, timeout, env)
         log(f"  run {i + 1}/{iterations}: {result.get('status')} {result.get('elapsed_seconds', '')}")
         runs.append(result)
         if result["status"] != "ok":

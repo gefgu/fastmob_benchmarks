@@ -53,7 +53,9 @@ def test_mobility_laws_end_to_end(yjmob, tmp_path):
 
 def test_mobility_laws_skips_cleanly_without_data(tmp_path, monkeypatch, capsys):
     mod = load_module("benchmarks/mobility_laws/run_table_benchmarks.py", "e2e_laws2")
-    monkeypatch.delenv(mod.YJMOB_ENV_VAR, raising=False)
+    # Isolate from any real YJMob file on the machine running the tests (data/raw/ or an env override).
+    monkeypatch.delenv("YJMOB_DATA", raising=False)
+    monkeypatch.setenv("FASTMOB_YJMOB_DATA_PATH", str(tmp_path / "absent" / "yjmob_wgs84_simple.parquet"))
     assert mod.main(["--output-dir", str(tmp_path / "out")]) == 0
     assert "skipped" in capsys.readouterr().out
     assert not (tmp_path / "out").exists()  # nothing written, nothing fabricated

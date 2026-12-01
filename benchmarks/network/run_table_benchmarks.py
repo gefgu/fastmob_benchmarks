@@ -214,7 +214,7 @@ def run_fastmob_build_child(bbox_tier: str) -> int:
     (RoadNetwork.build) timed separately -- see the conversation this was
     added in: fetch is network-I/O-bound and dominates at these bbox sizes,
     while CH-prep is the part actually comparable to OSRM's osrm-contract.
-    Memory is one Memray trace spanning both stages (re-fetching from Overture
+    Memory is one peak-RSS measurement spanning both stages (re-fetching from Overture
     a second time just to get a separate fetch-only memory reading isn't
     worth the extra minutes-per-tier cost), reported as a single combined
     figure -- see the table footnote.
@@ -739,8 +739,8 @@ def metric_pair(result: dict[str, Any] | None, *, seconds_key: str = "average_se
         return status or "n/a"
     seconds = result.get(seconds_key)
     mb = result.get(mb_key)
-    seconds_text = f"{seconds:.2f}" if isinstance(seconds, (int, float)) else "X.XX"
-    mb_text = f"{mb:.2f}" if isinstance(mb, (int, float)) else "X.XX"
+    seconds_text = f"{seconds:.2f}" if isinstance(seconds, (int, float)) else "n/a"
+    mb_text = f"{mb:.2f}" if isinstance(mb, (int, float)) else "n/a"
     return f"{seconds_text} / {mb_text}"
 
 
@@ -945,7 +945,7 @@ def write_network_table_tex(path: Path, rows: list[dict[str, str]]) -> None:
             r"since one fetches remotely and the other reads a local file already on disk. \textbf{CH Prep} is "
             r"\texttt{RoadNetwork.build} vs.\ \texttt{osrm-contract} -- both build an actual contraction hierarchy "
             r"from an already-parsed graph, the one stage here that is a fair, same-algorithm-class comparison. "
-            r"fastmob's memory figure is a single Memray trace spanning \emph{both} stages together (re-fetching "
+            r"fastmob's memory figure is a single peak-RSS measurement spanning \emph{both} stages together (re-fetching "
             r"from Overture a second time just for a separate Fetch-only memory reading wasn't worth the added "
             r"per-tier cost), so the same combined number appears on both fastmob rows; stplanr/OSRM's Fetch/Extract "
             r"and CH~Prep memory figures are genuinely separate (Docker/OSRM report peak RSS per step natively). "
@@ -969,7 +969,7 @@ def write_network_table_tex(path: Path, rows: list[dict[str, str]]) -> None:
             r"cell being simply blank. Treat them as order-of-magnitude guidance, not benchmark results: real "
             r"per-query cost need not stay linear at 10--1000x the measured range (e.g.\ R's memory usage growing "
             r"non-linearly as more route objects accumulate before \texttt{overline()} aggregates them), and no "
-            r"error bars exist since each real measurement is a single run. Memory is Memray native-trace peak for "
+            r"error bars exist since each real measurement is a single run. Memory is the peak-RSS increase of the call for "
             r"fastmob's point-scaling rows; whole-process peak RSS "
             r"(\texttt{/usr/bin/time -v}) for stplanr's point-scaling rows, since neither shares fastmob's toolchain.}",
             r"\end{minipage}",

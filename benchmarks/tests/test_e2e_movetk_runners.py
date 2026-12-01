@@ -137,9 +137,6 @@ def test_preprocessing_movetk_runner_end_to_end(tmp_path, monkeypatch):
     assert {c["argv"][0] for c in _calls(log)} == {str(a)} and {c["argv"][1] for c in _calls(log)} == {str(b)}
 
 
-@pytest.mark.xfail(strict=True, reason="BUG benchmarks/preprocessing/movetk_cpp/run_benchmarks.py:84: SINGLE_THREADED_ENV is defined "
-                   "(and recorded in metadata) but never passed to process_bench.bench_process, so the MoveTK drivers run with OpenBLAS's "
-                   "machine-wide thread pool; process_bench._run_once has no env parameter")
 def test_preprocessing_movetk_drivers_really_run_with_blas_threads_pinned(tmp_path, monkeypatch):
     mod, log, _, _ = _preprocessing_runner(tmp_path, monkeypatch)
     assert mod.main() == 0
