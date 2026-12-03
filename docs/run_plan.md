@@ -286,8 +286,8 @@ computation, flagged and excluded unless re-wired.
 | segment_stop | MovingPandas `StopSplitter(max_diameter=400, 20 min)` vs fastmob `stop_radius_km=0.2, 20 min` | E |
 | interpolate_linear | PTRAIL `interpolate_position(sampling_rate=3600, linear)` vs fastmob `sampling_rate_s=3600` | E (row-semantics checked) |
 | distance_straight_line | skmob / MovingPandas `add_distance` / PTRAIL distance-from-start column / Tracktable `end_to_end_distance` | E / R (sum) / N / N |
-| jump_lengths | skmob / HuMobi / MovingPandas `add_distance` / PTRAIL distance column / trackintel `calculate_distance_matrix` on staypoints / Tracktable per-jump / TransBigData `getdistance` (metres) | E / E (units) / E / E / N / E / E (units) |
-| radius_of_gyration | skmob / HuMobi (`time_evolution=False`) / MovingPandas: **harness-written** function in degrees / trackintel on staypoints / Tracktable | E / E / N / N / E (units) |
+| jump_lengths | skmob / HuMobi (planar degrees) / MovingPandas `add_distance` / PTRAIL distance column / trackintel `calculate_distance_matrix` on staypoints / Tracktable per-jump / TransBigData `getdistance` (metres) | E / N / E / E / N / E / E (units) |
+| radius_of_gyration | skmob / HuMobi (`time_evolution=False`, planar degrees) / MovingPandas: **harness-written** function in degrees / trackintel on staypoints / Tracktable | E / N / N / N / E (units) |
 | maximum_distance | skmob / MovingPandas `add_distance` | E / R (max) |
 | number_of_locations | skmob (lat, lng) / HuMobi on `location_id` labels / PTRAIL | E / P / E |
 | waiting_times | skmob / HuMobi / MovingPandas `add_timedelta` | E / E (units) / E |
@@ -297,7 +297,7 @@ computation, flagged and excluded unless re-wired.
 | work_location | trackintel `osna_method` on staypoints / TransBigData `mobile_identify_work` | N / N |
 | mean_square_displacement | skmob / HuMobi `mean_square_displacement` (per-user time evolution) | E / N |
 | visits_per_location | skmob / HuMobi: **wired to `dist_travelling_distance`** | E / N (wrong function) |
-| od_matrix | HuMobi `flows` / TransBigData `odagg_grid` (500 m grid) | P / N |
+| od_matrix | HuMobi `flows` (cell totals) / TransBigData `odagg_grid` (500 m grid) | N / N |
 
 ## 9. Work items (tests in `benchmarks/tests/`, synthetic data, stubs; no test launches a measurement)
 
