@@ -111,9 +111,9 @@ seven single-library operations; B1 missed `work_location`, `mean_square_displac
 
 Built before the data lock by `scripts/build_user_ladder.py` (registered in `scripts/data_manifest.json`). One seeded
 permutation of user ids per dataset (seed in `campaign_plan.json`); rung *n* = the first *n* users of the permutation, so
-rungs are nested. Each rung is written twice under `data/ladder/`: `<ds>_<rung>_sorted.csv` (by user, time) and
+rungs are nested. Each rung is written twice under `<campaign root>/ladder/`: `<ds>_<rung>_sorted.csv` (by user, time) and
 `<ds>_<rung>_unsorted.csv` (a seeded row shuffle of the same rows), so **Indexed always reads a genuinely unsorted
-on-disk file and both orders process identical rows**; the `shuffled_head` path is removed. `data/ladder/ladder.json`
+on-disk file and both orders process identical rows**; the `shuffled_head` path is removed. `<campaign root>/ladder/ladder.json`
 records seed, permutation sha256, user-id-set sha256, user count, row count and file sha256 per rung. The full rung reuses
 the existing full files. All libraries, both orders and SparkMobility (parquet per rung, wave 2) read the same files.
 
@@ -179,10 +179,10 @@ Row counts per rung are whatever the seed yields; they are recorded and reported
   7200 -> 1800; `process_bench` default 600 -> 1800.
 - **Monotone skip.** After a timeout at rung *s* for (suite, operation, library, backend, env_id, order, threads, phase or
   memory mode), every larger rung is written `status: skipped`, `reason: censored by timeout at <s>`,
-  `censored_by_rung: <s>`, without running. Rungs are nested, so this is sound. Errors (including OOM) do not censor.
-- **Censored lower bound.** The timing child prints a heartbeat line after load and after every call (W4). On timeout the
-  parent stores the completed call times; the per-call lower bound L = min(completed call times, warm-up included) if any
-  completed, else 1800 s - load time. Reported as "at least L / fastmob mean" (section 12).
+  `censored_by_rung: <s>`, without running. This scheduling rule uses nested rungs. Errors (including OOM) do not censor.
+- **Timeout diagnostics.** The timing child prints a heartbeat after load and after every call (W4). On timeout the
+  parent stores the completed call times and the timeout status. An observed timeout or a monotone skip carries no
+  numerical speedup bound.
 
 ## 5. Precedence (single order, outermost first)
 
@@ -214,8 +214,8 @@ Wave 1 (W1-W6, W9-W14):
 | B2 | measures | paired | same | tier 2 (22) | same |
 
 Wave-1 unit order: `A1/d/speed, A2/d/speed, B1/d/speed, B2/d/speed, A1/d/mem ... B2/d/mem, A1/t1/speed ... B2/t1/speed,
-A1/t1/mem ... B2/t1/mem` (t1 units contain only fastmob and the multi-threaded set). G2 runs right after `A1/d/speed`;
-G1 after the last wave-1 unit; publication follows G1.
+A1/t1/mem ... B2/t1/mem` (t1 units contain only fastmob and the multi-threaded set). The first G1 review follows `A1/d/speed`; the first G2
+review follows `A2/d/speed`. Both reviews must pass again before publication.
 
 Wave 2 (W7, W8, W6-Spark, extras), same precedence, own G0 in `results_smoke/` first:
 
@@ -303,8 +303,8 @@ computation, flagged and excluded unless re-wired.
 | W1 | env_id and code hash (`_common/metadata.py`); `checkpoint_state`, versioned `checkpoint_path`, `superseded/` move, Spark psutil method accepted (`_common/runner.py`); adopt in `preprocessing`, `measures`, `sparkmobility` `run_table_benchmarks.py` | dict/tmp-dir fixtures: fastmob version change -> new path, comparison path unchanged; code-hash change -> stale and moved; Spark checkpoint current; iterations != 5 stale | 2 d | - |
 | W2 | `--phase`, `phases_done`, per-mode `memory_status`, one memory retry, in the three runners' `measure_case`/`run_suite` | `run_timed_child` monkeypatched to canned dicts: speed then memory leaves timing fields identical; `unavailable` retried once then settled | 2 d | W1 |
 | W3 | cold/steady memory children (`_common/measure.py`, `runner.child_payload`, the three runners' memory branches, e.g. `preprocessing:822-828`); `_RJEM_MALLOC_CONF` in memory children only | stub call counter with `measure_peak_rss` monkeypatched: cold calls once, steady twice; env contains both decay settings for memory children, absent for timing | 1.5 d | W2 |
-| W4 | bootstrap CI (`summarize_times`); heartbeat lines in `time_calls` and their parsing; `time -v` user/sys/elapsed parsing and `cpu_ratio`; 1800 s defaults; `monotone_skip` helper | fixed-seed CI value; canned stdout -> lower bound; canned stderr -> ratio; fixture with a timeout at g20 -> g60/full skipped | 2 d | W1 |
-| W5 | export (`_common/results_export.py`, `scripts/export_results.py`): version/env/code-hash/CI/cpu-ratio/correctness/censor columns; layout parsing; pairing per (fastmob env, backend) x (library env, mode), no min-over-backends (today `comparisons()` takes fastmob's fastest backend); exact vs censored headline; threads1-reuse flags; multi-host; refuse `results_smoke/` | fixtures: two fastmob versions share one comparison row; timeout appears as "at least" outside the geomean; both backends headlined; smoke root refused | 3 d | W1, W4, W9 schema |
+| W4 | bootstrap CI (`summarize_times`); heartbeat lines in `time_calls` and their parsing; `time -v` user/sys/elapsed parsing and `cpu_ratio`; 1800 s defaults; `monotone_skip` helper | fixed-seed CI value; canned stdout -> completed call times; canned stderr -> ratio; fixture with a timeout at g20 -> g60/full skipped | 2 d | W1 |
+| W5 | export (`_common/results_export.py`, `scripts/export_results.py`): version/env/code-hash/CI/cpu-ratio/correctness/censor columns; layout parsing; pairing per (fastmob env, backend) x (library env, mode), no min-over-backends (today `comparisons()` takes fastmob's fastest backend); exact vs censored headline; threads1-reuse flags; multi-host; refuse `results_smoke/` | fixtures: two fastmob versions share one comparison row; timeout is listed without a ratio outside the geomean; both backends headlined; smoke root refused | 3 d | W1, W4, W9 schema |
 | W6 | `scripts/build_user_ladder.py` + manifest entries + `_common/datasets.py` ladder resolution; preprocessing/measures `--rungs`, rung in checkpoint names, `data_file` = file actually read (today preprocessing records the unsorted file's sha for shuffled heads of the sorted file, `:957/:1001`); +1 d wave 2: Spark parquet per rung and `input_paths` from the ladder (today Indexed sub-full Spark input is the head of the unsorted file, a different user set) | builder on `tests/synthetic.py` data: nested user sets, identical rows across orders, reproducible from seed, `ladder.json` fields; runner resolves rung -> file and sha | 3 d (+1) | - |
 | W7 | wave 2: `trajectory_hierarchy`, `next_location` get `run_table_benchmarks.py` on `common_runner`: one child per stage; predecessor output from an unmeasured `--child-mode stage` child written to `<root>/stage/...` (each library consumes its own predecessor; sha recorded); N = 5, 1800 s, `--threads`, phases (per-stage memory becomes valid), ladder rungs, `skipped: input absent` for missing YJMob tiers (today `run_suite.sh` logs a non-zero exit and the tier silently disappears from `analyze_results.py`); `run_suite.sh` becomes a wrapper | stub stage functions on synthetic data: resume after kill, missing input recorded | 5 d | W1-W4, W6 |
 | W8 | wave 2: `scripts/probe_backends.py` calls each tier-1 fastmob function with a pyarrow table on synthetic data; accepted -> `--backend pyarrow` | stub function that rejects -> `n/a` recorded | 0.5 d | - |
@@ -329,11 +329,12 @@ W1 -> W2 -> W4 -> W11 -> G0 (11 days); W3, W5, W10, W12, W13 fit beside them (W5
   (cases x children x 1800 s minus monotone skips). Written to the ledger; the owner accepts it before V0.
 - **V0 correctness**: verdicts for every tier-1 pair; P and R fixes landed before V0 freezes; failing pairs are flagged
   and excluded from the headline; fastmob backend and order-invariance checks must pass (a failure stops the campaign).
-- **G2 stability** (after `A1/d/speed`, repeated before publication): three probe cases fixed in `campaign_plan.json`
+- **G2 stability** (after `A2/d/speed`, repeated before publication): three probe cases fixed in `campaign_plan.json`
   (each with mean >= 1 s, mixing fastmob pandas, fastmob polars and one comparison library), each re-run in 3 fresh
   speed children written to `probes/`. Pass: every repeat mean within +/-5% of the checkpoint mean. Failure stops the run
   until the host cause is found; the affected unit is re-run.
-- **G1 review** (after the last wave-1 unit): export to a staging directory; check correctness exclusions, digest
+- **G1 review**: inspect the first export after `A1/d/speed` for correctness exclusions and output disagreements. After
+  the last wave-1 unit, export to a staging directory and check correctness exclusions, digest
   disagreements, Presorted slower than Indexed by more than 20% on a flagged fastmob function, `not_single_threaded`
   flags, censoring counts. Passing G1 publishes wave 1.
 
@@ -343,7 +344,7 @@ W1 -> W2 -> W4 -> W11 -> G0 (11 days); W3, W5, W10, W12, W13 fit beside them (W5
 - Section 2: user ladder replaces the head ladder; Indexed is always an on-disk unsorted file (`shuffled_head` removed;
   today preprocessing writes `data_order = unsorted_file_or_shuffled_head`, not the values the text lists); flag list per
   fastmob function for 0.3.4; `distance_*` has no order or size axis; data lock.
-- Section 3: N = 5 fixed; within-process bootstrap CI; 1800 s per child; heartbeats; monotone skip; censored bound;
+- Section 3: N = 5 fixed; within-process bootstrap CI; 1800 s per child; heartbeats; monotone skip; timeout diagnostics;
   seeded pair alternation.
 - Section 4: cold and steady modes; jemalloc decay settings and that they affect polars only; memory retry; psutil
   method accepted for Spark.
@@ -363,9 +364,9 @@ W1 -> W2 -> W4 -> W11 -> G0 (11 days); W3, W5, W10, W12, W13 fit beside them (W5
   mode). Never best-of across backends or modes.
 - **Exact headline**, per (fastmob backend, library) pair, separately per order and per threads: for each operation, the
   largest rung where both are `ok` and V0 passed; win count, geometric-mean speedup, range.
-- **Censored list**, kept apart: operations where the library timed out (or was monotone-skipped) at a rung where fastmob
-  is `ok`, shown as "at least L / f x" at the smallest such rung; the reverse shown as "at most". Never in a geomean. One
-  operation can appear in both (exact at g60, censored at full); the two are different statements, not a contradiction.
+- **Censored list**: show the smallest affected rung where one side is `ok` and the other timed out or was
+  monotone-skipped. Include the affected side, status and originating timeout rung where applicable. Compute numerical
+  ratios and geomeans from exact pairs only.
 - Memory: cold and steady ratios reported separately, same pairing rules.
 - Flags shown: `threads1_reused`, `not_single_threaded`, `correctness = fail`, comparison row reused from another fastmob
   version.
