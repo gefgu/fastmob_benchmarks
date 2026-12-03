@@ -662,7 +662,7 @@ def movingpandas_callable_for_spec(spec: BenchmarkSpec) -> tuple[Callable[[Any],
     if spec.name == "stay_locations":
         return (
             lambda tc, **kwargs: mpd.TrajectoryStopDetector(tc).get_stop_points(**kwargs),
-            {"max_diameter": 200, "min_duration": timedelta(minutes=20)},
+            {"max_diameter": 400, "min_duration": timedelta(minutes=20)},
         )
     if spec.name in {
         "simplify_douglas_peucker",

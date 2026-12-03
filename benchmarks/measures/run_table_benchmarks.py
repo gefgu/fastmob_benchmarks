@@ -204,6 +204,7 @@ TRACKTABLE_MEASURES = {"distance_straight_line", "jump_lengths", "radius_of_gyra
 TRANSBIGDATA_MEASURES = {"home_location", "work_location", "jump_lengths", "trajectory_entropy", "od_matrix"}
 PYMOVE_MEASURES: set[str] = set()  # PyMove's only "home"-related function (join_with_home_by_id) requires
 # pre-known home coordinates as input -- it joins/labels, it doesn't detect. No genuine home_location analogue.
+MOVINGPANDAS_REDUCTIONS = {"distance_straight_line": "sum", "maximum_distance": "max"}
 
 
 def comparison_libraries(name: str) -> list[str]:
@@ -515,7 +516,12 @@ def humobi_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Callable[.
     )
     import pandas as pd
 
-    df["labels"] = pd.factorize(df["location_id"], sort=False)[0]
+    locations = (
+        pd.MultiIndex.from_frame(df[["lat", "lon"]])
+        if spec.name in {"number_of_locations", "random_entropy", "uncorrelated_entropy", "location_frequency"}
+        else df["location_id"]
+    )
+    df["labels"] = pd.factorize(locations, sort=False)[0]
     tf = TrajectoriesFrame(df, {"crs": 4326})
 
     name = spec.name
@@ -561,14 +567,14 @@ def movingpandas_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Call
     tc = mpd.TrajectoryCollection(gdf, traj_id_col="user")
 
     name = spec.name
-    if name == "distance_straight_line":
-        return lambda t, **kw: t.add_distance(**kw), {"overwrite": True, "units": "km"}, tc
+    if name in MOVINGPANDAS_REDUCTIONS:
+        return _movingpandas_reduce_distance, {
+            "operation": name, "reduction": MOVINGPANDAS_REDUCTIONS[name], "overwrite": True, "units": "km",
+        }, tc
     if name == "jump_lengths":
         return lambda t, **kw: t.add_distance(**kw), {"overwrite": True, "units": "km"}, tc
     if name == "waiting_times":
         return lambda t, **kw: t.add_timedelta(**kw), {"overwrite": True}, tc
-    if name == "maximum_distance":
-        return lambda t, **kw: t.add_distance(**kw), {"overwrite": True, "units": "km"}, tc
     if name == "radius_of_gyration":
 
         def custom_radius_of_gyration(traj_collection: Any) -> list[float]:
@@ -588,6 +594,17 @@ def movingpandas_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Call
 
         return custom_radius_of_gyration, {}, tc
     raise SkippedMetric("no movingpandas analogue wired")
+
+
+def _movingpandas_reduce_distance(collection: Any, *, operation: str, reduction: str, **kwargs: Any) -> Any:
+    import pandas as pd
+
+    trajectories = collection.add_distance(**kwargs).trajectories
+    values = [
+        (trajectory.id, getattr(trajectory.df[trajectory.get_distance_col()], reduction)())
+        for trajectory in trajectories
+    ]
+    return pd.DataFrame(values, columns=["user", operation])
 
 
 def _ptrail_patched_distance_from_start_helper(dataframe: Any) -> Any:
@@ -820,28 +837,31 @@ LIBRARY_DISPATCH: dict[str, Callable[[MeasureSpec, Any], tuple[Callable[..., Any
 # --------------------------------------------------------------------------
 
 
+def prepare_case_call(case: Case, data_path: Path, size: int, shuffle: bool = False) -> tuple[Any, dict[str, Any], Any]:
+    spec = find_spec(case.name)
+    if case.library == "fastmob":
+        input_value = load_case_input(case, data_path, size, shuffle)
+        func = import_fastmob_metric(spec)
+        kwargs = dict(spec.kwargs)
+        flags = common_runner.presorted_kwargs(func, case.order)
+        kwargs.update(flags)
+    else:
+        raw_df = load_brightkite_pandas(data_path, size, shuffle)
+        dispatch = LIBRARY_DISPATCH[case.library]
+        func, kwargs, input_value = dispatch(spec, raw_df)
+
+    return func, kwargs, input_value
+
+
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.name, args.backend, args.order, args.rung)
     load_start = time.perf_counter_ns() if args.child_mode == "run" else None
     try:
         data_path, shuffle = case_input_path(case, args)
         size = FULL_SIZE if case.rung else args.size
-        spec = find_spec(case.name)
-        flag = None
-        if case.library == "fastmob":
-            input_value = load_case_input(case, data_path, size, shuffle)
-            rows = case_input_rows(case, input_value)
-            func = import_fastmob_metric(spec)
-            kwargs = dict(spec.kwargs)
-            flags = common_runner.presorted_kwargs(func, case.order)
-            kwargs.update(flags)
-            flag = next(iter(flags), None)
-        else:
-            raw_df = load_brightkite_pandas(data_path, size, shuffle)
-            rows = len(raw_df)
-            dispatch = LIBRARY_DISPATCH[case.library]
-            func, kwargs, input_value = dispatch(spec, raw_df)
-            rows = case_input_rows(case, input_value)
+        func, kwargs, input_value = prepare_case_call(case, data_path, size, shuffle)
+        flag = next((key for key in ("presorted", "is_sorted") if kwargs.get(key)), None)
+        rows = case_input_rows(case, input_value)
 
         def call(value: Any) -> Any:
             return call_benchmark_func(func, value, kwargs)
@@ -975,6 +995,8 @@ def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any]
         "rows": child.get("rows"),
         "pair_first": case.pair_first, "pair_position": case.pair_position,
         "presorted_kwarg": child.get("presorted_kwarg"),
+        "comparison_mode": "library + reduction"
+        if case.library == "movingpandas" and case.name in MOVINGPANDAS_REDUCTIONS else None,
         "status": run_status, "reason": run.get("reason"),
         "average_seconds": child.get("average_seconds"), "stdev_seconds": child.get("stdev_seconds"),
         "minimum_seconds": child.get("minimum_seconds"), "warmup_seconds": child.get("warmup_seconds"),
