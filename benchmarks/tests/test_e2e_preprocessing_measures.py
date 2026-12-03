@@ -1,18 +1,15 @@
-"""End-to-end tests for the two comparison harnesses (``preprocessing``, ``measures``).
-
-Each test runs the real parent ``main([...])`` (two-pass child design: timing child under GNU time, then a
-memory child) with ``--case-libraries fastmob`` on tiny synthetic data and one iteration, then checks the
-checkpoint schema, the generated tables and the Indexed-vs-Presorted data handling (METHODOLOGY.md).
-"""
+"""Exercise comparison runner entry points with synthetic data and canned child output."""
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 import shutil
 import sys
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,7 +17,48 @@ from tests.e2e_helpers import (
     assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, table_text,
 )
 
-pytestmark = pytest.mark.skipif(not Path("/usr/bin/time").exists(), reason="GNU time (/usr/bin/time) is required by the two-pass protocol")
+@pytest.fixture(autouse=True)
+def canned_children(pp, meas, monkeypatch):
+    def fake_popen(module, cmd, env, **kwargs):
+        start = cmd.index("--child-mode")
+        argv = cmd[start - 1:]
+        options = dict(zip(argv[1::2], argv[2::2]))
+        library = options["--library"]
+        name = "scikit-mobility" if library == "skmob" else library
+        count = int(options["--size"])
+        if count == module.FULL_SIZE:
+            with Path(options["--data-path"]).open() as handle:
+                count = sum(1 for _ in csv.reader(handle)) - 1
+        child = {
+            "status": "ok", "rows": count,
+            "provenance": {
+                "python_version": "fixture", "versions": {name: "1"},
+                "fake_argv": argv,
+                "thread_environment": {key: env.get(key) for key in module.THREAD_LIMIT_ENV},
+            },
+        }
+        if options["--child-mode"] == "memory":
+            child["memory"] = {"method": "vmhwm_reset", "delta_mb": 1.5, "peak_rss_mb": 50.0, "rss_before_mb": 48.5}
+        else:
+            seconds = 2.0 if library == "skmob" else 0.5
+            child.update(
+                times_seconds=[seconds], average_seconds=seconds, stdev_seconds=0.0, minimum_seconds=seconds,
+                warmup_seconds=2.5, iterations_completed=1, fresh_input_per_call=True,
+                output_digest={"kind": "table", "rows": count - (library == "skmob"), "columns": 2},
+            )
+        return SimpleNamespace(
+            returncode=0, communicate=lambda **kw: (module.RESULT_MARKER + json.dumps(child), ""),
+        )
+
+    monkeypatch.setattr(pp.common_metadata, "subject_environment_id", lambda library, python: f"{library}-1+fixture")
+    for module in (pp, meas):
+        def popen(cmd, *, module=module, **kwargs):
+            return fake_popen(module, cmd, **kwargs)
+
+        subprocess = SimpleNamespace(**vars(module.subprocess))
+        subprocess.Popen = popen
+        monkeypatch.setattr(module, "subprocess", subprocess)
+        monkeypatch.setattr(module, "TIME_BIN", Path(sys.executable))
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +147,7 @@ def test_preprocessing_threads_one_pins_children_and_uses_threads1_directory(pp,
 def test_preprocessing_stale_checkpoint_without_data_order_is_remeasured(pp, data, tmp_path, capsys):
     out = tmp_path / "out"
     first = _run_pp(pp, data, out, "--order", "sorted", "--case-backends", "pandas")
-    path = out / "checkpoints" / "preprocessing_fastmob_pandas_filter_100_sorted.json"
+    path = next((out / "checkpoints").rglob("preprocessing_fastmob_pandas_filter_100_sorted.json"))
     assert first[path.stem]["status"] == "ok"
     capsys.readouterr()
 
@@ -125,7 +163,7 @@ def test_preprocessing_stale_checkpoint_without_data_order_is_remeasured(pp, dat
     stale["average_seconds"] = 123.0
     path.write_text(json.dumps(stale), encoding="utf-8")
     _run_pp(pp, data, out, "--order", "sorted", "--case-backends", "pandas")
-    assert "stale checkpoint" in capsys.readouterr().out
+    assert "archived checkpoint" in capsys.readouterr().out
     fresh = json.loads(path.read_text(encoding="utf-8"))
     assert fresh["data_order"] == "sorted_file" and fresh["average_seconds"] != 123.0
 
@@ -159,13 +197,13 @@ def test_measures_both_orders_end_to_end(meas, data, tmp_path):
     cks = read_checkpoints(out / "checkpoints")
 
     assert set(cks) == {
-        "measures_fastmob_pandas_jump_lengths", "measures_fastmob_polars_jump_lengths",
-        "measures_fastmob_pandas_jump_lengths_sorted", "measures_fastmob_polars_jump_lengths_sorted",
+        "measures_fastmob_pandas_jump_lengths_100", "measures_fastmob_polars_jump_lengths_100",
+        "measures_fastmob_pandas_jump_lengths_sorted_100", "measures_fastmob_polars_jump_lengths_sorted_100",
     }
     for ck in cks.values():
         assert_protocol_checkpoint(ck)
         assert ck["name"] == "jump_lengths" and ck["size"] == 100 and ck["rows"] == 100
-    raw, srt = cks["measures_fastmob_pandas_jump_lengths"], cks["measures_fastmob_pandas_jump_lengths_sorted"]
+    raw, srt = cks["measures_fastmob_pandas_jump_lengths_100"], cks["measures_fastmob_pandas_jump_lengths_sorted_100"]
     # size 100 < file rows and no sub-full unsorted file: Indexed = seeded shuffle of the same head
     assert (raw["order"], raw["data_order"]) == ("raw", "shuffled_head")
     assert (srt["order"], srt["data_order"]) == ("sorted", "sorted_file")
@@ -184,7 +222,7 @@ def test_measures_full_size_indexed_reads_the_unsorted_file(meas, data, tmp_path
     argv = _meas_argv(data, out, "raw")
     argv[argv.index("--size") + 1] = str(meas.FULL_SIZE)
     assert meas.main(argv) == 0
-    ck = read_checkpoints(out / "checkpoints")["measures_fastmob_polars_jump_lengths"]
+    ck = read_checkpoints(out / "checkpoints")["measures_fastmob_polars_jump_lengths_-1"]
     assert_protocol_checkpoint(ck)
     assert ck["data_order"] == "unsorted_file" and ck["data_file"] == "brightkite_unsorted_4M.csv"
     sorted_ck_rows = len(__import__("pandas").read_csv(data / "brightkite_sorted_4M.csv"))
@@ -194,7 +232,7 @@ def test_measures_full_size_indexed_reads_the_unsorted_file(meas, data, tmp_path
 def test_measures_threads_one_and_stale_checkpoint(meas, data, tmp_path, capsys):
     out = tmp_path / "out"
     assert meas.main(_meas_argv(data, out, "sorted", "--threads", "1")) == 0
-    path = out / "checkpoints" / "measures_fastmob_polars_jump_lengths_sorted.json"
+    path = next((out / "checkpoints").rglob("measures_fastmob_polars_jump_lengths_sorted_100.json"))
     ck = json.loads(path.read_text(encoding="utf-8"))
     assert_protocol_checkpoint(ck, threads="1")
     assert meas.get_default_output_dir("1").name.endswith("_threads1")
@@ -205,41 +243,22 @@ def test_measures_threads_one_and_stale_checkpoint(meas, data, tmp_path, capsys)
     stale = {k: v for k, v in ck.items() if k != "data_order"} | {"average_seconds": 99.0}
     path.write_text(json.dumps(stale), encoding="utf-8")
     assert meas.main(_meas_argv(data, out, "sorted", "--threads", "1")) == 0
-    assert "stale checkpoint" in capsys.readouterr().out
+    assert "archived checkpoint" in capsys.readouterr().out
     fresh = json.loads(path.read_text(encoding="utf-8"))
     assert fresh["data_order"] == "sorted_file" and fresh["average_seconds"] != 99.0
 
 
 # ------------------------------------------------------------------ fake comparison-library interpreter
 
-FAKE_CHILD = '''#!{python}
-"""Stands in for a comparison library's interpreter: records how the parent invoked it, emits a protocol result."""
-import json, os, sys
-argv = sys.argv[1:]
-flags = {{a: argv[i + 1] for i, a in enumerate(argv) if a.startswith("--") and i + 1 < len(argv)}}
-size = int(flags["--size"])
-payload = {{"status": "ok", "rows": size, "provenance": {{"python_version": "fake", "versions": {{"fakelib": "0"}},
-    "fake_argv": argv, "thread_environment": {{k: os.environ.get(k) for k in ("POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")}}}}}}
-if flags["--child-mode"] == "memory":
-    payload["memory"] = {{"method": "vmhwm_reset", "delta_mb": 1.5, "peak_rss_mb": 50.0, "rss_before_mb": 48.5}}
-else:
-    payload.update(times_seconds=[2.0], average_seconds=2.0, stdev_seconds=0.0, minimum_seconds=2.0, warmup_seconds=2.5,
-                   iterations_completed=1, fresh_input_per_call=True,
-                   output_digest={{"kind": "table", "rows": size - 1, "columns": 2, "numeric_sum": 1.0, "type": "Fake"}})
-print({marker!r} + json.dumps(payload))
-'''
-
-
-def _fake_python(tmp_path: Path, marker: str) -> Path:
+def _fake_python(tmp_path: Path) -> Path:
     path = tmp_path / "fakevenv" / "bin" / "python"
     path.parent.mkdir(parents=True)
-    path.write_text(FAKE_CHILD.format(python=sys.executable, marker=marker), encoding="utf-8")
-    path.chmod(0o755)
+    path.touch()
     return path
 
 
 def test_preprocessing_comparison_child_gets_the_order_and_a_digest_mismatch_is_flagged(pp, data, tmp_path, monkeypatch):
-    monkeypatch.setenv("SKMOB_PYTHON", str(_fake_python(tmp_path, pp.RESULT_MARKER)))
+    monkeypatch.setenv("SKMOB_PYTHON", str(_fake_python(tmp_path)))
     out = tmp_path / "out"
     argv = _pp_argv(data, out, "--order", "both", "--threads", "1")
     argv[argv.index("--case-libraries") + 1] = "skmob"
@@ -264,7 +283,7 @@ def test_preprocessing_comparison_child_gets_the_order_and_a_digest_mismatch_is_
 
     # combine with real fastmob results: the table carries the skmob cell and flags its row-count disagreement with `*`
     results = list(cks.values()) + [
-        {**json.loads(Path(out / "checkpoints" / "preprocessing_skmob_filter_100.json").read_text(encoding="utf-8")),
+        {**cks["preprocessing_skmob_filter_100"],
          "library": "fastmob", "backend": "pandas", "output_digest": {"kind": "table", "rows": 100, "columns": 2, "numeric_sum": 1.0},
          "average_seconds": 0.5},
     ]
@@ -274,14 +293,14 @@ def test_preprocessing_comparison_child_gets_the_order_and_a_digest_mismatch_is_
 
 
 def test_measures_comparison_child_gets_the_order_and_never_a_presorted_flag(meas, data, tmp_path, monkeypatch):
-    monkeypatch.setenv("SKMOB_PYTHON", str(_fake_python(tmp_path, meas.RESULT_MARKER)))
+    monkeypatch.setenv("SKMOB_PYTHON", str(_fake_python(tmp_path)))
     out = tmp_path / "out"
     for order in ("raw", "sorted"):
         assert meas.main(_meas_argv(data, out, order, "--case-libraries", "skmob")) == 0
     cks = read_checkpoints(out / "checkpoints")
 
-    assert set(cks) == {"measures_skmob_jump_lengths", "measures_skmob_jump_lengths_sorted"}
-    raw, srt = cks["measures_skmob_jump_lengths"], cks["measures_skmob_jump_lengths_sorted"]
+    assert set(cks) == {"measures_skmob_jump_lengths_100", "measures_skmob_jump_lengths_sorted_100"}
+    raw, srt = cks["measures_skmob_jump_lengths_100"], cks["measures_skmob_jump_lengths_sorted_100"]
     assert_protocol_checkpoint(raw)
     assert_protocol_checkpoint(srt)
     assert (raw["data_order"], srt["data_order"]) == ("shuffled_head", "sorted_file")

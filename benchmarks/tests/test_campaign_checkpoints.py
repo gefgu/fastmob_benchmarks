@@ -1,0 +1,67 @@
+from pathlib import Path
+
+from benchmarks._common import metadata, runner
+
+
+def test_subject_version_changes_only_its_own_checkpoint_path(tmp_path):
+    old = metadata.environment_id("fastmob", "3.12.12", (("fastmob", "0.3.4"), ("polars", "1.0")))
+    new = metadata.environment_id("fastmob", "3.12.12", (("fastmob", "0.3.5"), ("polars", "1.0")))
+    comparator = metadata.environment_id("scikit-mobility", "3.11.15", (("scikit-mobility", "1.3"),))
+
+    def paths(fastmob_env):
+        return (
+            runner.checkpoint_path(tmp_path, "fastmob", "polars", fastmob_env, "filter_g5_raw.json"),
+            runner.checkpoint_path(tmp_path, "skmob", None, comparator, "filter_g5_raw.json"),
+        )
+
+    old_fastmob, old_comparator = paths(old)
+    new_fastmob, new_comparator = paths(new)
+    assert old_fastmob.parent.name.startswith("fastmob-0.3.4+")
+    assert new_fastmob.parent.name.startswith("fastmob-0.3.5+")
+    assert old_fastmob != new_fastmob
+    assert old_comparator == new_comparator
+
+
+def test_checkpoint_code_drift_and_iteration_change(tmp_path):
+    expected = {
+        "code_hash": "v1",
+        "data_file_sha256": "data",
+        "iterations_requested": 5,
+        "threads": "default",
+        "data_order": "sorted_file",
+        "fresh_input_per_call": True,
+        "timeout_seconds": 1800,
+    }
+    spark = {**expected, "status": "ok", "memory_method": "psutil_tree_peak_over_pre_call"}
+    assert runner.checkpoint_state(spark, expected, "memory") == "settled"
+    assert runner.checkpoint_state({**spark, "iterations_requested": 4}, expected, "speed") == "stale"
+    assert runner.checkpoint_state(spark, {**expected, "code_hash": "v2"}, "speed") == "stale"
+    assert runner.checkpoint_state({**spark, "memory_method": "unavailable"}, expected, "memory") == "current"
+
+    directory = tmp_path / "checkpoints"
+    path = runner.checkpoint_path(directory, "sparkmobility", None, "sparkmobility-1+abcd", "stay_g5_sorted.json")
+    path.parent.mkdir(parents=True)
+    path.write_text("old checkpoint")
+    archived = runner.supersede_checkpoint(path, directory)
+    assert not path.exists()
+    assert archived.relative_to(tmp_path).parts[0] == "superseded"
+    assert archived.parts[-3:] == path.parts[-3:]
+    assert archived.read_text() == "old checkpoint"
+
+
+def test_measurement_code_hash_excludes_reporting(tmp_path):
+    shared = tmp_path / "benchmarks" / "_common"
+    shared.mkdir(parents=True)
+    protocol = shared / "measure.py"
+    protocol.write_text("protocol v1")
+    export = shared / "results_export.py"
+    export.write_text("report v1")
+    entry = Path("benchmarks/preprocessing/run_table_benchmarks.py")
+    (tmp_path / entry).parent.mkdir()
+    (tmp_path / entry).write_text("runner v1")
+
+    original = metadata.measurement_code_hash((entry,), tmp_path)
+    export.write_text("report v2")
+    assert metadata.measurement_code_hash((entry,), tmp_path) == original
+    protocol.write_text("protocol v2")
+    assert metadata.measurement_code_hash((entry,), tmp_path) != original

@@ -40,6 +40,7 @@ from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
+from benchmarks._common import runner as common_runner  # noqa: E402
 from benchmarks._common.captions import rows_phrase  # noqa: E402
 from benchmarks._common.fmt import fmt_pair, fmt_speedup  # noqa: E402
 from benchmarks._common.output import (  # noqa: E402
@@ -998,7 +999,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "fresh_input_per_call": not args.no_fresh_input,
         "data_order": "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file",
         "data_file": data_file.name,
-        "data_file_sha256": common_datasets.sha256_of(data_file) if data_file.exists() else None,
+        "data_file_sha256": common_runner.input_sha256(data_file) if data_file.exists() else None,
     }
     elapsed = result["average_seconds"]
     memory_mb = result["operation_memory_mb"]
@@ -1064,18 +1065,30 @@ def run_suite(args: argparse.Namespace) -> int:
     cases = build_cases(args)
     print(f"checkpoint dir: {checkpoint_dir}", flush=True)
     results = []
+    code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
     for idx, case in enumerate(cases, start=1):
-        checkpoint_path = checkpoint_dir / case.checkpoint_name
+        data_file = data_file_for(case, args)
+        data_order = "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file"
+        python = venv_python(case.library, case.backend)
+        case_name = case.checkpoint_name
+        env_id = common_metadata.subject_environment_id(case.library, python) if python else "missing"
+        identity = common_runner.checkpoint_identity(args, data_file, data_order, code_hash)
+        checkpoint_path = common_runner.checkpoint_path(checkpoint_dir, case.library, case.backend, env_id, case_name)
+        old = common_runner.read_checkpoint(checkpoint_path)
+        state = common_runner.checkpoint_state(old, identity, "all")
         should_rerun = args.rerun or should_rerun_status(checkpoint_path, args)
-        stale = checkpoint_path.exists() and not checkpoint_is_current(checkpoint_path, case, args)
-        if stale:
-            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.label}", flush=True)
-        if checkpoint_path.exists() and not should_rerun and not stale:
-            result = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if checkpoint_path.exists() and (state in {"stale", "missing"} or should_rerun):
+            archived = common_runner.supersede_checkpoint(checkpoint_path, checkpoint_dir)
+            print(f"[{idx}/{len(cases)}] archived checkpoint for {case.label}: {archived}", flush=True)
+        if state == "settled" and not should_rerun:
+            result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
             result = measure_case(case, args)
+            attempts = old.get("speed_attempts", 0) if old and state == "current" and not should_rerun else 0
+            result.update(identity, env_id=env_id, speed_attempts=attempts + 1)
+            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write_json(result, checkpoint_path)
         results.append(result)
         partial_payload = build_payload(args, results)

@@ -2,17 +2,92 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata as importlib_metadata
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 THREAD_ENV_VARS = ("POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+
+ENVIRONMENT_QUERY = """
+import importlib.metadata
+import json
+import sys
+
+print(json.dumps({
+    "python_version": sys.version.split()[0],
+    "packages": [[dist.metadata["Name"], dist.version]
+                 for dist in importlib.metadata.distributions() if dist.metadata["Name"]],
+}))
+"""
+
+
+@cache
+def interpreter_inventory(python: Path) -> tuple[str, tuple[tuple[str, str], ...]]:
+    """Read the target environment without importing any subject library."""
+    result = subprocess.run(
+        [str(python), "-I", "-c", ENVIRONMENT_QUERY],
+        capture_output=True, text=True, timeout=30, check=True,
+    )
+    inventory = json.loads(result.stdout)
+    packages = tuple(sorted({
+        (normalize_distribution(name), version) for name, version in inventory["packages"]
+    }))
+    return inventory["python_version"], packages
+
+
+def normalize_distribution(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def environment_id(distribution: str, python_version: str, packages: tuple[tuple[str, str], ...]) -> str:
+    """Identify one subject independently of the other campaign environments."""
+    name = normalize_distribution(distribution)
+    versions = dict(packages)
+    version = versions.get(name)
+    if version is None:
+        raise ValueError(f"{name} is not installed in the selected environment")
+    requirements = sorted(f"{package}=={value}" for package, value in packages)
+    digest = hashlib.sha256("\n".join([python_version, *requirements]).encode()).hexdigest()[:8]
+    return f"{name}-{version}+{digest}"
+
+
+def subject_environment_id(library: str, python: Path) -> str:
+    distribution = "scikit-mobility" if library == "skmob" else library
+    return environment_id(distribution, *interpreter_inventory(python.absolute()))
+
+
+def measurement_code_files(
+    runners: tuple[Path, ...], root: Path = REPO_ROOT,
+) -> tuple[Path, ...]:
+    """Return the measurement sources relative to the repository root."""
+    files = set(runners)
+    for directory in ("benchmarks/_common", "benchmarks/correctness"):
+        files.update(
+            path.relative_to(root)
+            for path in (root / directory).rglob("*")
+            if path.is_file() and path.suffix in {".py", ".hpp", ".h", ".cpp", ".cc"}
+            and path.name != "results_export.py"
+            and not any(part == "tests" for part in path.relative_to(root).parts)
+            and not path.name.startswith("test_")
+        )
+    return tuple(sorted(files))
+
+
+def measurement_code_hash(runners: tuple[Path, ...], root: Path = REPO_ROOT) -> str:
+    digest = hashlib.sha256()
+    for path in measurement_code_files(runners, root):
+        digest.update(path.as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256((root / path).read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def git_commit(path: Path) -> str | None:

@@ -861,28 +861,36 @@ def run_suite(args: argparse.Namespace) -> int:
     cases = build_cases(args)
     staged_ok: dict[tuple[str, str], bool] = {}
     results = []
+    code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
     for idx, case in enumerate(cases, start=1):
-        path = ckpt_dir / case.checkpoint_name(args.size)
-        old = json.loads(path.read_text()) if path.exists() else None
-        if old is not None and old.get("status") == "ok" and not common_runner.is_current_checkpoint(old, threads=args.threads):
-            print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.label}", flush=True)
-            old = None
-        if old is not None and not (args.rerun or should_rerun_status(path, args)):
+        skip_reason = sparkmobility_skip_reason() if case.library == "sparkmobility" else None
+        if skip_reason:
+            print(f"skipped {case.label}: {skip_reason}", flush=True)
+            results.append({"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
+                            "size": args.size, "status": "skipped", "reason": skip_reason,
+                            "average_seconds": None, "operation_memory_mb": None})
+            continue
+        python = venv_python(case.library)
+        env_id = common_metadata.subject_environment_id(case.library, python) if python else "missing"
+        if case.library == "fastmob":
+            data_file = SORTED_CSV if case.order == "sorted" else RAW_CSV
+        else:
+            data_file = SORTED_PQ if case.order == "sorted" else RAW_PQ
+        identity = common_runner.checkpoint_identity(
+            args, data_file, "sorted_file" if case.order == "sorted" else "unsorted_file", code_hash,
+        )
+        path = common_runner.checkpoint_path(ckpt_dir, case.library, case.backend, env_id, case.checkpoint_name(args.size))
+        old = common_runner.read_checkpoint(path)
+        state = common_runner.checkpoint_state(old, identity, "all")
+        should_rerun = args.rerun or should_rerun_status(path, args)
+        if path.exists() and (state in {"stale", "missing"} or should_rerun):
+            archived = common_runner.supersede_checkpoint(path, ckpt_dir)
+            print(f"[{idx}/{len(cases)}] archived checkpoint for {case.label}: {archived}", flush=True)
+        if state == "settled" and not should_rerun:
             result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
             print(f"[{idx}/{len(cases)}]", flush=True)
-            skip_reason = sparkmobility_skip_reason() if case.library == "sparkmobility" else None
-            if skip_reason:
-                reason = skip_reason
-                print(f"skipped {case.label}: {reason}", flush=True)
-                result = {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
-                          "size": args.size, "status": "skipped", "reason": reason,
-                          "average_seconds": None, "operation_memory_mb": None}
-                # Toolchain skips are deliberately NOT checkpointed: they are re-evaluated on every
-                # run, so installing Java / the interpreter later takes effect without --rerun.
-                results.append(result)
-                continue
             stage_lib = "fastmob" if case.name in MODEL_CASES else case.library
             if (case.name in NEEDS_STAGE or case.name in MODEL_CASES) and not staged_ok.setdefault(
                     (stage_lib, case.order), ensure_stage(stage_lib, case.order, args)):
@@ -891,6 +899,9 @@ def run_suite(args: argparse.Namespace) -> int:
                           "average_seconds": None, "operation_memory_mb": None}
             else:
                 result = measure_case(case, args)
+            attempts = old.get("speed_attempts", 0) if old and state == "current" and not should_rerun else 0
+            result.update(identity, env_id=env_id, speed_attempts=attempts + 1)
+            path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write_json(result, path)
         results.append(result)
     cpu = detect_cpu_info()

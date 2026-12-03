@@ -44,11 +44,14 @@ def _library_version(library: str, versions: dict[str, str]) -> str | None:
 
 
 def suite_and_host(path: Path) -> tuple[str, str]:
-    """``<run_dir>/checkpoints/x.json``: run_dir is either ``<suite>/results/<slug>`` (real runs) or ``<suite>`` (quick)."""
-    run_dir = path.parent.parent
+    """Resolve the suite and host for flat and versioned checkpoint layouts."""
+    checkpoint_dir = next((parent for parent in path.parents if parent.name == "checkpoints"), path.parent)
+    run_dir = checkpoint_dir.parent
     if RUN_DIR_RE.match(run_dir.name):
         suite = run_dir.parent.parent.name if run_dir.parent.name == "results" else run_dir.parent.name
         return suite, run_dir.name
+    if run_dir.parent.name in {"default", "threads1"} and RUN_DIR_RE.match(run_dir.parent.parent.name):
+        return run_dir.name, run_dir.parent.parent.name
     return run_dir.name, ""
 
 
@@ -101,11 +104,16 @@ def flatten_checkpoint(path: Path, data: dict[str, Any]) -> dict[str, Any] | Non
 
 
 def collect(roots: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Walk every ``checkpoints/*.json`` under ``roots``; return (case rows, per-iteration sample rows)."""
+    """Read flat and versioned checkpoints under ``roots``."""
     rows, samples = [], []
     for root in roots:
         try:
-            paths = sorted(Path(root).rglob("checkpoints/*.json"))
+            paths = sorted(
+                checkpoint
+                for directory in Path(root).rglob("checkpoints")
+                if directory.is_dir()
+                for checkpoint in directory.rglob("*.json")
+            )
         except OSError:  # unreadable subdirectory (e.g. root-owned Docker cache)
             continue
         for path in paths:

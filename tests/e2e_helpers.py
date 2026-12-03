@@ -31,7 +31,7 @@ def load_module(relative: str, name: str):
 
 
 def read_checkpoints(directory: Path) -> dict[str, dict[str, Any]]:
-    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(Path(directory).glob("*.json"))}
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(Path(directory).rglob("*.json"))}
 
 
 def assert_protocol_checkpoint(ck: dict[str, Any], *, iterations: int = 1, threads: str = "default", memory: bool = True) -> None:

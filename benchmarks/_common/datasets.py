@@ -108,16 +108,18 @@ def sha256_of(path: Path) -> str:
         pass
     if key in cache:
         return cache[key]
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 24), b""):
-            digest.update(block)
-    cache[key] = digest.hexdigest()
+    cache[key] = file_sha256(path)
     try:
         _CHECKSUM_CACHE.write_text(json.dumps(cache, indent=1), encoding="utf-8")
     except OSError:
         pass
     return cache[key]
+
+
+def file_sha256(path: Path) -> str:
+    """Hash a file without writing to the dataset directory."""
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 def manifest(path: Path | None = None) -> dict:

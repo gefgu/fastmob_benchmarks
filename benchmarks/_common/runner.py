@@ -14,10 +14,12 @@ import re
 import signal
 import subprocess
 from collections.abc import Callable
+from datetime import datetime, timezone
+from functools import cache
 from pathlib import Path
 from typing import Any
 
-from benchmarks._common import measure, metadata
+from benchmarks._common import datasets, measure, metadata
 
 TIME_BIN = Path("/usr/bin/time")
 DEFAULT_ITERATIONS = 5
@@ -29,6 +31,11 @@ THREAD_LIMIT_ENV = {
     "OPENBLAS_NUM_THREADS": "1",
 }
 MEMORY_METHOD_NAME = "vmhwm_reset_single_call_delta_over_pre_call_rss"
+CURRENT_MEMORY_METHODS = {"vmhwm_reset", "psutil_tree_peak_over_pre_call"}
+CHECKPOINT_IDENTITY_FIELDS = (
+    "code_hash", "data_file_sha256", "iterations_requested", "threads", "data_order",
+    "fresh_input_per_call", "timeout_seconds",
+)
 
 
 def add_protocol_args(parser: Any, *, iterations: int = DEFAULT_ITERATIONS) -> None:
@@ -193,3 +200,83 @@ def is_current_checkpoint(old: dict[str, Any], *, threads: str, **expected: Any)
         and old.get("threads", "default") == threads
         and all(old.get(k) == v for k, v in expected.items())
     )
+
+
+def checkpoint_path(
+    directory: Path, library: str, backend: str | None, env_id: str, case_name: str,
+) -> Path:
+    """Build a checkpoint path inside the suite's checkpoint directory."""
+    subject = f"{library}-{backend}" if backend else library
+    return directory / subject / env_id / case_name
+
+
+@cache
+def _input_sha256(path: Path, signature: tuple[int, int, int]) -> str:
+    return datasets.file_sha256(path)
+
+
+def input_sha256(data_file: Path) -> str | None:
+    try:
+        stat = data_file.stat()
+    except FileNotFoundError:
+        return None
+    return _input_sha256(data_file, (stat.st_ino, stat.st_size, stat.st_mtime_ns))
+
+
+def checkpoint_identity(args: Any, data_file: Path, data_order: str, code_hash: str) -> dict[str, Any]:
+    return {
+        "data_file": data_file.name,
+        "data_file_sha256": input_sha256(data_file),
+        "data_order": data_order,
+        "code_hash": code_hash,
+        "iterations_requested": args.iterations,
+        "timeout_seconds": args.case_timeout_seconds,
+        "threads": args.threads,
+        "fresh_input_per_call": not args.no_fresh_input,
+    }
+
+
+def read_checkpoint(path: Path) -> dict[str, Any] | None:
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return old if isinstance(old, dict) else None
+
+
+def checkpoint_state(old: dict[str, Any] | None, expected: dict[str, Any], phase: str) -> str:
+    """Return missing, stale, current (pending), or settled for the requested phase."""
+    if old is None:
+        return "missing"
+    if any(key not in old or key not in expected or old[key] != expected[key] for key in CHECKPOINT_IDENTITY_FIELDS):
+        return "stale"
+    method = old.get("memory_method")
+    if method not in CURRENT_MEMORY_METHODS | {None, "pending", "unavailable"}:
+        return "stale"
+    status = old.get("status")
+    if status == "error" and old.get("speed_attempts", 0) < 2:
+        return "current"
+    if status not in {"ok", "timeout", "skipped", "error"}:
+        return "current"
+    if phase == "speed" or status != "ok":
+        return "settled"
+    modes = old.get("memory_status")
+    attempts = old.get("memory_attempts", {})
+    if isinstance(modes, dict):
+        settled = all(
+            modes.get(mode) in {"ok", "timeout"}
+            or (modes.get(mode) in {"error", "unavailable"} and attempts.get(mode, 0) >= 2)
+            for mode in ("cold", "steady")
+        )
+    else:
+        settled = method in CURRENT_MEMORY_METHODS
+    return "settled" if settled else "current"
+
+
+def supersede_checkpoint(path: Path, directory: Path) -> Path:
+    """Archive an obsolete checkpoint under the same suite, retaining its relative path."""
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    destination = directory.parent / "superseded" / timestamp / path.relative_to(directory)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    path.rename(destination)
+    return destination
