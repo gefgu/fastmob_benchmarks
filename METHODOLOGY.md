@@ -140,6 +140,13 @@ result JSON and never runs a case.
 
 ## 10. Reporting
 
+- **Published form.** `scripts/export_results.py` (`reproduce.sh export`) flattens the checkpoints into
+  `published/<host>/<suite>.csv` (one row per case) and `<suite>_samples.csv` (one row per timed iteration), plus
+  `published/RESULTS.md` and SVG bars. The page states the headline the way a reader needs it: the number of cases in
+  which fastmob (its faster backend) is the fastest library, and the **geometric mean** speedup and memory ratio against
+  each comparison library, with the host, library versions and harness commit. Comparisons whose outputs disagree on row
+  count are excluded from the headline and listed. The export reads result JSON only; it never runs a case.
+
 - Tables: mean seconds / MB, `n/a` (no analogue or environment), `>timeout` (exceeded the case limit; the limit is
   stated in the note), `*` (output disagrees). Table notes stay 1–3 lines (see CONTRIBUTING.md); methodology detail lives here.
 - Speedup = comparison mean ÷ fastmob mean; the comparison is the **fastest completed** library, not the first listed.

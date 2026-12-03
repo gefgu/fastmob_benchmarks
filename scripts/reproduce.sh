@@ -37,6 +37,8 @@ Commands:
   tables [suites...]             FULL campaign through scripts/run_campaign.sh. This is the multi-hour
                                  path (needs `data --full` and `setup --all`); default suites:
                                  preprocessing measures.
+  export [DIR...] [--out DIR]    Flatten checkpoints into CSVs + RESULTS.md + SVG charts (default: every
+                                 benchmarks/*/results -> published/). Reads result JSON only.
   figures                        Plot existing results: plot_benchmarks.py --suite all --metric both.
   test                           pytest -m "not slow" benchmarks tests.
   help                           This message. `<command> --help` shows per-command help.
@@ -222,7 +224,7 @@ PYEOF
 
     echo "== quick run: data=$data_path out=$out libraries(preprocessing)=${prep_libs[*]} libraries(measures)=${meas_libs[*]}"
     # Only the directories this command writes are replaced; anything else in --out is left alone.
-    rm -rf "$out/preprocessing" "$out/measures" "$out/figures"
+    rm -rf "$out/preprocessing" "$out/measures" "$out/figures" "$out/published"
     mkdir -p "$out"
 
     echo "== [1/3] preprocessing (Indexed + Presorted)"
@@ -253,6 +255,7 @@ PYEOF
     if [ ${#meas_libs[@]} -eq 1 ]; then
         echo "(measures figures compare libraries; none drawn because no comparison env exists. Run 'scripts/reproduce.sh setup' for skmob.)"
     fi
+    "$PY" scripts/export_results.py "$out/preprocessing" "$out/measures" --out "$out/published" || echo "(CSV export failed)" >&2
     # A smoke run that measured nothing must not pass: every fastmob checkpoint has to be status "ok".
     "$PY" - "$out" <<'PYEOF'
 import json, pathlib, sys
@@ -293,6 +296,19 @@ cmd_tables() {
     [ "$gov" = "performance" ] || echo "WARNING: CPU governor is '$gov', not 'performance' (results are recorded with it)." >&2
     echo "Full campaign (multi-hour): suites=$list" >&2
     bash scripts/run_campaign.sh --suites "$list" ${passthrough[@]+"${passthrough[@]}"}
+    echo "Exporting CSVs and RESULTS.md to published/ ..." >&2
+    cmd_export || echo "export failed (the checkpoints are intact; rerun: scripts/reproduce.sh export)" >&2
+}
+
+cmd_export() {
+    wants_help "$@" && { python3 scripts/export_results.py --help; return 0; }
+    local PY roots=()
+    PY="$(bash scripts/fastmob_python.sh)"
+    if [ $# -eq 0 ] || [ "${1:0:1}" = "-" ]; then
+        for d in benchmarks/*/results; do [ -d "$d" ] && roots+=("$d"); done
+        [ ${#roots[@]} -gt 0 ] || die "no benchmarks/*/results directories found (run a campaign first)"
+    fi
+    "$PY" scripts/export_results.py ${roots[@]+"${roots[@]}"} "$@"
 }
 
 cmd_figures() {
@@ -316,6 +332,7 @@ case "$cmd" in
     data) cmd_data "$@" ;;
     quick) cmd_quick "$@" ;;
     tables) cmd_tables "$@" ;;
+    export) cmd_export "$@" ;;
     figures) cmd_figures "$@" ;;
     test) cmd_test "$@" ;;
     help|-h|--help) usage_main ;;

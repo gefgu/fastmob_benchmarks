@@ -25,7 +25,8 @@ catch disagreeing results, and full provenance in every result file.
 
 ## Status (read this first)
 
-- The repository ships **the harness only**. No benchmark results are committed; result directories are git-ignored
+- The repository ships **the harness only** until a campaign is published: raw result directories are git-ignored; the
+  published, human-readable form is `published/` (tidy CSVs, `RESULTS.md`, SVG charts; see below). Result directories are git-ignored
   and created by the runners. Earlier, pre-protocol results are kept only at the git tag `pre-protocol-archive`
   (they used a different method and must not be mixed with new runs).
 - The new protocol and runners have been exercised by unit tests and small smoke runs. **No full-scale campaign has
@@ -66,6 +67,7 @@ bash scripts/reproduce.sh setup [--all]          # root .venv from uv.lock; --al
 bash scripts/reproduce.sh data [--quick|--full]  # download + checksum-verify + derive inputs (default: quick)
 bash scripts/reproduce.sh quick [--synthetic] [--out DIR]   # smoke path, writes under results/quick/
 bash scripts/reproduce.sh tables [suites...]     # full, multi-hour path via scripts/run_campaign.sh
+bash scripts/reproduce.sh export                 # checkpoints -> published/ (CSVs, RESULTS.md, SVG charts); `tables` runs it at the end
 bash scripts/reproduce.sh figures                # plots from the result directories
 bash scripts/reproduce.sh test                   # unit tests, no benchmark runs
 ```
