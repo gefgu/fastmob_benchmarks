@@ -205,21 +205,13 @@ def test_preprocessing_mixed_sizes_rank_full_as_largest(tmp_path):
     assert "on the full dataset" in (tmp_path / "preprocessing_table.tex").read_text()
 
 
-def test_measures_checkpoint_requires_matching_size(tmp_path):
-    import argparse
-    import json
-
+def test_measures_checkpoint_names_include_size(tmp_path):
     mod = _load("benchmarks/measures/run_table_benchmarks.py", "ws3b_measures_ckpt")
     data = tmp_path / "brightkite_sorted_4M.csv"
-    data.write_text("user,check-in_time,latitude,longitude,location_id\n" + "".join(f"{i},2009-01-01T00:00:00Z,1.0,2.0,x\n" for i in range(5)))
-    case = mod.Case("fastmob", "jump_lengths", "pandas", "sorted")
-    ckpt = tmp_path / "c.json"
-    ckpt.write_text(json.dumps({"data_order": "sorted_file", "memory_method": "vmhwm_reset", "threads": "default",
-                                "fresh_input_per_call": True, "size": 100}))
-    args = argparse.Namespace(data_path=data, size=100, threads="default", no_fresh_input=False)
-    assert mod.checkpoint_is_current(ckpt, case, args)
-    args.size = FULL_SIZE
-    assert not mod.checkpoint_is_current(ckpt, case, args)  # different size -> rerun
+    data.write_text("user,check-in_time,latitude,longitude,location_id\n1,2009-01-01T00:00:00Z,1.0,2.0,x\n")
+    common = ["--data-path", str(data), "--names", "jump_lengths", "--order", "sorted", "--case-libraries", "fastmob"]
+    small, full = [mod.list_cases(mod.parse_args([*common, "--size", size])) for size in ("100", "-1")]
+    assert {row["case_file"] for row in small}.isdisjoint(row["case_file"] for row in full)
 
 
 def test_measures_tables_from_synthetic_payload(tmp_path):

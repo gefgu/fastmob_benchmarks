@@ -27,6 +27,7 @@ REPO_ROOT = HERE.parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import process_bench  # noqa: E402
@@ -38,21 +39,27 @@ SIZES = ("1k", "10k", "100k", "1M", "4M")
 TIMEOUT_S = 1800
 
 
+@campaign_entrypoint
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sizes", nargs="+", choices=SIZES, default=list(SIZES))
     parser.add_argument("--iterations", type=int, default=process_bench.DEFAULT_ITERATIONS)
     parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--list-cases", action="store_true")
     args = parser.parse_args()
 
-    cpu = common_metadata.host_provenance()
-    out_dir = args.output_dir or (HERE / "results" / cpu_slug(detect_cpu_info()))
-    out_dir.mkdir(parents=True, exist_ok=True)
     cases: list[tuple[str, list[str]]] = []
     for size in args.sizes:
         data = DATA_DIR / f"brightkite_sorted_{size}.csv"
         cases.append((f"movetk_jump_lengths_baseline_{size}", [str(MOVETK_BUILD / "jump_lengths_baseline"), str(data)]))
         cases.append((f"movetk_jump_lengths_bench_{size}", [str(MOVETK_BUILD / "jump_lengths_bench"), str(data)]))
+
+    if args.list_cases:
+        print(json.dumps([{"operation": label, "command": cmd} for label, cmd in cases]))
+        return 0
+    cpu = common_metadata.host_provenance()
+    out_dir = args.output_dir or (HERE / "results" / cpu_slug(detect_cpu_info()))
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     metadata: dict[str, Any] = {
         "platform": platform.platform(),

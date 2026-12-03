@@ -4,6 +4,7 @@ import pytest
 
 from benchmarks._common import env, metadata, runner
 from benchmarks.sparkmobility import run_table_benchmarks as sparkmobility
+from tests.e2e_helpers import stub_clock
 
 
 def test_cpu_governor_turbo_smt_and_counter_use_stubbed_files(tmp_path):
@@ -49,6 +50,7 @@ def test_spark_threads1_limits_python_and_spark_argv(tmp_path, monkeypatch):
     python = tmp_path / "env" / "bin" / "python"
     monkeypatch.setattr(sparkmobility, "venv_python", lambda library: python)
     monkeypatch.setattr(sparkmobility, "RAW_CSV", tmp_path / "missing.csv")
+    stub_clock(monkeypatch, sparkmobility)
     seen = {}
 
     def fake_popen(cmd, *, env, **kwargs):

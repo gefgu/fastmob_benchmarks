@@ -37,6 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint, lock_fds  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
@@ -896,7 +897,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
 
     env = common_runner.phased_child_env(python, args.threads, child_mode)
 
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    launch_time = time.monotonic()
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True, pass_fds=lock_fds())
     timed_out = False
     try:
         stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
@@ -904,18 +906,19 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
         timed_out = True
         os.killpg(proc.pid, signal.SIGKILL)
         stdout, stderr = proc.communicate()
+    wall_elapsed = time.monotonic() - launch_time
 
     rss = parse_max_rss_kb(stderr)
     child = parse_child_result(stdout)
-    common = {"maximum_rss_kb": rss, "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child,
+    common = {"maximum_rss_kb": rss, "stdout": stdout, "wall_elapsed_seconds": wall_elapsed, "stderr": stderr, "returncode": proc.returncode, "child": child,
               "python_executable": str(python)}
     if timed_out:
         return {"status": "timeout", "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds", **common}
-    status = child.get("status", "error" if proc.returncode else "unknown")
+    status = child.get("status", "unknown")
     reason = child.get("reason")
-    if proc.returncode != 0 and status == "unknown":
+    if status == "unknown":
         status = "error"
-        reason = stderr.strip()[-500:]
+        reason = stderr.strip()[-500:] or f"child produced no result (exit {proc.returncode})"
     return {"status": status, "reason": reason, **common}
 
 
@@ -1048,6 +1051,17 @@ def case_matches_filters(case: Case, args: argparse.Namespace) -> bool:
     return not (args.case_backends and (case.backend or "none") not in args.case_backends)
 
 
+def list_cases(args: argparse.Namespace) -> list[dict[str, Any]]:
+    result = []
+    for case in build_cases(args):
+        source = data_file_for(case, args)
+        result.append(common_runner.planned_case(
+            args, case, name=case.operation, filename=case.checkpoint_name, source=source,
+            data_order=case_data_order(case, source, args), size="fixed_pair" if case.order == "none" else case.size,
+        ))
+    return result
+
+
 def run_suite(args: argparse.Namespace) -> int:
     output_dir = args.output_dir or get_default_output_dir(args.threads)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1056,7 +1070,7 @@ def run_suite(args: argparse.Namespace) -> int:
     cases = build_cases(args)
     print(f"checkpoint dir: {checkpoint_dir}", flush=True)
     results = []
-    code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
+    code_hash = common_runner.run_code_hash(Path(__file__))
     for idx, case in enumerate(cases, start=1):
         data_file = data_file_for(case, args)
         data_order = case_data_order(case, data_file, args)
@@ -1103,6 +1117,7 @@ def run_suite(args: argparse.Namespace) -> int:
             )
         if result is None:
             continue
+        common_runner.smoke_resume_interrupt(output_dir, idx)
         results.append(result)
         partial_payload = build_payload(args, results)
         write_json(partial_payload, output_dir / "preprocessing_benchmarks_partial.json")
@@ -1138,26 +1153,6 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
         },
         "results": results,
     }
-
-
-def checkpoint_is_current(checkpoint_path: Path, case: Case, args: argparse.Namespace) -> bool:
-    """A reusable checkpoint was produced by the current protocol (METHODOLOGY.md).
-
-    Checkpoints written before the order/memory fixes lack ``data_order`` or
-    ``memory_method`` and were measured on sorted data for every library, so
-    they must not be mixed into current tables.
-    """
-    try:
-        old = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False
-    expected_order = "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file"
-    return (
-        old.get("data_order") == expected_order
-        and old.get("memory_method") in {"vmhwm_reset", "unavailable"}
-        and old.get("threads", "default") == args.threads
-        and old.get("fresh_input_per_call") == (not args.no_fresh_input)
-    )
 
 
 def should_rerun_status(checkpoint_path: Path, args: argparse.Namespace) -> bool:
@@ -1312,6 +1307,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Recompute only existing checkpoints with one of these statuses.",
     )
+    parser.add_argument("--list-cases", action="store_true", help="List case identities as JSON and exit")
     parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     args = parser.parse_args(argv)
     if (args.rung or args.rungs) and args.ladder is None:
@@ -1321,8 +1317,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        print(json.dumps(list_cases(args)))
+        return 0
     if args.child_mode:
         return run_child(args)
     if args.results_json:

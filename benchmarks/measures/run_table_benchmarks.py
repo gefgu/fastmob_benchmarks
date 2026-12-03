@@ -51,6 +51,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint, lock_fds  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
@@ -940,7 +941,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
 
     env = common_runner.phased_child_env(python, args.threads, child_mode)
 
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    launch_time = time.monotonic()
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True, pass_fds=lock_fds())
     timed_out = False
     try:
         stdout, stderr = proc.communicate(timeout=args.case_timeout_seconds)
@@ -948,18 +950,19 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
         timed_out = True
         os.killpg(proc.pid, signal.SIGKILL)
         stdout, stderr = proc.communicate()
+    wall_elapsed = time.monotonic() - launch_time
 
     rss = parse_max_rss_kb(stderr)
     child = parse_child_result(stdout)
-    common = {"maximum_rss_kb": rss, "stdout": stdout, "stderr": stderr, "returncode": proc.returncode, "child": child,
+    common = {"maximum_rss_kb": rss, "stdout": stdout, "wall_elapsed_seconds": wall_elapsed, "stderr": stderr, "returncode": proc.returncode, "child": child,
               "python_executable": str(python)}
     if timed_out:
         return {"status": "timeout", "reason": f"case exceeded timeout of {args.case_timeout_seconds:g} seconds", **common}
-    status = child.get("status", "error" if proc.returncode else "unknown")
+    status = child.get("status", "unknown")
     reason = child.get("reason")
-    if proc.returncode != 0 and status == "unknown":
+    if status == "unknown":
         status = "error"
-        reason = stderr.strip()[-500:]
+        reason = stderr.strip()[-500:] or f"child produced no result (exit {proc.returncode})"
     return {"status": status, "reason": reason, **common}
 
 
@@ -1015,23 +1018,6 @@ def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any]
     return result
 
 
-def checkpoint_is_current(checkpoint_path: Path, case: Case, args: argparse.Namespace) -> bool:
-    """A reusable checkpoint was produced by the current protocol (METHODOLOGY.md)."""
-    try:
-        old = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False
-    _, shuffled = resolve_ordered_input(args.data_path, case.order, args.size)
-    expected = ("unsorted_file" if not shuffled else "shuffled_head") if case.order == "raw" else "sorted_file"
-    return (
-        old.get("data_order") == expected
-        and old.get("size") == args.size
-        and old.get("memory_method") in {"vmhwm_reset", "unavailable"}
-        and old.get("threads", "default") == args.threads
-        and old.get("fresh_input_per_call") == (not args.no_fresh_input)
-    )
-
-
 def build_cases(args: argparse.Namespace) -> list[Case]:
     names = args.names or [m.name for m in ALL_METRICS]
     cases: list[Case] = []
@@ -1056,6 +1042,19 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
     return cases
 
 
+def list_cases(args: argparse.Namespace) -> list[dict[str, Any]]:
+    result = []
+    for case in build_cases(args):
+        source, shuffled = case_input_path(case, args)
+        data_order = "shuffled_head" if shuffled else ("unsorted_file" if case.order == "raw" else "sorted_file")
+        name = case.checkpoint_name if case.rung else f"{Path(case.checkpoint_name).stem}_{args.size}.json"
+        result.append(common_runner.planned_case(
+            args, case, name=case.name, filename=name, source=source, data_order=data_order,
+            size=case.rows if case.rung else args.size,
+        ))
+    return result
+
+
 def run_suite(args: argparse.Namespace) -> int:
     output_dir = args.output_dir or get_default_output_dir(args.threads)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1064,7 +1063,7 @@ def run_suite(args: argparse.Namespace) -> int:
     cases = build_cases(args)
     print(f"checkpoint dir: {checkpoint_dir}", flush=True)
     results = []
-    code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
+    code_hash = common_runner.run_code_hash(Path(__file__))
     for idx, case in enumerate(cases, start=1):
         data_file, shuffled = case_input_path(case, args)
         data_order = "shuffled_head" if shuffled else ("unsorted_file" if case.order == "raw" else "sorted_file")
@@ -1111,6 +1110,7 @@ def run_suite(args: argparse.Namespace) -> int:
             )
         if result is None:
             continue
+        common_runner.smoke_resume_interrupt(output_dir, idx)
         results.append(result)
 
     payload = build_payload(args, results)
@@ -1247,6 +1247,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--checkpoint-dir", type=Path, default=None)
     parser.add_argument("--rerun", action="store_true")
     parser.add_argument("--rerun-statuses", choices=["ok", "skipped", "error", "timeout"], nargs="+", default=None)
+    parser.add_argument("--list-cases", action="store_true", help="List case identities as JSON and exit")
     parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     parser.add_argument("--skip-real-entropy-first-pass", action="store_true")
     parser.add_argument("--tables-from", dest="results_json", type=Path, default=None, help="Rebuild the tables from a measures_benchmarks.json.")
@@ -1256,8 +1257,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        print(json.dumps(list_cases(args)))
+        return 0
     if args.child_mode:
         return run_child(args)
     if args.results_json:

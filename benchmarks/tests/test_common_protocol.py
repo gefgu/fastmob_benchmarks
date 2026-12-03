@@ -211,28 +211,6 @@ def test_preprocessing_indexed_and_presorted_use_different_order_same_content(tm
     assert key(head_idx) == key(head_pre)  # identical logical data, different order
 
 
-def test_stale_checkpoints_are_not_reused(tmp_path: Path):
-    import argparse
-    import json
-
-    runner = _load_runner("pp_runner2", "preprocessing/run_table_benchmarks.py")
-    case = runner.Case("skmob", "filter", 1000, None, "raw")
-    args = argparse.Namespace(threads="default", no_fresh_input=False)
-    path = tmp_path / "ck.json"
-    path.write_text(json.dumps({"status": "ok", "average_seconds": 1.0}))  # pre-protocol checkpoint
-    assert not runner.checkpoint_is_current(path, case, args)
-    path.write_text(json.dumps({
-        "status": "ok", "data_order": "unsorted_file_or_shuffled_head", "memory_method": "vmhwm_reset",
-        "threads": "default", "fresh_input_per_call": True,
-    }))
-    assert runner.checkpoint_is_current(path, case, args)
-    path.write_text(json.dumps({
-        "status": "ok", "data_order": "sorted_file", "memory_method": "vmhwm_reset",
-        "threads": "default", "fresh_input_per_call": True,
-    }))
-    assert not runner.checkpoint_is_current(path, case, args)  # sorted data must not satisfy an Indexed case
-
-
 def test_timed_rounds_builds_fresh_inputs_and_reports_warmup(fake_clock):
     inputs: list[list[int]] = []
 

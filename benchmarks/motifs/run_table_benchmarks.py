@@ -27,6 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint  # noqa: E402
 from benchmarks._common import fmt as common_fmt  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import output as common_output  # noqa: E402
@@ -402,11 +403,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Recompute only existing checkpoints with one of these statuses.",
     )
     parser.add_argument("--case-timeout-seconds", type=float, default=1800.0)
+    parser.add_argument("--list-cases", action="store_true", help="List planned cases and exit")
     return parser.parse_args(argv)
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        return common_runner.show_case_list(build_cases(args))
     if args.child_mode:
         return run_child(args)
     if args.results_json:

@@ -48,6 +48,7 @@ REPO_ROOT = HERE.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
@@ -231,11 +232,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--results-dir", type=Path, default=None)
     common_runner.add_protocol_args(parser)
+    parser.add_argument("--list-cases", action="store_true", help="List planned cases and exit")
     return parser.parse_args(argv)
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        return common_runner.show_case_list([{"library": "fastmob", "operation": "recast_from_staypoints", "size": rows, "backend": backend} for rows in sorted(args.rows, key=lambda value: (value == FULL_ROWS, value)) for backend in (("pandas", "polars") if args.backend == "both" else (args.backend,))])
     if args.child_mode:
         return run_child(args)
     if args.results_dir is None:

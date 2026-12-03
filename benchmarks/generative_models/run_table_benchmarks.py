@@ -35,6 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint, lock_fds  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
@@ -237,7 +238,7 @@ def run_gen_invocation(inv: dict[str, Any], output_dir: Path, *, rerun: bool) ->
 
     print(f"starting {label}: {' '.join(cmd)}", flush=True)
     start = time.perf_counter_ns()
-    proc = subprocess.Popen(cmd, cwd=GEN_DIR, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(cmd, cwd=GEN_DIR, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, pass_fds=lock_fds())
     try:
         stdout, _ = proc.communicate(timeout=inv["timeout"])
     except subprocess.TimeoutExpired:
@@ -353,7 +354,7 @@ def run_next_location_memory_case(library: str, tier: str, *, timeout: float) ->
     label = f"next_location_memory_{library}_{tier}"
     print(f"starting {label}", flush=True)
     start = time.perf_counter_ns()
-    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, pass_fds=lock_fds())
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -778,6 +779,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--next-location-timeout", type=float, default=600.0)
     parser.add_argument("--tables-from", dest="tables_from", type=Path, default=None)
     parser.add_argument("--threads", choices=["default", "1"], default="default")
+    parser.add_argument("--list-cases", action="store_true", help="List planned cases and exit")
     return parser.parse_args(argv)
 
 
@@ -797,8 +799,11 @@ def run_suite(args: argparse.Namespace) -> int:
     return 0
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        return common_runner.show_case_list([*GEN_INVOCATIONS, *({"library": lib, "tier": tier, "operation": "next_location", "phase": "memory"} for lib in ("fastmob", "humobi") for tier in NEXT_LOCATION_TIERS)])
     global THREADS
     THREADS = args.threads
     if args.child_mode == "next_location_memory":

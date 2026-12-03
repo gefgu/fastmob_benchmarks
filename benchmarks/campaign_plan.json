@@ -1,0 +1,324 @@
+{
+  "fastmob_version": "0.3.4",
+  "iterations": 5,
+  "measured_rungs": {
+    "brightkite": [
+      "b1412",
+      "b5649",
+      "b16947",
+      "b51406"
+    ],
+    "geolife": [
+      "g5",
+      "g20",
+      "g60",
+      "g182"
+    ]
+  },
+  "schema_version": 1,
+  "seed": 42,
+  "smoke_rungs": {
+    "brightkite": [
+      "bsmoke",
+      "bprobe1M"
+    ],
+    "geolife": [
+      "gsmoke",
+      "gprobe1M"
+    ]
+  },
+  "stability_probes": [
+    {
+      "backend": "pandas",
+      "library": "fastmob",
+      "operation": "compress",
+      "order": "sorted",
+      "rung": "g60"
+    },
+    {
+      "backend": "polars",
+      "library": "fastmob",
+      "operation": "segment_stop",
+      "order": "raw",
+      "rung": "g60"
+    },
+    {
+      "backend": null,
+      "library": "skmob",
+      "operation": "filter",
+      "order": "raw",
+      "rung": "g5"
+    }
+  ],
+  "stages": [
+    "A1",
+    "A2",
+    "B1",
+    "B2"
+  ],
+  "suites": {
+    "measures": {
+      "comparison_libraries": {
+        "activity_transition_matrix": [],
+        "compute_profiles": [],
+        "daily_activity_distribution": [],
+        "distance_straight_line": [
+          "skmob",
+          "movingpandas",
+          "ptrail",
+          "tracktable"
+        ],
+        "diversity": [],
+        "exploration_profiling": [],
+        "frequency_rank": [
+          "skmob"
+        ],
+        "home_location": [
+          "skmob",
+          "transbigdata"
+        ],
+        "homes_per_location": [
+          "skmob"
+        ],
+        "individual_mobility_network": [
+          "skmob"
+        ],
+        "intermittance_and_degree_of_return": [],
+        "jump_lengths": [
+          "skmob",
+          "humobi",
+          "movingpandas",
+          "ptrail",
+          "trackintel",
+          "tracktable",
+          "transbigdata"
+        ],
+        "k_radius_of_gyration": [
+          "skmob"
+        ],
+        "location_frequency": [
+          "skmob",
+          "humobi"
+        ],
+        "max_distance_from_home": [
+          "skmob"
+        ],
+        "maximum_distance": [
+          "skmob",
+          "movingpandas"
+        ],
+        "mean_area_volume": [],
+        "mean_square_displacement": [
+          "skmob",
+          "humobi"
+        ],
+        "number_of_locations": [
+          "skmob",
+          "humobi",
+          "ptrail"
+        ],
+        "number_of_visits": [
+          "skmob"
+        ],
+        "od_matrix": [
+          "humobi",
+          "transbigdata"
+        ],
+        "od_metrics_per_area": [],
+        "radius_of_gyration": [
+          "skmob",
+          "humobi",
+          "movingpandas",
+          "trackintel",
+          "tracktable"
+        ],
+        "random_entropy": [
+          "skmob",
+          "humobi"
+        ],
+        "random_location_entropy": [
+          "skmob"
+        ],
+        "real_entropy": [
+          "skmob",
+          "humobi"
+        ],
+        "recency_rank": [
+          "skmob"
+        ],
+        "regularity": [
+          "humobi"
+        ],
+        "trajectory_entropy": [
+          "transbigdata"
+        ],
+        "trajectory_predictability": [
+          "humobi"
+        ],
+        "uncorrelated_entropy": [
+          "skmob",
+          "humobi"
+        ],
+        "uncorrelated_location_entropy": [
+          "skmob"
+        ],
+        "visit_purpose_distribution": [],
+        "visits_per_location": [
+          "skmob",
+          "humobi"
+        ],
+        "visits_per_time_unit": [
+          "skmob"
+        ],
+        "waiting_times": [
+          "skmob",
+          "humobi",
+          "movingpandas"
+        ],
+        "work_location": [
+          "trackintel",
+          "transbigdata"
+        ]
+      },
+      "tier1": [
+        "jump_lengths",
+        "radius_of_gyration",
+        "distance_straight_line",
+        "number_of_locations",
+        "waiting_times",
+        "home_location",
+        "location_frequency",
+        "maximum_distance",
+        "mean_square_displacement",
+        "od_matrix",
+        "random_entropy",
+        "real_entropy",
+        "uncorrelated_entropy",
+        "visits_per_location",
+        "work_location"
+      ],
+      "tier2": [
+        "frequency_rank",
+        "homes_per_location",
+        "individual_mobility_network",
+        "k_radius_of_gyration",
+        "max_distance_from_home",
+        "number_of_visits",
+        "random_location_entropy",
+        "recency_rank",
+        "regularity",
+        "trajectory_entropy",
+        "trajectory_predictability",
+        "uncorrelated_location_entropy",
+        "visits_per_time_unit",
+        "activity_transition_matrix",
+        "compute_profiles",
+        "daily_activity_distribution",
+        "diversity",
+        "exploration_profiling",
+        "intermittance_and_degree_of_return",
+        "mean_area_volume",
+        "od_metrics_per_area",
+        "visit_purpose_distribution"
+      ]
+    },
+    "preprocessing": {
+      "comparison_libraries": {
+        "cluster": [
+          "skmob"
+        ],
+        "compress": [
+          "skmob",
+          "movingpandas"
+        ],
+        "distance_dtw": [],
+        "distance_frechet": [],
+        "distance_hausdorff": [],
+        "distance_lcss": [],
+        "filter": [
+          "skmob"
+        ],
+        "interpolate_linear": [
+          "ptrail"
+        ],
+        "outlier_greedy": [],
+        "outlier_hampel": [
+          "ptrail"
+        ],
+        "outlier_smart_greedy": [],
+        "outlier_zheng": [],
+        "segment_angle_change": [
+          "movingpandas"
+        ],
+        "segment_observation_gap": [
+          "movingpandas"
+        ],
+        "segment_speed": [
+          "movingpandas"
+        ],
+        "segment_stop": [
+          "movingpandas"
+        ],
+        "segment_temporal": [
+          "movingpandas"
+        ],
+        "segment_value_change": [
+          "movingpandas"
+        ],
+        "simplify_douglas_peucker": [
+          "movingpandas"
+        ],
+        "simplify_max_distance": [
+          "movingpandas"
+        ],
+        "simplify_min_distance": [
+          "movingpandas"
+        ],
+        "simplify_min_time_delta": [
+          "movingpandas"
+        ],
+        "simplify_top_down_time_ratio": [
+          "movingpandas"
+        ],
+        "smooth_kalman": [
+          "movingpandas"
+        ],
+        "stay_locations": [
+          "skmob",
+          "movingpandas"
+        ]
+      },
+      "tier1": [
+        "compress",
+        "stay_locations",
+        "filter",
+        "interpolate_linear",
+        "segment_stop",
+        "simplify_douglas_peucker"
+      ],
+      "tier2": [
+        "cluster",
+        "outlier_hampel",
+        "segment_angle_change",
+        "segment_observation_gap",
+        "segment_speed",
+        "segment_temporal",
+        "segment_value_change",
+        "simplify_max_distance",
+        "simplify_min_distance",
+        "simplify_min_time_delta",
+        "simplify_top_down_time_ratio",
+        "smooth_kalman",
+        "distance_dtw",
+        "distance_frechet",
+        "distance_hausdorff",
+        "distance_lcss",
+        "outlier_greedy",
+        "outlier_smart_greedy",
+        "outlier_zheng"
+      ]
+    }
+  },
+  "timeout_seconds": 1800,
+  "wave": 1
+}

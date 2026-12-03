@@ -17,13 +17,15 @@ import re
 import signal
 import subprocess
 from collections.abc import Callable
+from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 from benchmarks._common import datasets, measure, metadata
-from benchmarks._common.output import atomic_write_json
+from benchmarks._common.campaign_lock import lock_fds
+from benchmarks._common.output import atomic_write_json, smoke_root
 from benchmarks._common.process_bench import parse_elapsed
 
 TIME_BIN = Path("/usr/bin/time")
@@ -62,6 +64,11 @@ def add_protocol_args(parser: Any, *, iterations: int = DEFAULT_ITERATIONS) -> N
 
 def add_phase_arg(parser: Any) -> None:
     parser.add_argument("--phase", choices=("speed", "memory", "all"), default="all")
+
+
+def show_case_list(cases: list) -> int:
+    print(json.dumps([asdict(case) if is_dataclass(case) else case for case in cases], default=str))
+    return 0
 
 
 def add_pair_arg(parser: Any) -> None:
@@ -189,6 +196,7 @@ def timing_diagnostics(run: dict[str, Any], threads: str) -> dict[str, Any]:
     ratio = accounting["cpu_ratio"]
     return {
         **accounting,
+        "wall_elapsed_seconds": run.get("wall_elapsed_seconds"),
         "maximum_seconds": child.get("maximum_seconds"),
         "mean_ci95_seconds": child.get("mean_ci95_seconds"),
         "mean_ci_scope": child.get("mean_ci_scope"),
@@ -248,7 +256,7 @@ def run_child_process(
         if not TIME_BIN.exists():
             return {"status": "skipped", "reason": "/usr/bin/time not found", "child": {}}
         cmd = [str(TIME_BIN), "-v", *cmd]
-    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, pass_fds=lock_fds(),
                             start_new_session=True)
     timed_out = False
     try:
@@ -288,6 +296,8 @@ def phased_child_env(python: Path, threads: str, mode: str) -> dict[str, str]:
     env.pop(JEMALLOC_CONF, None)
     if mode == "memory":
         env[JEMALLOC_CONF] = STEADY_MEMORY_DECAY
+    if mode == "run":
+        env["LC_ALL"] = "C"
     return env
 
 
@@ -352,6 +362,26 @@ def checkpoint_path(
     """Build a checkpoint path inside the suite's checkpoint directory."""
     subject = f"{library}-{backend}" if backend else library
     return directory / subject / env_id / case_name
+
+
+def planned_case(args: Any, case: Any, *, name: str, filename: str, source: Path, data_order: str, size: Any) -> dict[str, Any]:
+    return {
+        "operation": name, "case_file": filename, "library": case.library, "backend": case.backend,
+        "order": case.order, "rung": getattr(case, "rung", None), "size": size,
+        "data_path": str(source), "data_order": data_order,
+        "threads": args.threads, "iterations_requested": args.iterations, "timeout_seconds": args.case_timeout_seconds,
+        "fresh_input_per_call": not args.no_fresh_input,
+    }
+
+
+def run_code_hash(source: Path) -> str:
+    return os.environ.get("FASTMOB_BENCH_CODE_HASH") or metadata.measurement_code_hash((source.resolve().relative_to(metadata.REPO_ROOT),))
+
+
+def smoke_resume_interrupt(output_dir: Path, completed_cases: int) -> None:
+    count = os.environ.get("FASTMOB_BENCH_SMOKE_INTERRUPT_AFTER")
+    if count and completed_cases == int(count) and smoke_root(output_dir) is not None:
+        os.kill(os.getpid(), signal.SIGKILL)
 
 
 @cache
@@ -459,7 +489,7 @@ def run_case_phases(
         attempts[mode] = attempts.get(mode, 0) + 1
         statuses[mode] = status
         modes[mode] = {**reading, "status": status, "reason": run.get("reason")}
-        for field in ("censored_by_rung", "pair_first", "pair_position"):
+        for field in ("censored_by_rung", "pair_first", "pair_position", "wall_elapsed_seconds"):
             if field in run:
                 modes[mode][field] = run[field]
         if mode == "steady":

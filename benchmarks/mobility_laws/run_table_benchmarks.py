@@ -38,6 +38,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
@@ -386,11 +387,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--case-timeout-seconds", type=float, default=1800.0)
     parser.add_argument("--tables-from", dest="results_json", type=Path, default=None)
     common_runner.add_protocol_args(parser)
+    parser.add_argument("--list-cases", action="store_true", help="List planned cases and exit")
     return parser.parse_args(argv)
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        data_path = args.yjmob_data_path or common_datasets.yjmob_path()
+        return common_runner.show_case_list(build_cases(args, data_path) if data_path.is_file() else [])
     if args.child_mode:
         return run_child(args)
     if args.results_json:

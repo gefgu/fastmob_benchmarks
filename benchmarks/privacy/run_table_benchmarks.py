@@ -24,6 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint, lock_fds  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import fmt as common_fmt  # noqa: E402
 from benchmarks._common import output as common_output  # noqa: E402
@@ -90,7 +91,7 @@ def run_suite(args: argparse.Namespace) -> None:
                 if backend:
                     command.extend(["--backend", backend])
                 print("Running:", " ".join(command), flush=True)
-                subprocess.run(command, cwd=REPO_ROOT, env=common_runner.child_env(None, args.threads), check=True)
+                subprocess.run(command, cwd=REPO_ROOT, env=common_runner.child_env(None, args.threads), check=True, pass_fds=lock_fds())
 
 
 def load_metrics(path: Path) -> dict[str, Any]:
@@ -177,11 +178,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repeat-dataset", type=int, default=1000)
     parser.add_argument("--data-path", type=Path, default=None, help="Privacy CSV (lat,lng,datetime,uid); default: the engine's built-in toy.")
     parser.add_argument("--tables-from", type=Path, default=None, help="Render existing result JSON without running benchmarks.")
+    parser.add_argument("--list-cases", action="store_true", help="List planned cases and exit")
     return parser.parse_args(argv)
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        return common_runner.show_case_list([{"library": lib, "backend": backend, "operation": attack, "phase": profile, "order": order} for lib, backend in (("fastmob", "pandas"), ("fastmob", "polars"), ("skmob", None)) for profile in ("speed", "memory") for order in ("raw", "sorted") for attack in ATTACKS])
     if args.output_dir is None:
         args.output_dir = host_output_dir(args.threads)
     args.skmob_venv = args.skmob_venv.resolve()

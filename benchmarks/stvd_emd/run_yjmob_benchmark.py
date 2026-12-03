@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
@@ -119,6 +120,7 @@ def _comparison_markdown(baseline: dict[str, Any], current: dict[str, Any]) -> s
     return "\n".join(lines) + "\n"
 
 
+@campaign_entrypoint
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-path", type=Path, default=common_datasets.yjmob_path())

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.e2e_helpers import (
-    assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, table_text,
+    assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, stub_clock, table_text,
 )
 
 @pytest.fixture(autouse=True)
@@ -52,6 +52,7 @@ def canned_children(pp, meas, monkeypatch):
 
     monkeypatch.setattr(pp.common_metadata, "subject_environment_id", lambda library, python: f"{library}-1+fixture")
     for module in (pp, meas):
+        stub_clock(monkeypatch, module)
         def popen(cmd, *, module=module, **kwargs):
             return fake_popen(module, cmd, **kwargs)
 

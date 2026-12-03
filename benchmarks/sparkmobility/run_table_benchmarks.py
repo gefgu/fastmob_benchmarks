@@ -52,6 +52,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint, lock_fds  # noqa: E402
 from benchmarks._common import datasets as common_datasets  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
@@ -737,8 +738,9 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
         env["JAVA_HOME"] = str(java_home)
         env["PATH"] = f"{java_home}/bin:{env['PATH']}"
     timeout = timeout or args.case_timeout_seconds
+    launch_time = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            start_new_session=True)
+                            start_new_session=True, pass_fds=lock_fds())
     timed_out = False
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
@@ -746,16 +748,17 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
         timed_out = True
         os.killpg(proc.pid, signal.SIGKILL)
         stdout, stderr = proc.communicate()
+    wall_elapsed = time.monotonic() - launch_time
     rss = parse_max_rss_kb(stderr)
     child = parse_child_result(stdout)
     if timed_out:
         return {"status": "timeout", "reason": f"case exceeded timeout of {timeout:g} seconds", "maximum_rss_kb": rss,
-                "stderr": stderr, "stdout": stdout, "child": child}
-    status = child.get("status", "error" if proc.returncode else "unknown")
+                "stderr": stderr, "stdout": stdout, "wall_elapsed_seconds": wall_elapsed, "child": child}
+    status = child.get("status", "unknown")
     reason = child.get("reason")
-    if proc.returncode != 0 and status == "unknown":
-        status, reason = "error", stderr.strip()[-500:]
-    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr, "stdout": stdout, "child": child}
+    if status == "unknown":
+        status, reason = "error", stderr.strip()[-500:] or f"child produced no result (exit {proc.returncode})"
+    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr, "stdout": stdout, "wall_elapsed_seconds": wall_elapsed, "child": child}
 
 
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
@@ -822,6 +825,17 @@ def should_rerun_status(path: Path, args: argparse.Namespace) -> bool:
         return True
 
 
+def list_cases(args: argparse.Namespace) -> list[dict[str, Any]]:
+    return [
+        common_runner.planned_case(
+            args, case, name=case.name, filename=case.checkpoint_name(args.size),
+            source=source_input("fastmob" if case.name in MODEL_CASES else case.library, case.order),
+            data_order="sorted_file" if case.order == "sorted" else "unsorted_file", size=args.size,
+        )
+        for case in build_cases(args)
+    ]
+
+
 def run_suite(args: argparse.Namespace) -> int:
     output_dir = Path(args.output_dir)
     ckpt_dir = output_dir / "checkpoints"
@@ -830,7 +844,7 @@ def run_suite(args: argparse.Namespace) -> int:
     cases = build_cases(args)
     staged_ok: dict[tuple[str, str], bool] = {}
     results = []
-    code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
+    code_hash = common_runner.run_code_hash(Path(__file__))
     for idx, case in enumerate(cases, start=1):
         skip_reason = sparkmobility_skip_reason() if case.library == "sparkmobility" else None
         if skip_reason:
@@ -985,6 +999,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--campaign-root", type=Path)
     p.add_argument("--spark-cores", type=int, default=40)
     p.add_argument("--spark-memory-gb", type=int, default=128)
+    p.add_argument("--list-cases", action="store_true", help="List case identities as JSON and exit")
     p.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     p.add_argument("--stage-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     p.add_argument("--rerun", action="store_true")
@@ -1005,8 +1020,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
+@campaign_entrypoint
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_cases:
+        print(json.dumps(list_cases(args)))
+        return 0
     if args.tables_from:
         payload = json.loads(args.tables_from.read_text())
         write_tables(payload["results"], Path(args.output_dir) / "tables")

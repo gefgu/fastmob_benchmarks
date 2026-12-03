@@ -38,6 +38,7 @@ DATA = HERE / "data" / "geolife_4M.csv"
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from benchmarks._common.campaign_lock import campaign_entrypoint  # noqa: E402
 from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import process_bench  # noqa: E402
@@ -82,10 +83,8 @@ def bench_case(label: str, cmd: list[str]) -> dict[str, Any]:
     return process_bench.bench_process(label, cmd, iterations=ITERATIONS, timeout=TIMEOUT_S)
 
 
+@campaign_entrypoint
 def main() -> int:
-    cpu_info = detect_cpu_info()
-    out_dir = HERE / "results" / cpu_slug(cpu_info)
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     cases = [
         ("movetk_outliers_baseline", [str(MOVETK_BUILD / "outliers_baseline"), str(DATA)]),
@@ -100,6 +99,13 @@ def main() -> int:
         ("fastmob_pandas_baseline", [str(FASTMOB_PYTHON), "-c", PANDAS_READ_CODE, str(DATA)]),
         ("fastmob_polars_baseline", [str(FASTMOB_PYTHON), "-c", POLARS_READ_CODE, str(DATA)]),
     ]
+
+    if "--list-cases" in sys.argv[1:]:
+        print(json.dumps([{"operation": label, "command": cmd} for label, cmd in cases]))
+        return 0
+    cpu_info = detect_cpu_info()
+    out_dir = HERE / "results" / cpu_slug(cpu_info)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     metadata = {
         "cpu_model": cpu_info["model"],

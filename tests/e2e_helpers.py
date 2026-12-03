@@ -28,6 +28,7 @@ def stub_clock(monkeypatch, module):
     ticks = count(step=100_000_000)
     timer = SimpleNamespace(**vars(module.time))
     timer.perf_counter_ns = lambda: next(ticks)
+    timer.monotonic = lambda: next(ticks) / 1e9
     monkeypatch.setattr(module, "time", timer)
 
 
