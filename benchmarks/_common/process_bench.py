@@ -16,6 +16,8 @@ import statistics
 import subprocess
 from typing import Any
 
+from benchmarks._common.campaign_lock import lock_fds
+
 BENCH_MARKER = "__FASTMOB_CPP_BENCH__="
 ELAPSED_RE = re.compile(r"Elapsed \(wall clock\) time.*?:\s*([0-9:.]+)")
 RSS_RE = re.compile(r"Maximum resident set size \(kbytes\):\s*(\d+)")
@@ -34,7 +36,7 @@ def parse_elapsed(text: str) -> float:
 
 def _run_once(cmd: list[str], timeout: float, env: dict[str, str] | None = None) -> dict[str, Any]:
     proc = subprocess.run(
-        ["/usr/bin/time", "-v", "timeout", str(timeout), *cmd], capture_output=True, text=True, check=False, env=env
+        ["/usr/bin/time", "-v", "timeout", str(timeout), *cmd], capture_output=True, text=True, check=False, env=env, pass_fds=lock_fds()
     )
     if proc.returncode != 0:
         return {"status": "timeout" if proc.returncode == 124 else "error", "returncode": proc.returncode,

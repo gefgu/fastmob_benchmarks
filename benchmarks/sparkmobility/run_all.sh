@@ -14,11 +14,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-if pgrep -f "run_table_benchmarks.py" | grep -qv "^$$\$"; then
-  echo "another run_table_benchmarks.py process is active; refusing to start" >&2
-  pgrep -af "run_table_benchmarks.py" >&2
-  exit 1
+if ! python3 -m benchmarks._common.campaign_lock --check; then
+    exec python3 -m benchmarks._common.campaign_lock -- bash "$ROOT/benchmarks/sparkmobility/run_all.sh" "$@"
 fi
+
 
 PY="${FASTMOB_PYTHON:-$(bash "$ROOT/scripts/fastmob_python.sh")}"
 export FASTMOB_PYTHON="$PY"

@@ -24,6 +24,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 FASTMOB_PYTHON="${FASTMOB_PYTHON:-$(bash "$(git rev-parse --show-toplevel)/scripts/fastmob_python.sh")}"
 REPO_ROOT="$(cd ../.. && pwd)"
+
+if ! python3 "$REPO_ROOT/benchmarks/_common/campaign_lock.py" --check; then
+    exec python3 "$REPO_ROOT/benchmarks/_common/campaign_lock.py" -- bash "$REPO_ROOT/benchmarks/trajectory_hierarchy/run_suite.sh" "$@"
+fi
 TRACKINTEL_PYTHON="${TRACKINTEL_PYTHON:-$REPO_ROOT/.venvs/trackintel/bin/python}"
 DATA_DIR="${FASTMOB_BENCH_DATA:-$REPO_ROOT/data}"
 # RESULTS_ROOT picks the output directory (default: this suite's results/raw/). Passed straight through to

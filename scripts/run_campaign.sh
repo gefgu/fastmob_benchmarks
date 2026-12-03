@@ -19,6 +19,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+if ! python3 -m benchmarks._common.campaign_lock --check; then
+    exec python3 -m benchmarks._common.campaign_lock -- bash "$ROOT/scripts/run_campaign.sh" "$@"
+fi
+
 CORE_SUITES="preprocessing,measures"
 ALL_SUITES="preprocessing,measures,mobility_laws,motifs,generative_models,privacy,evaluation,social_recast,network,next_location,trajectory_hierarchy,sparkmobility,movetk"
 SUITES="$CORE_SUITES"
@@ -39,8 +43,8 @@ Usage: scripts/run_campaign.sh [--suites LIST|all] [--threads default|1] [--dry-
   --dry-run       print the commands that would run, execute nothing
   --help          show this message
 
-Indexed vs Presorted (METHODOLOGY): preprocessing runs '--order both'; measures runs twice
-('--order raw', then '--order sorted'); privacy handles both orders internally. The other
+Indexed vs Presorted (METHODOLOGY): preprocessing and measures run '--order both';
+privacy handles both orders internally. The other
 runners have no order switch, so the campaign passes none. The order is printed per step.
 next_location and trajectory_hierarchy run their own run_suite.sh (read their README first;
 they need the humobi / trackintel environments and print their own skips).
