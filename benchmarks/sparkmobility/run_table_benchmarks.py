@@ -57,6 +57,7 @@ from benchmarks._common import env as common_env  # noqa: E402
 from benchmarks._common import measure as common_measure  # noqa: E402
 from benchmarks._common import metadata as common_metadata  # noqa: E402
 from benchmarks._common import runner as common_runner  # noqa: E402
+from benchmarks._common.output import smoke_root  # noqa: E402
 
 DATA = common_datasets.DATA_DIR
 TIME_BIN = Path("/usr/bin/time")
@@ -607,6 +608,7 @@ def run_child(args: argparse.Namespace) -> int:
         if case.name == "timegeo":
             raise SkippedMetric("no fastmob analogue" if case.library == "fastmob" else
                                 "TimeGeo needs the compiled module_2_3_1 binary (Arrow/Parquet/H3 C++ libs); not built on this host")
+        stage_dir.mkdir(parents=True, exist_ok=True)
         paths = input_paths(case.order, args.size, stage_dir)
         ctx: dict[str, Any] = {"parquet": paths["parquet"]}
         if case.library == "fastmob" and case.name in MODEL_CASES and args.child_mode != "stage":
@@ -722,9 +724,11 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
     if case.library == "sparkmobility" and java_home is None:
         return {"status": "skipped", "reason": JAVA_MISSING_REASON, "maximum_rss_kb": None, "child": {}}
     cmd = [str(TIME_BIN), "-v"] if child_mode == "run" else []
+    stage_library = "fastmob" if case.name in MODEL_CASES else case.library
+    stage_dir = case_stage_dir(args.stage_dir, stage_library, case.order)
     cmd += [str(python), str(Path(__file__).resolve()), "--child-mode", child_mode,
            "--library", case.library, "--name", case.name, "--iterations", str(args.iterations),
-           "--size", str(args.size), "--order", case.order, "--stage-dir", str(args.stage_dir),
+           "--size", str(args.size), "--order", case.order, "--stage-dir", str(stage_dir),
            "--spark-cores", str(args.spark_cores), "--spark-memory-gb", str(args.spark_memory_gb)]
     if case.backend:
         cmd += ["--backend", case.backend]
@@ -778,7 +782,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
 
 def ensure_stage(library: str, order: str, args: argparse.Namespace) -> bool:
     """Run each library's own stay detection once, unmeasured, for cases that consume stays."""
-    stage_dir = Path(args.stage_dir)
+    stage_dir = case_stage_dir(args.stage_dir, library, order)
     backend = "pandas" if library == "fastmob" else None
     done = (model_artifact(stage_dir, "stays", order, args.size) if library == "fastmob"
             else staged_sm_dir(stage_dir, order, args.size) / "StayPointsWithHomeWork")
@@ -837,10 +841,7 @@ def run_suite(args: argparse.Namespace) -> int:
             continue
         python = venv_python(case.library)
         env_id = common_metadata.subject_environment_id(case.library, python) if python else "missing"
-        if case.library == "fastmob":
-            data_file = SORTED_CSV if case.order == "sorted" else RAW_CSV
-        else:
-            data_file = SORTED_PQ if case.order == "sorted" else RAW_PQ
+        data_file = source_input("fastmob" if case.name in MODEL_CASES else case.library, case.order)
         identity = common_runner.checkpoint_identity(
             args, data_file, "sorted_file" if case.order == "sorted" else "unsorted_file", code_hash,
         )
@@ -947,12 +948,22 @@ def write_tables(results: list[dict], out: Path) -> None:
 
 
 # --------------------------------------------------------------------------- cli
-def default_stage_dir() -> Path:
-    """$SPARKMOBILITY_STAGE_DIR, else ``<data dir>/.sparkmobility_stage`` (staged inputs/stays are large)."""
-    explicit = os.environ.get("SPARKMOBILITY_STAGE_DIR")
-    if explicit:
-        return Path(explicit)
-    return DATA / ".sparkmobility_stage"
+def source_input(library: str, order: str) -> Path:
+    if library == "fastmob":
+        return SORTED_CSV if order == "sorted" else RAW_CSV
+    return SORTED_PQ if order == "sorted" else RAW_PQ
+
+
+def case_stage_dir(base: Path, library: str, order: str) -> Path:
+    digest = common_runner.input_sha256(source_input(library, order))
+    return base / (digest[:12] if digest else "input_missing")
+
+
+def default_stage_dir(output_dir: Path, campaign_root: Path | None = None) -> Path:
+    run_root = smoke_root(output_dir) or campaign_root
+    if run_root is not None:
+        return run_root / "stage" / "sparkmobility"
+    return Path(os.environ.get("SPARKMOBILITY_STAGE_DIR") or output_dir / "stage" / "sparkmobility")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -971,6 +982,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     common_runner.add_protocol_args(p)
     p.add_argument("--output-dir", type=Path)
     p.add_argument("--stage-dir", type=Path)
+    p.add_argument("--campaign-root", type=Path)
     p.add_argument("--spark-cores", type=int, default=40)
     p.add_argument("--spark-memory-gb", type=int, default=128)
     p.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
@@ -986,7 +998,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.output_dir is None:
         args.output_dir = here / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(args.threads))
     if args.stage_dir is None:
-        args.stage_dir = default_stage_dir()
+        args.stage_dir = default_stage_dir(args.output_dir, args.campaign_root)
+    elif not args.child_mode and (root := smoke_root(args.output_dir) or smoke_root(args.campaign_root or args.output_dir)):
+        if not args.stage_dir.resolve().is_relative_to(root):
+            p.error("a G0 stage directory must be inside its results_smoke root")
     return args
 
 

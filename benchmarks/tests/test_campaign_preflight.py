@@ -48,6 +48,7 @@ def test_interpreter_inventory_and_pin_validation(tmp_path, monkeypatch):
 def test_spark_threads1_limits_python_and_spark_argv(tmp_path, monkeypatch):
     python = tmp_path / "env" / "bin" / "python"
     monkeypatch.setattr(sparkmobility, "venv_python", lambda library: python)
+    monkeypatch.setattr(sparkmobility, "RAW_CSV", tmp_path / "missing.csv")
     seen = {}
 
     def fake_popen(cmd, *, env, **kwargs):

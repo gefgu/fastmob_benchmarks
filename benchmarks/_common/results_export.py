@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from benchmarks._common.output import size_label, write_csv_rows
+from benchmarks._common.output import size_label, smoke_root, write_csv_rows
 from benchmarks.correctness.rules import NOT_EQUIVALENT
 
 RUN_DIR_RE = re.compile(r"^py\d+_")  # <pyXYZ>_<cpu>_<N>c[_variant]
@@ -39,7 +39,7 @@ MEMORY_MODES = ("cold", "steady")
 
 
 def is_smoke_path(path: Path) -> bool:
-    return "results_smoke" in path.absolute().parts or "results_smoke" in path.resolve().parts
+    return smoke_root(path) is not None
 
 
 def _first(data: dict[str, Any], *keys: str) -> Any:

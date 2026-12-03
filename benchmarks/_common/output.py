@@ -13,6 +13,14 @@ from benchmarks._common.fmt import tex_escape
 FULL_SIZE = -1  # sentinel for "all rows"; never print it as a number
 
 
+def smoke_root(path: Path) -> Path | None:
+    for location in (path.absolute(), path.resolve()):
+        for candidate in (location, *location.parents):
+            if candidate.name == "results_smoke":
+                return candidate.resolve()
+    return None
+
+
 def size_label(size: int) -> str:
     """``-1`` -> ``full``; ``4_000_000`` -> ``4M``; ``10_000`` -> ``10k``; otherwise the number."""
     if size == FULL_SIZE:

@@ -98,12 +98,33 @@ def test_no_java_returns_none_and_case_is_skipped(runner, tmp_path, monkeypatch)
     assert "Java 11 not found" in result["reason"]
 
 
-def test_default_stage_dir_is_not_machine_specific(runner, monkeypatch):
+def test_default_stage_dir_is_not_machine_specific(runner, monkeypatch, tmp_path):
     monkeypatch.delenv("SPARKMOBILITY_STAGE_DIR", raising=False)
-    assert runner.default_stage_dir() == runner.DATA / ".sparkmobility_stage"
+    assert runner.default_stage_dir(tmp_path) == tmp_path / "stage/sparkmobility"
     monkeypatch.setenv("SPARKMOBILITY_STAGE_DIR", "/somewhere/else")
-    assert runner.default_stage_dir() == Path("/somewhere/else")
+    assert runner.default_stage_dir(tmp_path) == Path("/somewhere/else")
+    assert runner.default_stage_dir(tmp_path, campaign_root=tmp_path) == tmp_path / "stage/sparkmobility"
     assert "/mnt/raid5" not in (SPARK_DIR / "run_table_benchmarks.py").read_text()
+
+
+def test_smoke_stage_uses_its_own_input_hash_directory(runner, monkeypatch, tmp_path):
+    source = tmp_path / "input.csv"
+    source.write_text("user\na\n")
+    monkeypatch.setattr(runner, "RAW_CSV", source)
+    monkeypatch.setenv("SPARKMOBILITY_STAGE_DIR", str(tmp_path / "legacy"))
+    smoke = tmp_path / "results_smoke"
+    real = tmp_path / "results"
+    smoke_base = runner.default_stage_dir(smoke / "runs/host/default/sparkmobility")
+    real_base = runner.default_stage_dir(real, campaign_root=real)
+    old = runner.case_stage_dir(smoke_base, "fastmob", "raw")
+    assert old.parent == smoke / "stage/sparkmobility"
+    assert runner.case_stage_dir(real_base, "fastmob", "raw") == real / "stage/sparkmobility" / old.name
+    replacement = source.with_suffix(".new")
+    replacement.write_text("user\nb\n")
+    replacement.replace(source)
+    assert runner.case_stage_dir(smoke_base, "fastmob", "raw") != old
+    with pytest.raises(SystemExit):
+        runner.parse_args(["--output-dir", str(smoke / "sparkmobility"), "--stage-dir", str(real_base)])
 
 
 def test_prepare_geolife_fails_with_pointer_when_inputs_missing(tmp_path, capsys):

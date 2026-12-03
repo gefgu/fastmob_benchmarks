@@ -12,6 +12,7 @@ data/.checksums.json
 
 # Benchmark results: output-only. Runners create these directories themselves.
 /results/
+/results_smoke/
 benchmarks/results/
 benchmarks/**/results/
 
