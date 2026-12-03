@@ -262,7 +262,7 @@ import json, pathlib, sys
 
 bad = []
 n = 0
-for path in pathlib.Path(sys.argv[1]).glob("*/checkpoints/*.json"):
+for path in pathlib.Path(sys.argv[1]).glob("*/checkpoints/**/*.json"):
     result = json.loads(path.read_text())
     if result.get("library", "fastmob") == "fastmob":
         n += 1
@@ -305,8 +305,12 @@ cmd_export() {
     local PY roots=()
     PY="$(bash scripts/fastmob_python.sh)"
     if [ $# -eq 0 ] || [ "${1:0:1}" = "-" ]; then
-        for d in benchmarks/*/results; do [ -d "$d" ] && roots+=("$d"); done
-        [ ${#roots[@]} -gt 0 ] || die "no benchmarks/*/results directories found (run a campaign first)"
+        if [ -d results/runs ]; then
+            roots+=(results)
+        else
+            for d in benchmarks/*/results; do [ -d "$d" ] && roots+=("$d"); done
+        fi
+        [ ${#roots[@]} -gt 0 ] || die "no campaign or legacy result directories found"
     fi
     "$PY" scripts/export_results.py ${roots[@]+"${roots[@]}"} "$@"
 }

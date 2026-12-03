@@ -14,6 +14,8 @@ Layout written under ``--out`` (default ``published/``, the tracked, human-reada
 from __future__ import annotations
 
 import argparse
+import hashlib
+from collections import defaultdict
 import subprocess
 import sys
 from pathlib import Path
@@ -39,27 +41,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=REPO / "published")
     args = parser.parse_args(argv)
 
+    if any(rx.is_smoke_path(root) for root in args.roots):
+        parser.error("results_smoke is reserved for G0 and cannot be exported")
     rows, samples = rx.collect(args.roots)
     if not rows:
         print("no checkpoints found", file=sys.stderr)
         return 1
+    records = rx.comparisons(rows, rx.collect_verdicts(args.roots))
+    rx.attach_case_verdicts(rows, records)
     written = rx.write_csvs(rows, samples, args.out)
-    records = rx.comparisons(rows)
-    head = rx.headline(records)
-    hosts = sorted({r["cpu_model"] for r in rows if r["cpu_model"]}) or ["unknown host"]
-    charts: dict[str, str] = {}
-    bars = [(lib, s["geomean_speedup"]) for lib, s in head["per_library"].items() if s["geomean_speedup"]]
-    if bars:
-        (args.out / "speedup_overall.svg").write_text(
-            rx.bar_svg("fastmob speedup over each library (geometric mean)", f"{', '.join(hosts)}; mean seconds, higher is better for fastmob", sorted(bars, key=lambda b: -b[1])),
-            encoding="utf-8")
-        charts["overall"] = "speedup_overall.svg"
-    for suite in sorted({r["suite"] for r in records}):
-        sub = rx.headline([r for r in records if r["suite"] == suite])["per_library"]
-        suite_bars = [(lib, s["geomean_speedup"]) for lib, s in sub.items() if s["geomean_speedup"]]
-        if suite_bars:
-            (args.out / f"speedup_{suite}.svg").write_text(
-                rx.bar_svg(f"{suite}: fastmob speedup (geometric mean)", ", ".join(hosts), sorted(suite_bars, key=lambda b: -b[1])), encoding="utf-8")
+    written.extend(rx.write_comparisons(records, args.out))
+    charts = {}
+    series = defaultdict(list)
+    for row in rx.headline(records):
+        key = tuple(row[k] for k in ("host", "code_hash", "threads", "order", "fastmob_env_id", "fastmob_backend"))
+        label = row["library_env_id"] or row["library"]
+        series[key].append((label, row["geomean_speedup"]))
+    for key, bars in series.items():
+        host, code, threads, order, environment, backend = key
+        digest = hashlib.sha256(repr(key).encode()).hexdigest()[:12]
+        chart_path = f"speedup_{digest}.svg"
+        title = f"Fastmob {backend} geometric-mean speedup"
+        subtitle = f"{host} · {environment} · {order} · threads {threads} · {code[:12]}"
+        (args.out / chart_path).write_text(rx.bar_svg(title, subtitle, bars), encoding="utf-8")
+        charts[f"{title}, {subtitle}"] = chart_path
     (args.out / "RESULTS.md").write_text(rx.results_markdown(rows, records, commit=harness_commit(), charts=charts), encoding="utf-8")
     print(f"{len(rows)} cases, {len(samples)} samples -> {args.out} ({len(written)} CSV files, RESULTS.md)")
     return 0

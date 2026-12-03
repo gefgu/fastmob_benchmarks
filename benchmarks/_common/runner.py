@@ -430,6 +430,7 @@ def run_case_phases(
             **speed(), **identity, "speed_attempts": attempts + 1, "phases_done": ["speed"],
             "memory_status": {mode: "pending" for mode in MEMORY_MODES},
             "memory_attempts": {}, "memory_modes": {},
+            "measured_with_fastmob_env_id": os.environ.get("FASTMOB_BENCH_FASTMOB_ENV_ID"),
         }
         if result["status"] != "ok":
             result["memory_status"] = dict.fromkeys(MEMORY_MODES, "n/a")
