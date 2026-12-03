@@ -75,6 +75,8 @@ def read_checkpoints(directory: Path) -> dict[str, dict[str, Any]]:
 
 def assert_protocol_checkpoint(ck: dict[str, Any], *, iterations: int = 1, threads: str = "default", memory: bool = True) -> None:
     """One ``status: ok`` checkpoint written by the current two-pass protocol."""
+    from benchmarks._common.runner import THREAD_LIMIT_ENV
+
     missing = [field for field in PROTOCOL_FIELDS if field not in ck]
     assert not missing, f"checkpoint lacks {missing}: {sorted(ck)}"
     assert ck["status"] == "ok", (ck.get("reason"), (ck.get("stderr") or "")[-400:])
@@ -88,9 +90,7 @@ def assert_protocol_checkpoint(ck: dict[str, Any], *, iterations: int = 1, threa
     assert isinstance(digest, dict) and digest.get("kind") is not None, digest
     prov = ck["provenance"]
     assert prov["python_version"] and prov["versions"], prov
-    assert set(prov["thread_environment"]) == {
-        "POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
-    }
+    assert set(prov["thread_environment"]) == set(THREAD_LIMIT_ENV)
     if threads == "1":
         assert set(prov["thread_environment"].values()) == {"1"}
     if memory:

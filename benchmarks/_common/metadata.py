@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-THREAD_ENV_VARS = ("POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+SYS_CPU = Path("/sys/devices/system/cpu")
 
 ENVIRONMENT_QUERY = """
 import importlib.metadata
@@ -63,6 +63,62 @@ def environment_id(distribution: str, python_version: str, packages: tuple[tuple
 def subject_environment_id(library: str, python: Path) -> str:
     distribution = "scikit-mobility" if library == "skmob" else library
     return environment_id(distribution, *interpreter_inventory(python.absolute()))
+
+
+def read_environment_pins(path: Path) -> tuple[str, dict[str, str]]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    version = re.fullmatch(r"# python (\d+\.\d+)", lines[0] if lines else "")
+    if not version:
+        raise ValueError(f"{path}: first line must specify '# python X.Y'")
+    packages = {}
+    for entry in lines[1:]:
+        entry = entry.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        pin = re.fullmatch(r"([\w.-]+)==([^\s;]+)", entry)
+        if not pin:
+            raise ValueError(f"{path}: expected an exact pin, got {entry!r}")
+        name = normalize_distribution(pin[1])
+        if name in packages:
+            raise ValueError(f"{path}: duplicate pin for {name}")
+        packages[name] = pin[2]
+    return version[1], packages
+
+
+def verify_environment_pins(
+    pins: Path, python_version: str, installed: tuple[tuple[str, str], ...],
+) -> None:
+    minor, packages = read_environment_pins(pins)
+    if ".".join(python_version.split(".")[:2]) != minor:
+        raise ValueError(f"{pins}: expected Python {minor}, got {python_version}")
+    inventory = dict(installed)
+    if len(inventory) != len(installed):
+        raise ValueError(f"{pins}: the interpreter exposes conflicting distribution versions")
+    missing = sorted(packages.keys() - inventory.keys())
+    extra = sorted(inventory.keys() - packages.keys())
+    drift = sorted(
+        f"{name}: expected {packages[name]}, got {inventory[name]}"
+        for name in packages.keys() & inventory.keys() if packages[name] != inventory[name]
+    )
+    if missing or extra or drift:
+        raise ValueError(f"{pins}: missing={missing}, extra={extra}, version drift={drift}")
+
+
+def preflight_environment(library: str, pins: Path | None = None) -> dict[str, Any]:
+    from benchmarks._common.env import resolve_python
+
+    python = resolve_python(library, warn=False)
+    if python is None:
+        raise ValueError(f"{library}: interpreter not found")
+    python_version, installed = interpreter_inventory(python.absolute())
+    if pins is not None:
+        verify_environment_pins(pins, python_version, installed)
+    distribution = "scikit-mobility" if library == "skmob" else library
+    return {
+        "python": str(python.absolute()), "python_version": python_version,
+        "env_id": environment_id(distribution, python_version, installed),
+        "versions": dict(installed), "pins": str(pins) if pins else None,
+    }
 
 
 def measurement_code_files(
@@ -120,15 +176,44 @@ def physical_cores() -> int | None:
     return len(pairs) or None
 
 
-def cpu_governor() -> str | None:
+def _sysfs_value(path: Path) -> str | None:
     try:
-        return Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor").read_text().strip()
+        return path.read_text(encoding="utf-8").strip()
     except OSError:
         return None
 
 
+def cpu_governor() -> str | None:
+    return _sysfs_value(SYS_CPU / "cpu0/cpufreq/scaling_governor")
+
+
+def cpu_policy_facts(root: Path = SYS_CPU) -> dict[str, Any]:
+    governors = {
+        path.name: _sysfs_value(path / "cpufreq/scaling_governor")
+        for path in sorted(root.glob("cpu[0-9]*")) if re.fullmatch(r"cpu\d+", path.name)
+    }
+    return {
+        "cpu_governors": governors,
+        "turbo": {
+            "intel_pstate_no_turbo": _sysfs_value(root / "intel_pstate/no_turbo"),
+            "cpufreq_boost": _sysfs_value(root / "cpufreq/boost"),
+        },
+        "smt": _sysfs_value(root / "smt/control"),
+    }
+
+
+def clear_refs_available(path: Path = Path("/proc/self/clear_refs")) -> bool:
+    try:
+        path.write_text("5", encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 def thread_environment() -> dict[str, str | None]:
-    return {name: os.environ.get(name) for name in THREAD_ENV_VARS}
+    from benchmarks._common.runner import THREAD_LIMIT_ENV
+
+    return {name: os.environ.get(name) for name in THREAD_LIMIT_ENV}
 
 
 def package_versions(names: list[str]) -> dict[str, str | None]:
@@ -175,6 +260,7 @@ def host_provenance(cpu_model: str | None = None) -> dict[str, Any]:
         "logical_cores": os.cpu_count(),
         "physical_cores": physical_cores(),
         "cpu_governor": cpu_governor(),
+        **cpu_policy_facts(),
         "harness_commit": git_commit(REPO_ROOT),
         "thread_environment": thread_environment(),
     }

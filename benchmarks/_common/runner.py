@@ -35,6 +35,8 @@ THREAD_LIMIT_ENV = {
     "OMP_NUM_THREADS": "1",
     "MKL_NUM_THREADS": "1",
     "OPENBLAS_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "NUMBA_NUM_THREADS": "1",
 }
 MEMORY_METHOD_NAME = "vmhwm_reset_single_call_delta_over_pre_call_rss"
 CURRENT_MEMORY_METHODS = {"vmhwm_reset", "psutil_tree_peak_over_pre_call"}

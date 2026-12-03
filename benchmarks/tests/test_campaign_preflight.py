@@ -1,0 +1,68 @@
+from types import SimpleNamespace
+
+import pytest
+
+from benchmarks._common import env, metadata, runner
+from benchmarks.sparkmobility import run_table_benchmarks as sparkmobility
+
+
+def test_cpu_governor_turbo_smt_and_counter_use_stubbed_files(tmp_path):
+    for name, value in {
+        "cpu0/cpufreq/scaling_governor": "performance",
+        "cpu1/cpufreq/scaling_governor": "schedutil",
+        "intel_pstate/no_turbo": "0",
+        "smt/control": "on",
+    }.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(value + "\n")
+    (tmp_path / "cpu2").mkdir()
+    assert metadata.cpu_policy_facts(tmp_path) == {
+        "cpu_governors": {"cpu0": "performance", "cpu1": "schedutil", "cpu2": None},
+        "turbo": {"intel_pstate_no_turbo": "0", "cpufreq_boost": None},
+        "smt": "on",
+    }
+    assert not metadata.clear_refs_available(tmp_path / "absent" / "clear_refs")
+    assert metadata.clear_refs_available(tmp_path / "clear_refs")
+
+
+def test_interpreter_inventory_and_pin_validation(tmp_path, monkeypatch):
+    pins = tmp_path / "skmob.txt"
+    pins.write_text("# python 3.11\nscikit_mobility==1.3.1\nNumPy==1.26.4\n")
+    python = tmp_path / "env" / "bin" / "python"
+    monkeypatch.setattr(env, "resolve_python", lambda library, warn: python)
+    installed = (("numpy", "1.26.4"), ("scikit-mobility", "1.3.1"))
+    monkeypatch.setattr(metadata, "interpreter_inventory", lambda target: ("3.11.15", installed))
+    result = metadata.preflight_environment("skmob", pins)
+    assert result["env_id"].startswith("scikit-mobility-1.3.1+")
+    assert result["python"] == str(python)
+    assert result["versions"] == dict(installed)
+    with pytest.raises(ValueError, match="expected Python 3.11"):
+        metadata.verify_environment_pins(pins, "3.12.0", installed)
+    with pytest.raises(ValueError, match="missing=.*numpy"):
+        metadata.verify_environment_pins(pins, "3.11.15", installed[1:])
+    with pytest.raises(ValueError, match="extra=.*pandas"):
+        metadata.verify_environment_pins(pins, "3.11.15", (*installed, ("pandas", "2.0")))
+
+
+def test_spark_threads1_limits_python_and_spark_argv(tmp_path, monkeypatch):
+    python = tmp_path / "env" / "bin" / "python"
+    monkeypatch.setattr(sparkmobility, "venv_python", lambda library: python)
+    seen = {}
+
+    def fake_popen(cmd, *, env, **kwargs):
+        seen.update(argv=cmd, env=env)
+        return SimpleNamespace(
+            returncode=0,
+            communicate=lambda **kwargs: (sparkmobility.RESULT_MARKER + '{"status":"ok"}', ""),
+        )
+
+    subprocess = SimpleNamespace(**vars(sparkmobility.subprocess))
+    subprocess.Popen = fake_popen
+    monkeypatch.setattr(sparkmobility, "subprocess", subprocess)
+    args = sparkmobility.parse_args(["--threads", "1", "--spark-cores", "40"])
+    result = sparkmobility.run_timed_child(sparkmobility.Case("fastmob", "stay_grid", "pandas", "raw"), "run", args)
+    assert result["status"] == "ok"
+    assert seen["argv"][seen["argv"].index("--spark-cores") + 1] == "1"
+    assert {key: seen["env"][key] for key in runner.THREAD_LIMIT_ENV} == runner.THREAD_LIMIT_ENV
+    assert {"NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS"} <= runner.THREAD_LIMIT_ENV.keys()

@@ -42,7 +42,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -708,39 +707,6 @@ def parse_max_rss_kb(stderr: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-class TreeRssSampler(threading.Thread):
-    """Peak of summed RSS over a process and all its descendants, sampled every 50 ms."""
-
-    def __init__(self, pid: int, interval: float = 0.05) -> None:
-        super().__init__(daemon=True)
-        self.pid, self.interval, self.peak_kb = pid, interval, 0
-        self._stop_event = threading.Event()
-
-    def run(self) -> None:
-        import psutil
-
-        try:
-            root = psutil.Process(self.pid)
-        except psutil.Error:
-            return
-        while not self._stop_event.is_set():
-            total = 0
-            try:
-                for p in [root, *root.children(recursive=True)]:
-                    try:
-                        total += p.memory_info().rss
-                    except psutil.Error:
-                        pass
-            except psutil.Error:
-                pass
-            self.peak_kb = max(self.peak_kb, total // 1024)
-            self._stop_event.wait(self.interval)
-
-    def stop(self) -> None:
-        self._stop_event.set()
-        self.join(timeout=2)
-
-
 def parse_child_result(stdout: str) -> dict[str, Any]:
     for line in stdout.splitlines():
         if line.startswith(RESULT_MARKER):
@@ -755,7 +721,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
     java_home = find_java_home() if case.library == "sparkmobility" else None
     if case.library == "sparkmobility" and java_home is None:
         return {"status": "skipped", "reason": JAVA_MISSING_REASON, "maximum_rss_kb": None, "child": {}}
-    cmd = [str(TIME_BIN), "-v", str(python), str(Path(__file__).resolve()), "--child-mode", child_mode,
+    cmd = [str(TIME_BIN), "-v"] if child_mode == "run" else []
+    cmd += [str(python), str(Path(__file__).resolve()), "--child-mode", child_mode,
            "--library", case.library, "--name", case.name, "--iterations", str(args.iterations),
            "--size", str(args.size), "--order", case.order, "--stage-dir", str(args.stage_dir),
            "--spark-cores", str(args.spark_cores), "--spark-memory-gb", str(args.spark_memory_gb)]
@@ -769,30 +736,22 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
     proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             start_new_session=True)
     timed_out = False
-    sampler = TreeRssSampler(proc.pid)
-    sampler.start()
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         timed_out = True
         os.killpg(proc.pid, signal.SIGKILL)
         stdout, stderr = proc.communicate()
-    sampler.stop()
-    stderr = stderr.split("\tCommand being timed:")[0][-2000:] + "\n" + stderr[stderr.find("Maximum resident"):][:60] \
-        if "\tCommand being timed:" in stderr else stderr[-2000:]
-    # GNU time's ru_maxrss only sees the largest reaped process; Spark's JVM is a grandchild
-    # that it misses, so also take the peak of summed RSS over the whole process tree.
-    ru_rss = parse_max_rss_kb(stderr)
-    rss = max([v for v in (ru_rss, sampler.peak_kb) if v], default=None)
+    rss = parse_max_rss_kb(stderr)
     child = parse_child_result(stdout)
     if timed_out:
         return {"status": "timeout", "reason": f"case exceeded timeout of {timeout:g} seconds", "maximum_rss_kb": rss,
-                "stderr": stderr[-2000:], "stdout": stdout, "child": child}
+                "stderr": stderr, "stdout": stdout, "child": child}
     status = child.get("status", "error" if proc.returncode else "unknown")
     reason = child.get("reason")
     if proc.returncode != 0 and status == "unknown":
         status, reason = "error", stderr.strip()[-500:]
-    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr[-2000:], "stdout": stdout, "child": child}
+    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr, "stdout": stdout, "child": child}
 
 
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
@@ -1021,6 +980,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--rerun-statuses", nargs="*", default=[])
     p.add_argument("--tables-from", type=Path, help="regenerate tables from an aggregate JSON and exit")
     args = p.parse_args(argv)
+    if args.threads == "1":
+        args.spark_cores = 1
     here = Path(__file__).resolve().parent
     if args.output_dir is None:
         args.output_dir = here / "results" / (build_env_slug(detect_cpu_info()) + common_runner.threads_suffix(args.threads))
