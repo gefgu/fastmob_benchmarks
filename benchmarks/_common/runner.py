@@ -181,6 +181,32 @@ def monotone_skip(
     return None
 
 
+def prior_ladder_checkpoints(
+    manifest: Path, dataset: str, rung: str, order: str, identity: dict[str, Any],
+    path_for_rung: Callable[[str, int], Path],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Look up smaller, nested rungs for the same subject and operation."""
+    entry = datasets.read_ladder(manifest)["datasets"][dataset]
+    rungs = entry["measured_rungs"]
+    if rung not in rungs:
+        return [rung], []
+    prior = []
+    for name in rungs[:rungs.index(rung)]:
+        record = entry["rungs"][name]
+        path = path_for_rung(name, record["rows"])
+        old = read_checkpoint(path)
+        expected = {**identity, "data_file_sha256": record[order]["sha256"]}
+        if checkpoint_state(old, expected, "speed") in {"current", "settled"}:
+            prior.append(old)
+    return rungs, prior
+
+
+def add_ladder_args(parser: Any) -> None:
+    parser.add_argument("--ladder", type=Path, help="Path to the campaign ladder.json")
+    parser.add_argument("--rungs", nargs="+", help="Use materialized user rungs")
+    parser.add_argument("--rung", help="One case's rung (child mode)")
+
+
 def run_child_process(
     cmd: list[str], marker: str, *, timeout: float, env: dict[str, str] | None = None,
     cwd: Path | None = None, use_time: bool = False,
@@ -355,7 +381,7 @@ def checkpoint_state(old: dict[str, Any] | None, expected: dict[str, Any], phase
 
 
 def memory_mode_settled(status: str | None, attempts: int) -> bool:
-    return status in {"ok", "timeout", "n/a"} or (status in {"error", "unavailable"} and attempts >= 2)
+    return status in {"ok", "timeout", "skipped", "n/a"} or (status in {"error", "unavailable"} and attempts >= 2)
 
 
 def run_case_phases(
@@ -392,11 +418,15 @@ def run_case_phases(
         status = run.get("status")
         if status == "ok" and reading.get("method") not in CURRENT_MEMORY_METHODS:
             status = "unavailable"
-        if status not in {"ok", "timeout", "error", "unavailable"}:
+        if status == "skipped" and not run.get("censored_by_rung"):
+            status = "error"
+        if status not in {"ok", "timeout", "error", "unavailable", "skipped"}:
             status = "error"
         attempts[mode] = attempts.get(mode, 0) + 1
         statuses[mode] = status
         modes[mode] = {**reading, "status": status, "reason": run.get("reason")}
+        if "censored_by_rung" in run:
+            modes[mode]["censored_by_rung"] = run["censored_by_rung"]
         if mode == "steady":
             result.update(
                 memory_method=reading.get("method") or "unavailable",

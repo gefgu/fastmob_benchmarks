@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -120,6 +121,30 @@ def file_sha256(path: Path) -> str:
     """Hash a file without writing to the dataset directory."""
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+@dataclass(frozen=True)
+class LadderInput:
+    path: Path
+    sha256: str
+    rows: int
+    users: int
+
+
+def read_ladder(path: Path) -> dict:
+    ladder = json.loads(path.read_text(encoding="utf-8"))
+    if ladder.get("schema_version") != 1 or not isinstance(ladder.get("datasets"), dict):
+        raise ValueError(f"unsupported ladder manifest: {path}")
+    return ladder
+
+
+def resolve_ladder_input(path: Path, dataset: str, rung: str, order: str) -> LadderInput:
+    try:
+        record = read_ladder(path)["datasets"][dataset]["rungs"][rung]
+        entry = record[order]
+    except KeyError as exc:
+        raise ValueError(f"missing {dataset}/{rung}/{order} in {path}") from exc
+    return LadderInput((path.parent / entry["path"]).resolve(), entry["sha256"], record["rows"], record["users"])
 
 
 def manifest(path: Path | None = None) -> dict:

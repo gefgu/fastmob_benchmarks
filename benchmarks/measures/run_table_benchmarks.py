@@ -42,7 +42,7 @@ import signal
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -237,6 +237,8 @@ class Case:
     # passed to fastmob ops whose signature supports it ("Presorted"). Every
     # library's data path must vary with order -- see METHODOLOGY.md section 2.
     order: str = "raw"
+    rung: str | None = None
+    rows: int | None = None
 
     @property
     def label(self) -> str:
@@ -244,6 +246,8 @@ class Case:
         if self.backend:
             parts.append(self.backend)
         parts.append(self.name)
+        if self.rung:
+            parts.append(self.rung)
         if self.order == "sorted":
             parts.append("sorted")
         return "_".join(parts)
@@ -815,13 +819,14 @@ LIBRARY_DISPATCH: dict[str, Callable[[MeasureSpec, Any], tuple[Callable[..., Any
 
 
 def run_child(args: argparse.Namespace) -> int:
-    case = Case(args.library, args.name, args.backend, args.order)
+    case = Case(args.library, args.name, args.backend, args.order, args.rung)
     load_start = time.perf_counter_ns() if args.child_mode == "run" else None
     try:
-        data_path, shuffle = resolve_ordered_input(args.data_path, case.order, args.size)
+        data_path, shuffle = case_input_path(case, args)
+        size = FULL_SIZE if case.rung else args.size
         spec = find_spec(case.name)
         if case.library == "fastmob":
-            input_value = load_case_input(case, data_path, args.size, shuffle)
+            input_value = load_case_input(case, data_path, size, shuffle)
             rows = case_input_rows(case, input_value)
             func = import_fastmob_metric(spec)
             kwargs = dict(spec.kwargs)
@@ -833,7 +838,7 @@ def run_child(args: argparse.Namespace) -> int:
                 if accepts_presorted:
                     kwargs["presorted"] = True
         else:
-            raw_df = load_brightkite_pandas(data_path, args.size, shuffle)
+            raw_df = load_brightkite_pandas(data_path, size, shuffle)
             rows = len(raw_df)
             dispatch = LIBRARY_DISPATCH[case.library]
             func, kwargs, input_value = dispatch(spec, raw_df)
@@ -906,6 +911,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
         "--iterations", str(args.iterations), "--data-path", str(args.data_path),
         "--size", str(args.size), "--order", case.order,
     ]
+    if case.rung:
+        cmd.extend(["--ladder", str(args.ladder), "--rung", case.rung])
     if args.no_fresh_input:
         cmd.append("--no-fresh-input")
     if case.backend:
@@ -948,15 +955,23 @@ def parse_child_result(stdout: str) -> dict[str, Any]:
     return {}
 
 
-def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
+def case_input_path(case: Case, args: argparse.Namespace) -> tuple[Path, bool]:
+    if case.rung:
+        source = common_datasets.resolve_ladder_input(args.ladder, "brightkite", case.rung, case.order)
+        return source.path, False
+    return resolve_ordered_input(args.data_path, case.order, args.size)
+
+
+def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any] | None = None) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
-    run = run_timed_child(case, "run", args)
+    run = censor or run_timed_child(case, "run", args)
     run_status = run.get("status")
     child = run.get("child", {})
     process_rss = run.get("maximum_rss_kb")
-    data_file, shuffled = resolve_ordered_input(args.data_path, case.order, args.size)
+    data_file, shuffled = case_input_path(case, args)
     result = {
-        "library": case.library, "backend": case.backend, "name": case.name, "order": case.order, "size": args.size,
+        "library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
+        "size": case.rows if case.rung else args.size, "rung": case.rung, "censored_by_rung": run.get("censored_by_rung"),
         "rows": child.get("rows"),
         "status": run_status, "reason": run.get("reason"),
         "average_seconds": child.get("average_seconds"), "stdev_seconds": child.get("stdev_seconds"),
@@ -996,13 +1011,18 @@ def checkpoint_is_current(checkpoint_path: Path, case: Case, args: argparse.Name
 def build_cases(args: argparse.Namespace) -> list[Case]:
     names = args.names or [m.name for m in ALL_METRICS]
     cases: list[Case] = []
-    for name in names:
-        if args.skip_real_entropy_first_pass and name == "real_entropy":
-            continue
-        for backend in FASTMOB_BACKENDS:
-            cases.append(Case("fastmob", name, backend, args.order))
-        for library in comparison_libraries(name):
-            cases.append(Case(library, name, None, args.order))
+    sizes = [(None, None)]
+    if args.rungs:
+        sizes = [(rung, common_datasets.resolve_ladder_input(args.ladder, "brightkite", rung, "sorted").rows)
+                 for rung in args.rungs]
+    for rung, rows in sizes:
+        for name in names:
+            if args.skip_real_entropy_first_pass and name == "real_entropy":
+                continue
+            for backend in FASTMOB_BACKENDS:
+                cases.append(Case("fastmob", name, backend, args.order, rung, rows))
+            for library in comparison_libraries(name):
+                cases.append(Case(library, name, None, args.order, rung, rows))
     if args.case_libraries:
         cases = [c for c in cases if c.library in args.case_libraries]
     return cases
@@ -1018,12 +1038,16 @@ def run_suite(args: argparse.Namespace) -> int:
     results = []
     code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
     for idx, case in enumerate(cases, start=1):
-        data_file, shuffled = resolve_ordered_input(args.data_path, case.order, args.size)
+        data_file, shuffled = case_input_path(case, args)
         data_order = "shuffled_head" if shuffled else ("unsorted_file" if case.order == "raw" else "sorted_file")
         python = venv_python(case.library)
-        case_name = f"{Path(case.checkpoint_name).stem}_{args.size}.json"
+        case_name = case.checkpoint_name if case.rung else f"{Path(case.checkpoint_name).stem}_{args.size}.json"
         env_id = common_metadata.subject_environment_id(case.library, python) if python else "missing"
         identity = common_runner.checkpoint_identity(args, data_file, data_order, code_hash)
+        if case.rung:
+            source = common_datasets.resolve_ladder_input(args.ladder, "brightkite", case.rung, case.order)
+            if identity["data_file_sha256"] != source.sha256:
+                raise ValueError(f"ladder input changed: {source.path}")
         checkpoint_path = common_runner.checkpoint_path(checkpoint_dir, case.library, case.backend, env_id, case_name)
         old = common_runner.read_checkpoint(checkpoint_path)
         state = common_runner.checkpoint_state(old, identity, args.phase)
@@ -1038,10 +1062,20 @@ def run_suite(args: argparse.Namespace) -> int:
             result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
+            rungs, prior = [], []
+            if case.rung:
+                rungs, prior = common_runner.prior_ladder_checkpoints(
+                    args.ladder, "brightkite", case.rung, case.order, identity,
+                    lambda rung, rows: checkpoint_path.with_name(replace(case, rung=rung, rows=rows).checkpoint_name),
+                )
+
+            def censor(mode=None):
+                return common_runner.monotone_skip(prior, rungs, case.rung, mode=mode) if prior else None
+
             result = common_runner.run_case_phases(
                 checkpoint_path, {**identity, "env_id": env_id}, args.phase, old=old,
-                speed=lambda: measure_case(case, args),
-                memory=lambda mode: run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+                speed=lambda: measure_case(case, args, censor=censor()),
+                memory=lambda mode: censor(mode) or run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
             )
         if result is None:
             continue
@@ -1155,6 +1189,7 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     common_runner.add_phase_arg(parser)
+    common_runner.add_ladder_args(parser)
     parser.add_argument("--child-mode", choices=["run", "memory", "memory-cold"], default=None)
     parser.add_argument(
         "--threads", choices=["default", "1"], default="default",
@@ -1182,7 +1217,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     parser.add_argument("--skip-real-entropy-first-pass", action="store_true")
     parser.add_argument("--tables-from", dest="results_json", type=Path, default=None, help="Rebuild the tables from a measures_benchmarks.json.")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if (args.rung or args.rungs) and args.ladder is None:
+        parser.error("--rung and --rungs require --ladder")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:

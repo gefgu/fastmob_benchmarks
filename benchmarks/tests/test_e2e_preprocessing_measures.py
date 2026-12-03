@@ -104,11 +104,11 @@ def test_preprocessing_both_orders_end_to_end(pp, data, tmp_path):
         assert ck["library"] == "fastmob" and ck["operation"] == "filter" and ck["size"] == 100
         assert ck["python_executable"] == sys.executable
     raw, srt = cks["preprocessing_fastmob_pandas_filter_100"], cks["preprocessing_fastmob_pandas_filter_100_sorted"]
-    # genuinely different on-disk order, recorded per checkpoint ...
+    # the legacy sub-full case shuffles the head of the sorted file ...
     assert (raw["order"], srt["order"]) == ("raw", "sorted")
-    assert raw["data_order"] == "unsorted_file_or_shuffled_head" and srt["data_order"] == "sorted_file"
-    assert raw["data_file"] == "geolife_unsorted_full.csv" and srt["data_file"] == "geolife_sorted_full.csv"
-    assert raw["data_file_sha256"] != srt["data_file_sha256"]
+    assert raw["data_order"] == "shuffled_head" and srt["data_order"] == "sorted_file"
+    assert raw["data_file"] == "geolife_sorted_full.csv" and srt["data_file"] == "geolife_sorted_full.csv"
+    assert raw["data_file_sha256"] == srt["data_file_sha256"]
     # ... but identical logical data: same rows through the operation, backends agree
     assert raw["output_digest"]["rows"] == srt["output_digest"]["rows"] == 100
     for backend_pair in (("pandas", "polars"),):
@@ -312,7 +312,7 @@ def test_preprocessing_comparison_child_gets_the_order_and_a_digest_mismatch_is_
     assert raw_argv[raw_argv.index("--order") + 1] == "raw" and sorted_argv[sorted_argv.index("--order") + 1] == "sorted"
     assert raw_argv[raw_argv.index("--data-path") + 1] == sorted_argv[sorted_argv.index("--data-path") + 1]
     assert not any("sorted" in a and a.startswith("--") and a != "--order" for a in raw_argv + sorted_argv)
-    assert cks["preprocessing_skmob_filter_100"]["data_file"] == "geolife_unsorted_full.csv"
+    assert cks["preprocessing_skmob_filter_100"]["data_file"] == "geolife_sorted_full.csv"
     assert cks["preprocessing_skmob_filter_100_sorted"]["data_file"] == "geolife_sorted_full.csv"
 
     # combine with real fastmob results: the table carries the skmob cell and flags its row-count disagreement with `*`

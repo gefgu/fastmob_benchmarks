@@ -28,7 +28,7 @@ import signal
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -359,6 +359,7 @@ class Case:
     size: int
     backend: str | None = None
     order: str = "raw"
+    rung: str | None = None
 
     @property
     def key(self) -> str:
@@ -370,7 +371,7 @@ class Case:
         parts = ["preprocessing", self.library]
         if self.backend:
             parts.append(self.backend)
-        parts.extend([self.operation, size_label(self.size)])
+        parts.extend([self.operation, self.rung or size_label(self.size)])
         # Every library runs on both orderings (Indexed = unsorted file,
         # Presorted = sorted file); "raw"/Indexed keeps the unsuffixed name.
         if self.order == "sorted":
@@ -579,7 +580,7 @@ def load_distance_pair(data_path: Path, size: int, backend: str) -> tuple[Any, A
 
 
 def load_case_input(case: Case, data_path: Path) -> Any:
-    size = case.size
+    size, order = (FULL_SIZE, "sorted") if case.rung else (case.size, case.order)
     if case.operation in DISTANCE_OPERATIONS:
         if case.library != "fastmob":
             raise ValueError(f"{case.operation} has no {case.library} analogue")
@@ -587,21 +588,21 @@ def load_case_input(case: Case, data_path: Path) -> Any:
 
     if case.library == "fastmob":
         if case.backend == "polars":
-            return load_ordered_frame(load_geolife_polars, data_path, size, case.order)
-        return load_ordered_frame(load_geolife_pandas, data_path, size, case.order)
+            return load_ordered_frame(load_geolife_polars, data_path, size, order)
+        return load_ordered_frame(load_geolife_pandas, data_path, size, order)
 
     if case.library == "skmob":
         skmob_module = importlib.import_module("skmob")
-        raw_df = clean_comparison_pandas(load_ordered_frame(load_geolife_pandas, data_path, size, case.order).copy())
+        raw_df = clean_comparison_pandas(load_ordered_frame(load_geolife_pandas, data_path, size, order).copy())
         if case.operation == "cluster":
             return make_skmob_cluster_tdf(skmob_module, raw_df)
         return make_skmob_tdf(skmob_module, raw_df)
 
     if case.library == "movingpandas":
-        return load_clean_geolife_movingpandas(data_path, size, case.order)
+        return load_clean_geolife_movingpandas(data_path, size, order)
 
     if case.library == "ptrail":
-        return load_clean_geolife_ptrail(data_path, size, case.order)
+        return load_clean_geolife_ptrail(data_path, size, order)
 
     raise ValueError(f"Unsupported library: {case.library}")
 
@@ -809,10 +810,10 @@ def preprocessing_callable(case: Case) -> tuple[Any, dict[str, Any]]:
 
 
 def run_child(args: argparse.Namespace) -> int:
-    case = Case(args.library, args.operation, args.size, args.backend, args.order)
+    case = Case(args.library, args.operation, args.size, args.backend, args.order, args.rung)
     load_start = time.perf_counter_ns() if args.child_mode == "run" else None
     try:
-        input_value = load_case_input(case, args.data_path)
+        input_value = load_case_input(case, data_file_for(case, args) if case.rung else args.data_path)
         rows = case_input_rows(case, input_value)
         func, kwargs = preprocessing_callable(case)
 
@@ -901,6 +902,8 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
         "--order",
         case.order,
     ]
+    if case.rung:
+        cmd.extend(["--ladder", str(args.ladder), "--rung", case.rung])
     if args.no_fresh_input:
         cmd.append("--no-fresh-input")
     if case.backend:
@@ -944,15 +947,24 @@ def parse_child_result(stdout: str) -> dict[str, Any]:
 
 
 def data_file_for(case: Case, args: argparse.Namespace) -> Path:
-    """The on-disk file the case's full-size input comes from."""
-    if case.order == "sorted":
+    if case.rung:
+        return common_datasets.resolve_ladder_input(args.ladder, "geolife", case.rung, case.order).path
+    if case.order == "sorted" or case.operation in DISTANCE_OPERATIONS:
+        return args.data_path
+    if case.size != FULL_SIZE and case.size < count_data_rows(args.data_path):
         return args.data_path
     return common_datasets.unsorted_counterpart(args.data_path)
 
 
-def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
+def case_data_order(case: Case, data_file: Path, args: argparse.Namespace) -> str:
+    if case.order == "sorted" or case.operation in DISTANCE_OPERATIONS:
+        return "sorted_file"
+    return "shuffled_head" if not case.rung and data_file == args.data_path else "unsorted_file"
+
+
+def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any] | None = None) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
-    run = run_timed_child(case, "run", args)
+    run = censor or run_timed_child(case, "run", args)
     run_status = run.get("status")
     child = run.get("child", {})
     process_rss = run.get("maximum_rss_kb")
@@ -963,6 +975,8 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "operation": case.operation,
         "order": case.order,
         "size": case.size,
+        "rung": case.rung,
+        "censored_by_rung": run.get("censored_by_rung"),
         "label": size_label(case.size),
         "rows": child.get("rows"),
         "status": run_status,
@@ -980,7 +994,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "python_executable": run.get("python_executable"),
         "threads": args.threads,
         "fresh_input_per_call": not args.no_fresh_input,
-        "data_order": "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file",
+        "data_order": case_data_order(case, data_file, args),
         "data_file": data_file.name,
         "data_file_sha256": common_runner.input_sha256(data_file) if data_file.exists() else None,
     }
@@ -1019,16 +1033,20 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
     cases: list[Case] = []
     operations = args.operations or [spec.name for spec in PREPROCESSING_METRICS]
     orders = concrete_orders(args.order)
-    for size in args.sizes:
+    sizes = [(size, None) for size in args.sizes]
+    if args.rungs:
+        sizes = [(common_datasets.resolve_ladder_input(args.ladder, "geolife", rung, "sorted").rows, rung)
+                 for rung in args.rungs]
+    for size, rung in sizes:
         for operation in operations:
             for order in orders:
                 for backend in FASTMOB_BACKENDS:
-                    cases.append(Case("fastmob", operation, size, backend, order))
+                    cases.append(Case("fastmob", operation, size, backend, order, rung))
             # Comparison libraries never receive the presorted kwarg (they have
             # none) but DO run on each ordering's own data file.
             for library in comparison_libraries(operation):
                 for order in orders:
-                    cases.append(Case(library, operation, size, None, order))
+                    cases.append(Case(library, operation, size, None, order, rung))
     return [case for case in cases if case_matches_filters(case, args)]
 
 
@@ -1049,11 +1067,15 @@ def run_suite(args: argparse.Namespace) -> int:
     code_hash = common_metadata.measurement_code_hash((Path(__file__).resolve().relative_to(REPO_ROOT),))
     for idx, case in enumerate(cases, start=1):
         data_file = data_file_for(case, args)
-        data_order = "unsorted_file_or_shuffled_head" if case.order == "raw" else "sorted_file"
+        data_order = case_data_order(case, data_file, args)
         python = venv_python(case.library, case.backend)
         case_name = case.checkpoint_name
         env_id = common_metadata.subject_environment_id(case.library, python) if python else "missing"
         identity = common_runner.checkpoint_identity(args, data_file, data_order, code_hash)
+        if case.rung:
+            source = common_datasets.resolve_ladder_input(args.ladder, "geolife", case.rung, case.order)
+            if identity["data_file_sha256"] != source.sha256:
+                raise ValueError(f"ladder input changed: {source.path}")
         checkpoint_path = common_runner.checkpoint_path(checkpoint_dir, case.library, case.backend, env_id, case_name)
         old = common_runner.read_checkpoint(checkpoint_path)
         state = common_runner.checkpoint_state(old, identity, args.phase)
@@ -1068,10 +1090,20 @@ def run_suite(args: argparse.Namespace) -> int:
             result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
+            rungs, prior = [], []
+            if case.rung:
+                rungs, prior = common_runner.prior_ladder_checkpoints(
+                    args.ladder, "geolife", case.rung, case.order, identity,
+                    lambda rung, rows: checkpoint_path.with_name(replace(case, size=rows, rung=rung).checkpoint_name),
+                )
+
+            def censor(mode=None):
+                return common_runner.monotone_skip(prior, rungs, case.rung, mode=mode) if prior else None
+
             result = common_runner.run_case_phases(
                 checkpoint_path, {**identity, "env_id": env_id}, args.phase, old=old,
-                speed=lambda: measure_case(case, args),
-                memory=lambda mode: run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+                speed=lambda: measure_case(case, args, censor=censor()),
+                memory=lambda mode: censor(mode) or run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
             )
         if result is None:
             continue
@@ -1240,6 +1272,7 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     common_runner.add_phase_arg(parser)
+    common_runner.add_ladder_args(parser)
     parser.add_argument("--child-mode", choices=["run", "memory", "memory-cold"], default=None)
     parser.add_argument(
         "--threads", choices=["default", "1"], default="default",
@@ -1277,7 +1310,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Recompute only existing checkpoints with one of these statuses.",
     )
     parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if (args.rung or args.rungs) and args.ladder is None:
+        parser.error("--rung and --rungs require --ladder")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
