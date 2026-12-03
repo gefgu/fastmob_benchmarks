@@ -34,6 +34,8 @@ THREAD_LIMIT_ENV = {
 MEMORY_METHOD_NAME = "vmhwm_reset_single_call_delta_over_pre_call_rss"
 CURRENT_MEMORY_METHODS = {"vmhwm_reset", "psutil_tree_peak_over_pre_call"}
 MEMORY_MODES = ("cold", "steady")
+JEMALLOC_CONF = "_RJEM_MALLOC_CONF"
+STEADY_MEMORY_DECAY = "dirty_decay_ms:0,muzzy_decay_ms:0"
 CHECKPOINT_IDENTITY_FIELDS = (
     "code_hash", "data_file_sha256", "iterations_requested", "threads", "data_order",
     "fresh_input_per_call", "timeout_seconds",
@@ -80,10 +82,10 @@ def child_payload(
     """
     provenance = metadata.child_provenance(packages)
     base: dict[str, Any] = {"status": "ok", "rows": rows, "provenance": provenance, **(extra or {})}
-    if mode == "memory":
-        call(measure.fresh_copy(input_value) if fresh_input else input_value)  # untracked warm-up
-        target = measure.fresh_copy(input_value) if fresh_input else input_value
-        base["memory"] = measure.measure_peak_rss(lambda: call(target))
+    if mode in {"memory", "memory-cold"}:
+        base["memory"] = measure.measure_call_memory(
+            call, input_value, warm=mode == "memory", fresh_input=fresh_input,
+        )
         return base
     times, warmup, output = measure.time_calls(call, input_value, iterations=iterations, fresh_input=fresh_input)
     return {
@@ -151,6 +153,15 @@ def child_env(python: Path | None, threads: str, base: dict[str, str] | None = N
         env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
     if threads == "1":
         env.update(THREAD_LIMIT_ENV)
+    return env
+
+
+def phased_child_env(python: Path, threads: str, mode: str) -> dict[str, str]:
+    """Use the shipped allocator for timing and cold memory."""
+    env = child_env(python, threads)
+    env.pop(JEMALLOC_CONF, None)
+    if mode == "memory":
+        env[JEMALLOC_CONF] = STEADY_MEMORY_DECAY
     return env
 
 

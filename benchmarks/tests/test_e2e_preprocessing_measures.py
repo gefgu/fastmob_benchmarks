@@ -34,7 +34,7 @@ def canned_children(pp, meas, monkeypatch):
             "provenance": {
                 "python_version": "fixture", "versions": {name: "1"},
                 "fake_argv": argv,
-                "thread_environment": {key: env.get(key) for key in module.THREAD_LIMIT_ENV},
+                "thread_environment": {key: env.get(key) for key in module.common_runner.THREAD_LIMIT_ENV},
             },
         }
         if options["--child-mode"] in {"memory", "memory-cold"}:

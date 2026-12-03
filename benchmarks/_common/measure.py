@@ -97,6 +97,16 @@ def fresh_copy(value: Any) -> Any:
     return copy.deepcopy(value)
 
 
+def measure_call_memory(
+    call: Callable[[Any], Any], input_value: Any, *, warm: bool, fresh_input: bool = True,
+) -> dict[str, Any]:
+    """Measure one call with a new input and an optional untimed warm-up."""
+    if warm:
+        call(fresh_copy(input_value) if fresh_input else input_value)
+    target = fresh_copy(input_value) if fresh_input else input_value
+    return measure_peak_rss(lambda: call(target))
+
+
 def summarize_times(times: list[float]) -> dict[str, Any]:
     """Mean/SD/min/max of per-iteration seconds (mean is the reported figure)."""
     if not times:

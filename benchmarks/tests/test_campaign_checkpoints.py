@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from benchmarks._common import metadata, runner
+import pytest
+
+from benchmarks._common import measure, metadata, runner
 
 
 def test_subject_version_changes_only_its_own_checkpoint_path(tmp_path):
@@ -65,3 +67,34 @@ def test_measurement_code_hash_excludes_reporting(tmp_path):
     assert metadata.measurement_code_hash((entry,), tmp_path) == original
     protocol.write_text("protocol v2")
     assert metadata.measurement_code_hash((entry,), tmp_path) != original
+
+
+@pytest.mark.parametrize(("mode", "expected_calls"), [("memory-cold", 1), ("memory", 2)])
+def test_memory_mode_warmup_and_fresh_input(monkeypatch, mode, expected_calls):
+    calls = []
+    source = [0]
+
+    def operation(value):
+        calls.append(value)
+        value.append(1)
+
+    def fake_peak(call):
+        call()
+        return {"method": "vmhwm_reset"}
+
+    monkeypatch.setattr(measure, "measure_peak_rss", fake_peak)
+    result = runner.child_payload(mode, operation, input_value=source, iterations=5, packages=[])
+    assert result["memory"]["method"] == "vmhwm_reset"
+    assert calls == [[0, 1]] * expected_calls
+    assert len({id(value) for value in calls}) == expected_calls
+    assert source == [0]
+
+
+def test_only_steady_memory_child_sets_jemalloc_decay(monkeypatch, tmp_path):
+    interpreter = tmp_path / "env" / "bin" / "python"
+    monkeypatch.setenv(runner.JEMALLOC_CONF, "dirty_decay_ms:100")
+    for mode in ("run", "memory-cold", "stage"):
+        assert runner.JEMALLOC_CONF not in runner.phased_child_env(interpreter, "default", mode)
+    assert runner.phased_child_env(interpreter, "default", "memory")[runner.JEMALLOC_CONF] == (
+        "dirty_decay_ms:0,muzzy_decay_ms:0"
+    )

@@ -821,10 +821,9 @@ def run_child(args: argparse.Namespace) -> int:
 
         if args.child_mode in {"memory", "memory-cold"}:
             # Single-call peak-RSS pass (kept apart from timing so sampling never perturbs it).
-            if args.child_mode == "memory":
-                call(common_measure.fresh_copy(input_value))
-            target = common_measure.fresh_copy(input_value)
-            peak = common_measure.measure_peak_rss(lambda: call(target))
+            peak = common_measure.measure_call_memory(
+                call, input_value, warm=args.child_mode == "memory", fresh_input=not args.no_fresh_input,
+            )
             emit_child_result({"status": "ok", "rows": rows, "memory": peak, "provenance": provenance})
             return 0
 
@@ -867,13 +866,7 @@ def venv_python(library: str, backend: str | None = None) -> Path | None:
     return common_env.resolve_python(library)
 
 
-THREAD_LIMIT_ENV = {
-    "POLARS_MAX_THREADS": "1",
-    "RAYON_NUM_THREADS": "1",
-    "OMP_NUM_THREADS": "1",
-    "MKL_NUM_THREADS": "1",
-    "OPENBLAS_NUM_THREADS": "1",
-}
+
 
 
 def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> dict[str, Any]:
@@ -908,13 +901,7 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace) -> di
     if case.backend:
         cmd.extend(["--backend", case.backend])
 
-    env = os.environ.copy()
-    venv = str(python.parents[1])
-    env.pop("CONDA_PREFIX", None)
-    env["VIRTUAL_ENV"] = venv
-    env["PATH"] = f"{venv}/bin:{env.get('PATH', '')}"
-    if args.threads == "1":
-        env.update(THREAD_LIMIT_ENV)
+    env = common_runner.phased_child_env(python, args.threads, child_mode)
 
     proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     timed_out = False

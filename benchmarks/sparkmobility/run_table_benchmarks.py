@@ -762,7 +762,7 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
            "--spark-cores", str(args.spark_cores), "--spark-memory-gb", str(args.spark_memory_gb)]
     if case.backend:
         cmd += ["--backend", case.backend]
-    env = common_runner.child_env(python, args.threads)
+    env = common_runner.phased_child_env(python, args.threads, child_mode)
     if case.library == "sparkmobility":
         env["JAVA_HOME"] = str(java_home)
         env["PATH"] = f"{java_home}/bin:{env['PATH']}"
