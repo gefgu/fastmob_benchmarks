@@ -236,18 +236,18 @@ def run_gen_invocation(inv: dict[str, Any], output_dir: Path, *, rerun: bool) ->
         cmd.extend(["--metrics", *inv["metrics"]])
 
     print(f"starting {label}: {' '.join(cmd)}", flush=True)
-    start = time.perf_counter()
+    start = time.perf_counter_ns()
     proc = subprocess.Popen(cmd, cwd=GEN_DIR, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         stdout, _ = proc.communicate(timeout=inv["timeout"])
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.communicate()
-        elapsed = time.perf_counter() - start
+        elapsed = (time.perf_counter_ns() - start) / 1e9
         print(f"finished {label}: timeout after {elapsed:.1f}s", flush=True)
         return {"status": "timeout", "reason": f"exceeded {inv['timeout']}s", "elapsed_seconds": elapsed}
 
-    elapsed = time.perf_counter() - start
+    elapsed = (time.perf_counter_ns() - start) / 1e9
     tail = "\n".join(stdout.strip().splitlines()[-15:]) if stdout else ""
     if proc.returncode != 0 or not expected.exists():
         print(f"finished {label}: error (rc={proc.returncode}) after {elapsed:.1f}s\n{tail}", flush=True)
@@ -352,18 +352,18 @@ def run_next_location_memory_case(library: str, tier: str, *, timeout: float) ->
     ]
     label = f"next_location_memory_{library}_{tier}"
     print(f"starting {label}", flush=True)
-    start = time.perf_counter()
+    start = time.perf_counter_ns()
     proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=common_runner.child_env(None, THREADS), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.communicate()
-        elapsed = time.perf_counter() - start
+        elapsed = (time.perf_counter_ns() - start) / 1e9
         print(f"finished {label}: timeout after {elapsed:.1f}s", flush=True)
         return {"status": "timeout", "reason": f"exceeded {timeout}s"}
 
-    elapsed = time.perf_counter() - start
+    elapsed = (time.perf_counter_ns() - start) / 1e9
     child = parse_child_result(stdout)
     if not child:
         reason = stderr.strip()[-800:] or "no result emitted"

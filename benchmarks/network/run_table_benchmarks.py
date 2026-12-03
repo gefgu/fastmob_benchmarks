@@ -133,9 +133,9 @@ def _timed_and_peak_rss(func, *, iterations: int = 1, summarize=None) -> dict[st
     last: list[Any] = [None]
 
     def timed() -> None:
-        start = time.perf_counter()
+        start = time.perf_counter_ns()
         last[0] = func()
-        times.append(time.perf_counter() - start)
+        times.append((time.perf_counter_ns() - start) / 1e9)
 
     memory = common_measure.measure_peak_rss(timed)
     for _ in range(iterations - 1):
@@ -232,12 +232,12 @@ def run_fastmob_build_child(bbox_tier: str) -> int:
 
         def call():
             nonlocal fetch_seconds, ch_prep_seconds, n_nodes, n_edges, built_nodes_df, built_edges_df
-            t0 = time.perf_counter()
+            t0 = time.perf_counter_ns()
             nodes_df, edges_df = fetch_road_network(min_lon, min_lat, max_lon, max_lat, OVERTURE_RELEASE)
-            t1 = time.perf_counter()
+            t1 = time.perf_counter_ns()
             network = RoadNetwork.build(edges_df, nodes_df)
-            t2 = time.perf_counter()
-            fetch_seconds, ch_prep_seconds = t1 - t0, t2 - t1
+            t2 = time.perf_counter_ns()
+            fetch_seconds, ch_prep_seconds = (t1 - t0) / 1e9, (t2 - t1) / 1e9
             n_nodes, n_edges = len(nodes_df), len(edges_df)
             built_nodes_df, built_edges_df = nodes_df, edges_df
             return network
@@ -458,18 +458,18 @@ def _osrm_extract_and_contract(bbox_tier: str, work_name: str) -> dict[str, floa
         stale.unlink()
     shutil.copy(src, work)
 
-    t0 = time.perf_counter()
+    t0 = time.perf_counter_ns()
     extract = _docker_run(["osrm-extract", "-p", "/opt/car.lua", f"/data/{work.name}"], capture_output=True, text=True)
-    t1 = time.perf_counter()
+    t1 = time.perf_counter_ns()
     contract = _docker_run(["osrm-contract", f"/data/{work_name}.osrm"], capture_output=True, text=True)
-    t2 = time.perf_counter()
+    t2 = time.perf_counter_ns()
 
     if extract.returncode != 0 or contract.returncode != 0:
         raise RuntimeError((extract.stderr + contract.stderr)[-2000:])
     return {
-        "extract_seconds": t1 - t0,
+        "extract_seconds": (t1 - t0) / 1e9,
         "extract_mb": _osrm_ram_mb(extract),
-        "contract_seconds": t2 - t1,
+        "contract_seconds": (t2 - t1) / 1e9,
         "contract_mb": _osrm_ram_mb(contract),
     }
 
@@ -677,7 +677,7 @@ def run_suite(args: argparse.Namespace) -> int:
             print(f"[{idx}/{len(cases)}] stale checkpoint (older methodology) -> rerunning {case.key}", flush=True)
 
         print(f"[{idx}/{len(cases)}] starting {case.key}", flush=True)
-        start = time.perf_counter()
+        start = time.perf_counter_ns()
         try:
             if case.kind == "stplanr_points":
                 # Restart osrm-routed fresh before every case, not once for the whole
@@ -712,7 +712,7 @@ def run_suite(args: argparse.Namespace) -> int:
             # already-checkpointed cases survive; deleting just the error checkpoints and
             # rerunning (checkpoints are skipped unless --rerun) fills in the rest later.
             result = {"status": "error", "reason": str(exc)}
-        elapsed = time.perf_counter() - start
+        elapsed = (time.perf_counter_ns() - start) / 1e9
         print(f"  finished {case.key}: {result.get('status')} after {elapsed:.1f}s", flush=True)
         result.setdefault("threads", args.threads)
         result["host"] = common_metadata.host_provenance(detect_cpu_info()["model"])

@@ -125,17 +125,17 @@ def time_calls(
     separately, never mixed into the mean.
     """
     first = fresh_copy(input_value) if fresh_input else input_value
-    start = time.perf_counter()
+    start = time.perf_counter_ns()
     output = call(first)
-    warmup = time.perf_counter() - start
+    warmup = (time.perf_counter_ns() - start) / 1e9
     del first
     times: list[float] = []
     for _ in range(iterations):
         value = fresh_copy(input_value) if fresh_input else input_value
         gc.collect()
-        start = time.perf_counter()
+        start = time.perf_counter_ns()
         call(value)
-        times.append(time.perf_counter() - start)
+        times.append((time.perf_counter_ns() - start) / 1e9)
         del value
     return times, warmup, output
 
@@ -216,9 +216,9 @@ def timed_rounds(
         before()
     log("    Warming up...")
     value = make_input()
-    start = time.perf_counter()
+    start = time.perf_counter_ns()
     output = call(value)
-    warmup = time.perf_counter() - start
+    warmup = (time.perf_counter_ns() - start) / 1e9
     del value
     times: list[float] = []
     for i in range(iterations):
@@ -228,9 +228,9 @@ def timed_rounds(
         if before:
             before()
         gc.collect()
-        start = time.perf_counter()
+        start = time.perf_counter_ns()
         call(value)
-        times.append(time.perf_counter() - start)
+        times.append((time.perf_counter_ns() - start) / 1e9)
         del value
         log(f"    Round {i + 1}: {times[-1]:.4f} seconds")
     summary = summarize_times(times)

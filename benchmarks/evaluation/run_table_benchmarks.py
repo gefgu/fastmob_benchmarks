@@ -199,7 +199,7 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
             "seed": args.seed,
             "input_source": "synthetic",
             "threads": args.threads,
-            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "timing_method": "perf_counter_ns_operation_only_mean_of_n_after_1_warmup",
             "memory_method": common_runner.MEMORY_METHOD_NAME,
         },
         "results": results,

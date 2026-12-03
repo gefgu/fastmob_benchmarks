@@ -105,7 +105,7 @@ try/except specifically so this failure is recorded as `status="error"` for that
 ## Timing method
 
 In-process timed loop (`utils.py:run_timed_stage` — 1 warmup call + N iterations,
-`time.perf_counter()`), mirroring the shared protocol in `benchmarks/_common/measure.py` (not a whole-process, subprocess-per-run design). This
+`time.perf_counter_ns()`), mirroring the shared protocol in `benchmarks/_common/measure.py` (not a whole-process, subprocess-per-run design). This
 pipeline is 6 chained stages per tier;
 re-paying interpreter/import/data-load cost via a fresh subprocess per stage would be wasteful
 and awkward to chain (each stage consumes the *previous stage's output object*, not the raw

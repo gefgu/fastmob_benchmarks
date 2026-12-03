@@ -106,9 +106,9 @@ def run_child(args: argparse.Namespace) -> int:
     try:
         from fastmob.social import recast_from_staypoints
 
-        build_start = time.perf_counter()
+        build_start = time.perf_counter_ns()
         prepared = build_recast_input(args.data_path, args.rows[0], args.backend, args.h3_resolution)
-        build_seconds = time.perf_counter() - build_start
+        build_seconds = (time.perf_counter_ns() - build_start) / 1e9
         staypoints, locations = prepared["staypoints"], prepared["locations"]
         last: list[Any] = [None]
 
@@ -283,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
             "host": common_metadata.host_provenance(),
             "iterations": args.iterations,
             "threads": args.threads,
-            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "timing_method": "perf_counter_ns_operation_only_mean_of_n_after_1_warmup",
             "memory_method": common_runner.MEMORY_METHOD_NAME,
             "fresh_input_per_call": False,
         },

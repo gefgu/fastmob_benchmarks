@@ -298,7 +298,7 @@ def build_payload(args: argparse.Namespace, data_path: Path, results: list[dict[
             "h3_resolution": args.h3_resolution,
             "host": common_metadata.host_provenance(cpu["model"]),
             "threads": args.threads,
-            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "timing_method": "perf_counter_ns_operation_only_mean_of_n_after_1_warmup",
             "memory_method": common_runner.MEMORY_METHOD_NAME,
             "fresh_input_per_call": False,
         },

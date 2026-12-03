@@ -36,7 +36,7 @@ Inside the child, for the operation call only:
    into the mean);
 2. **N timed iterations** (default **5**), each on its **own fresh copy of the input** built before the timer starts,
    so a library that mutates or caches state on its input cannot speed up later iterations;
-3. `time.perf_counter` around the call, `gc.collect()` before each timed call.
+3. `time.perf_counter_ns` (integer nanoseconds, converted to seconds only for storage) around the call, `gc.collect()` before each timed call.
 
 Reported figure: the **mean** (`average_seconds`). Also stored: `stdev_seconds`, `minimum_seconds`,
 `times_seconds` (every sample). Tables and plots use the mean and all samples; never the minimum.

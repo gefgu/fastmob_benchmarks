@@ -68,9 +68,9 @@ distance_km = F.lit(2.0 * 6371.0088) * F.asin(F.sqrt(a))
 result = p.withColumn('distance_sq', distance_km ** 2).groupBy('user').agg(
     F.sqrt(F.avg('distance_sq')).alias('radius_of_gyration')
 )
-start = time.perf_counter()
+start = time.perf_counter_ns()
 rows = result.collect()  # materialize the lazy plan and compute the measure
-elapsed = time.perf_counter() - start
+elapsed = (time.perf_counter_ns() - start) / 1e9
 print(f'computation_seconds={elapsed:.3f}')
 print(f'users={len(rows)}')
 spark.stop()

@@ -161,7 +161,7 @@ def main() -> int:
         "platform": platform.platform(),
         "host": common_metadata.host_provenance(),
         "provenance": common_metadata.child_provenance(["fastmob", "polars", "numpy"]),
-        "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+        "timing_method": "perf_counter_ns_operation_only_mean_of_n_after_1_warmup",
         "input_rows": args.rows,
         "coarsening": {"spatial_grid_degrees": 0.1, "emd_time_bin_minutes": 30},
         "stvd_cells": {"left": len(stvd_left), "right": len(stvd_right)},

@@ -38,7 +38,7 @@ scan = pl.scan_csv(
 )
 # The metric does not use timestamps, but the trajectory API requires this column.
 scan = scan.with_columns(pl.lit(None, dtype=pl.Datetime).alias('datetime'))
-started = time.perf_counter()
+started = time.perf_counter_ns()
 result = fastmob.radius_of_gyration_lazy(
     scan,
     datetime_col='datetime',
@@ -46,7 +46,7 @@ result = fastmob.radius_of_gyration_lazy(
     lng_col='longitude',
     uid_col='user',
 )
-elapsed = time.perf_counter() - started
+elapsed = (time.perf_counter_ns() - started) / 1e9
 with open('/proc/self/status') as status:
     peak_kib = next(int(line.split()[1]) for line in status if line.startswith('VmHWM:'))
 print(f'input_bytes={path.stat().st_size}')

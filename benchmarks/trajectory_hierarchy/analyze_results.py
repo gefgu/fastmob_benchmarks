@@ -134,7 +134,7 @@ def write_md(rows):
 
     lines.append("## Notes\n")
     lines.append(
-        "- All times in seconds, from an in-process warmup + N-iteration `time.perf_counter()` "
+        "- All times in seconds, from an in-process warmup + N-iteration `time.perf_counter_ns()` "
         "loop (see `utils.py:run_timed_stage`) -- there is no subprocess/interpreter-startup "
         "overhead to subtract here, unlike `jump_lengths`.\n"
         "- `rows_per_second` is `n_positionfixes / average_seconds` for every stage, even "

@@ -1064,7 +1064,7 @@ def build_payload(args: argparse.Namespace, results: list[dict[str, Any]]) -> di
             "host": common_metadata.host_provenance(cpu["model"]),
             "data_path": str(args.data_path), "order": args.order, "size": args.size, "iterations": args.iterations,
             "threads": args.threads, "fresh_input_per_call": not args.no_fresh_input,
-            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+            "timing_method": "perf_counter_ns_operation_only_mean_of_n_after_1_warmup",
             "memory_method": "vmhwm_reset_single_call_delta_over_pre_call_rss",
         },
         "results": results,

@@ -216,7 +216,7 @@ contention.
 ## Timing method
 
 In-process timed loop (`utils.py:run_timed_stage` — 1 warmup call + N
-iterations, `time.perf_counter()`), mirroring
+iterations, `time.perf_counter_ns()`), mirroring
 [`../trajectory_hierarchy`](../trajectory_hierarchy)'s per-stage design
 (not a whole-process, subprocess-per-run design) — `fit` and
 `predict` are two real, separately-timed stages on both sides, and each

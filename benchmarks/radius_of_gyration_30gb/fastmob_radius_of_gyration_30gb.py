@@ -38,11 +38,11 @@ def main():
         raise SystemExit(f"input {args.data_path} not found; build it with benchmarks/radius_of_gyration_30gb/make_input.py")
     import fastmob
 
-    load_start = time.perf_counter()
+    load_start = time.perf_counter_ns()
     points = load_points(args.data_path)
-    load_seconds = time.perf_counter() - load_start
+    load_seconds = (time.perf_counter_ns() - load_start) / 1e9
 
-    process_start = time.perf_counter()
+    process_start = time.perf_counter_ns()
     result = fastmob.radius_of_gyration(
         points,
         datetime_col='datetime',
@@ -50,7 +50,7 @@ def main():
         lng_col='longitude',
         uid_col='user',
     )
-    process_seconds = time.perf_counter() - process_start
+    process_seconds = (time.perf_counter_ns() - process_start) / 1e9
     print(f'load_seconds={load_seconds:.3f}')
     print(f'process_seconds={process_seconds:.3f}')
     print(f'total_seconds={load_seconds + process_seconds:.3f}')

@@ -40,9 +40,9 @@ def run_timed_stage(
     if not warmup:
         iterations_done, result = [], None
         for _ in range(iterations):
-            start = time.perf_counter()
+            start = time.perf_counter_ns()
             result = func()
-            iterations_done.append(time.perf_counter() - start)
+            iterations_done.append((time.perf_counter_ns() - start) / 1e9)
         return result, {"status": "ok", "times_seconds": iterations_done, "iterations_completed": len(iterations_done),
                         "warmup_seconds": None, "fresh_input_per_call": False, **summarize_times(iterations_done)}
     # the warm-up call's output is returned: stages are deterministic, and it feeds the next stage

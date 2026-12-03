@@ -659,9 +659,9 @@ def run_child(args: argparse.Namespace) -> int:
             ["fastmob", "polars", "pandas", "numpy"] if case.library == "fastmob" else ["sparkmobility", "pyspark", "pandas", "numpy"]
         )
         prepared.reset()
-        warm_start = time.perf_counter()
+        warm_start = time.perf_counter_ns()
         prepared.run()  # untimed warm-up
-        warmup = time.perf_counter() - warm_start
+        warmup = (time.perf_counter_ns() - warm_start) / 1e9
         if args.child_mode == "memory":
             # One measured call (never repeated in-process: the allocator would hide later calls). Spark's memory
             # lives in a JVM grandchild, so it uses the process-tree sampler; fastmob uses the kernel counter.
@@ -674,9 +674,9 @@ def run_child(args: argparse.Namespace) -> int:
         result = None
         for _ in range(args.iterations):
             prepared.reset()  # untimed: restores the pre-call state (the protocol's "fresh input")
-            start = time.perf_counter()
+            start = time.perf_counter_ns()
             result = prepared.run()
-            times.append(time.perf_counter() - start)
+            times.append((time.perf_counter_ns() - start) / 1e9)
         extra = prepared.summarize(result)
         emit_child_result({"status": "ok", "rows": rows, "times_seconds": times, "warmup_seconds": warmup,
                            "iterations_completed": len(times), "fresh_input_per_call": True,
@@ -899,7 +899,7 @@ def run_suite(args: argparse.Namespace) -> int:
                             "iterations": args.iterations, "spark_cores": args.spark_cores,
                             "spark_memory_gb": args.spark_memory_gb, "orders": args.orders,
                             "host": common_metadata.host_provenance(cpu["model"]), "threads": args.threads,
-                            "timing_method": "perf_counter_operation_only_mean_of_n_after_1_warmup",
+                            "timing_method": "perf_counter_ns_operation_only_mean_of_n_after_1_warmup",
                             "memory_method": "fastmob: vmhwm_reset; sparkmobility: psutil_tree_peak_over_pre_call "
                                              "(JVM is a grandchild process)"},
                "results": results}

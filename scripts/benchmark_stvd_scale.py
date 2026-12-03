@@ -80,7 +80,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
-    gen_start = time.perf_counter()
+    gen_start = time.perf_counter_ns()
     visits = generate_visits(
         args.rows,
         users=args.users,
@@ -89,14 +89,14 @@ def main() -> None:
         avg_duration_min=args.avg_duration_min,
         seed=args.seed,
     )
-    gen_elapsed = time.perf_counter() - gen_start
+    gen_elapsed = (time.perf_counter_ns() - gen_start) / 1e9
     gen_rss = peak_rss_gb()
 
     from fastmob.measures.collective.stvd import mean_area_volume
 
-    call_start = time.perf_counter()
+    call_start = time.perf_counter_ns()
     result = mean_area_volume(visits)
-    call_elapsed = time.perf_counter() - call_start
+    call_elapsed = (time.perf_counter_ns() - call_start) / 1e9
     call_rss = peak_rss_gb()
 
     print(f"rows={args.rows} users={args.users} areas={args.areas} days={args.days}")
