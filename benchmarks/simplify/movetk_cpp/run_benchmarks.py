@@ -50,7 +50,7 @@ from benchmarks._common.sysinfo import cpu_slug, detect_cpu_info  # noqa: E402
 FASTMOB_PYTHON = common_env.resolve_python("fastmob") or Path("python3")
 EPSILON_KM = "0.05"
 ITERATIONS = process_bench.DEFAULT_ITERATIONS
-TIMEOUT_S = 180
+TIMEOUT_S = 1800
 
 # Fair fastmob-side equivalent of simplify_baseline.cpp: parse the exact
 # same CSV into an in-memory table, nothing more -- no Positionfixes

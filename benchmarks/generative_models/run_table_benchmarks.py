@@ -102,7 +102,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
         "sizes": [1000, 5000],
         "metrics": None,
         "iterations": 1,
-        "timeout": 900,
+        "timeout": common_runner.DEFAULT_CHILD_TIMEOUT,
     },
     {
         "name": "location_memory_gap",
@@ -112,7 +112,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
         "sizes": [1000, 5000],
         "metrics": None,
         "iterations": 1,
-        "timeout": 1800,
+        "timeout": common_runner.DEFAULT_CHILD_TIMEOUT,
     },
     {
         "name": "trajectory_speed_10k_gap",
@@ -122,7 +122,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
         "sizes": [1000, 10000],
         "metrics": ["density_epr_10000a", "spatial_epr_10000a"],
         "iterations": 3,
-        "timeout": 600,
+        "timeout": common_runner.DEFAULT_CHILD_TIMEOUT,
     },
     # No skmob "trajectory_speed_10k_gap" entry: density_epr_10000a/spatial_epr_10000a
     # do not complete on skmob at all (see TRAJECTORY_METRICS_SKMOB_SAFE's comment) --
@@ -142,7 +142,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
         "sizes": [1000, 10000],
         "metrics": ["density_epr_10000a", "spatial_epr_10000a"],
         "iterations": 1,
-        "timeout": 900,
+        "timeout": common_runner.DEFAULT_CHILD_TIMEOUT,
     },
     {
         # skmob's earlier memory_large_scale only ever measured epr_10000a, so
@@ -156,7 +156,7 @@ GEN_INVOCATIONS: list[dict[str, Any]] = [
         "sizes": [1000, 10000],
         "metrics": TRAJECTORY_METRICS_SKMOB_SAFE,
         "iterations": 1,
-        "timeout": 1800,
+        "timeout": common_runner.DEFAULT_CHILD_TIMEOUT,
     },
 ]
 
@@ -776,7 +776,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--tier", choices=list(NEXT_LOCATION_TIERS), default=None)
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--rerun", action="store_true")
-    parser.add_argument("--next-location-timeout", type=float, default=600.0)
+    parser.add_argument("--next-location-timeout", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     parser.add_argument("--tables-from", dest="tables_from", type=Path, default=None)
     parser.add_argument("--threads", choices=["default", "1"], default="default")
     parser.add_argument("--list-cases", action="store_true", help="List planned cases and exit")

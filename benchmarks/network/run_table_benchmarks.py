@@ -644,17 +644,17 @@ class Case:
 def build_cases() -> list[Case]:
     cases = []
     for tier in BBOX_TIERS:
-        cases.append(Case(f"fastmob_build_{tier}", "fastmob_build", tier, None, 1800))
-        cases.append(Case(f"osrm_build_{tier}", "osrm_build", tier, None, 600))
+        cases.append(Case(f"fastmob_build_{tier}", "fastmob_build", tier, None, common_runner.DEFAULT_CHILD_TIMEOUT))
+        cases.append(Case(f"osrm_build_{tier}", "osrm_build", tier, None, common_runner.DEFAULT_CHILD_TIMEOUT))
     for op, counts in (("snap", POINT_COUNTS), ("distances", POINT_COUNTS), ("routes", QUERY_COUNTS), ("od_lines", QUERY_COUNTS)):
         for n in counts:
-            cases.append(Case(f"fastmob_points_{op}_{n}", "fastmob_points", op, n, 900))
+            cases.append(Case(f"fastmob_points_{op}_{n}", "fastmob_points", op, n, common_runner.DEFAULT_CHILD_TIMEOUT))
     for op in ("distances", "routes"):
         for n in COMPETITOR_QUERY_COUNTS:
-            cases.append(Case(f"transbigdata_points_{op}_{n}", "transbigdata_points", op, n, 900))
+            cases.append(Case(f"transbigdata_points_{op}_{n}", "transbigdata_points", op, n, common_runner.DEFAULT_CHILD_TIMEOUT))
     for op in ("distances", "routes", "od_lines"):
         for n in COMPETITOR_QUERY_COUNTS:
-            cases.append(Case(f"stplanr_points_{op}_{n}", "stplanr_points", op, n, 900))
+            cases.append(Case(f"stplanr_points_{op}_{n}", "stplanr_points", op, n, common_runner.DEFAULT_CHILD_TIMEOUT))
     return cases
 
 

@@ -59,7 +59,7 @@ from benchmarks._common.sysinfo import cpu_slug, detect_cpu_info  # noqa: E402
 
 FASTMOB_PYTHON = common_env.resolve_python("fastmob") or Path("python3")
 ITERATIONS = process_bench.DEFAULT_ITERATIONS
-TIMEOUT_S = 180
+TIMEOUT_S = 1800
 
 # Fair fastmob-side equivalent of distance_baseline.cpp: parse the exact
 # same two CSVs, nothing more -- no Positionfixes construction, no
