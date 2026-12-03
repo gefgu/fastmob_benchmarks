@@ -51,7 +51,7 @@ MoveTK drivers), and `benchmarks/correctness/`. Docs, tests, export and `campaig
 
 **Data lock** (`campaign_state/data.lock`): sha256 of an explicit file list, never a directory walk: every ladder file
 (section 4.2, including smoke, probe and correctness rungs), `geolife_{sorted,unsorted}_full.csv`,
-`brightkite_users_full.csv` and its unsorted counterpart. Wave 2 appends (never edits) Spark parquets, YJMob tiers and
+`brightkite_users_full.csv` and its campaign-built unsorted counterpart. Wave 2 appends (never edits) Spark parquets, YJMob tiers and
 MoveTK inputs. Excluded: `data/.checksums.json` (written by `datasets.sha256_of`), stage caches (moved under the results
 root, see below), files no stage reads (e.g. the 30 GB `geolife_full_locid_30gb.csv`, the 4M Brightkite head), and live
 Overture fetches: each `network` checkpoint records the fetch UTC time, the sha256 of the query parameters and of the
@@ -114,8 +114,11 @@ permutation of user ids per dataset (seed in `campaign_plan.json`); rung *n* = t
 rungs are nested. Each rung is written twice under `<campaign root>/ladder/`: `<ds>_<rung>_sorted.csv` (by user, time) and
 `<ds>_<rung>_unsorted.csv` (a seeded row shuffle of the same rows), so **Indexed always reads a genuinely unsorted
 on-disk file and both orders process identical rows**; the `shuffled_head` path is removed. `<campaign root>/ladder/ladder.json`
-records seed, permutation sha256, user-id-set sha256, user count, row count and file sha256 per rung. The full rung reuses
-the existing full files. All libraries, both orders and SparkMobility (parquet per rung, wave 2) read the same files.
+records seed, permutation sha256, user-id-set sha256, user count, row count and file sha256 per rung. The full GeoLife rung
+reuses the existing pair. The full Brightkite rung reuses `brightkite_users_full.csv` for Presorted and uses a seeded row
+shuffle of that entire file for Indexed. The builder writes `brightkite_b51406_unsorted.csv` under the campaign ladder,
+registers it in the ladder manifest, and includes it in the data lock. All libraries, both orders and SparkMobility
+(parquet per rung, wave 2) read the same logical rows.
 
 | Dataset | Users / rows (observed) | Measured rungs (users) | Auxiliary rungs |
 |---|---|---|---|
