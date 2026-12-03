@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks._common import datasets, measure, metadata
+from benchmarks._common.output import atomic_write_json
 
 TIME_BIN = Path("/usr/bin/time")
 DEFAULT_ITERATIONS = 5
@@ -32,6 +33,7 @@ THREAD_LIMIT_ENV = {
 }
 MEMORY_METHOD_NAME = "vmhwm_reset_single_call_delta_over_pre_call_rss"
 CURRENT_MEMORY_METHODS = {"vmhwm_reset", "psutil_tree_peak_over_pre_call"}
+MEMORY_MODES = ("cold", "steady")
 CHECKPOINT_IDENTITY_FIELDS = (
     "code_hash", "data_file_sha256", "iterations_requested", "threads", "data_order",
     "fresh_input_per_call", "timeout_seconds",
@@ -47,6 +49,10 @@ def add_protocol_args(parser: Any, *, iterations: int = DEFAULT_ITERATIONS) -> N
         help="'1' pins every library to one thread and writes to a *_threads1 results directory.",
     )
     parser.add_argument("--no-fresh-input", action="store_true", help="Reuse one input object across iterations.")
+
+
+def add_phase_arg(parser: Any) -> None:
+    parser.add_argument("--phase", choices=("speed", "memory", "all"), default="all")
 
 
 def threads_suffix(threads: str) -> str:
@@ -251,7 +257,7 @@ def checkpoint_state(old: dict[str, Any] | None, expected: dict[str, Any], phase
     if any(key not in old or key not in expected or old[key] != expected[key] for key in CHECKPOINT_IDENTITY_FIELDS):
         return "stale"
     method = old.get("memory_method")
-    if method not in CURRENT_MEMORY_METHODS | {None, "pending", "unavailable"}:
+    if phase != "speed" and method not in CURRENT_MEMORY_METHODS | {None, "pending", "unavailable"}:
         return "stale"
     status = old.get("status")
     if status == "error" and old.get("speed_attempts", 0) < 2:
@@ -263,14 +269,66 @@ def checkpoint_state(old: dict[str, Any] | None, expected: dict[str, Any], phase
     modes = old.get("memory_status")
     attempts = old.get("memory_attempts", {})
     if isinstance(modes, dict):
-        settled = all(
-            modes.get(mode) in {"ok", "timeout"}
-            or (modes.get(mode) in {"error", "unavailable"} and attempts.get(mode, 0) >= 2)
-            for mode in ("cold", "steady")
-        )
+        settled = all(memory_mode_settled(modes.get(mode), attempts.get(mode, 0)) for mode in MEMORY_MODES)
     else:
         settled = method in CURRENT_MEMORY_METHODS
     return "settled" if settled else "current"
+
+
+def memory_mode_settled(status: str | None, attempts: int) -> bool:
+    return status in {"ok", "timeout", "n/a"} or (status in {"error", "unavailable"} and attempts >= 2)
+
+
+def run_case_phases(
+    path: Path, identity: dict[str, Any], phase: str, *,
+    old: dict[str, Any] | None, speed: Callable[[], dict[str, Any]], memory: Callable[[str], dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Persist speed and each independent memory attempt as soon as they complete."""
+    result = old
+    speed_settled = checkpoint_state(old, identity, "speed") == "settled"
+    if phase in {"speed", "all"} and not speed_settled:
+        attempts = old.get("speed_attempts", 0) if old else 0
+        result = {
+            **speed(), **identity, "speed_attempts": attempts + 1, "phases_done": ["speed"],
+            "memory_status": {mode: "pending" for mode in MEMORY_MODES},
+            "memory_attempts": {}, "memory_modes": {},
+        }
+        if result["status"] != "ok":
+            result["memory_status"] = dict.fromkeys(MEMORY_MODES, "n/a")
+        atomic_write_json(result, path)
+        speed_settled = checkpoint_state(result, identity, "speed") == "settled"
+    if phase == "speed" or result is None or not speed_settled or result.get("status") != "ok":
+        return result
+
+    modes = result.setdefault("memory_modes", {})
+    attempts = result.setdefault("memory_attempts", {})
+    statuses = result.get("memory_status")
+    if not isinstance(statuses, dict):
+        statuses = result["memory_status"] = dict.fromkeys(MEMORY_MODES, "pending")
+    for mode in MEMORY_MODES:
+        if memory_mode_settled(statuses.get(mode), attempts.get(mode, 0)):
+            continue
+        run = memory(mode)
+        reading = run.get("child", {}).get("memory") or {}
+        status = run.get("status")
+        if status == "ok" and reading.get("method") not in CURRENT_MEMORY_METHODS:
+            status = "unavailable"
+        if status not in {"ok", "timeout", "error", "unavailable"}:
+            status = "error"
+        attempts[mode] = attempts.get(mode, 0) + 1
+        statuses[mode] = status
+        modes[mode] = {**reading, "status": status, "reason": run.get("reason")}
+        if mode == "steady":
+            result.update(
+                memory_method=reading.get("method") or "unavailable",
+                memory_reason=run.get("reason"), operation_memory_mb=reading.get("delta_mb"),
+                operation_rss_delta_mb=reading.get("delta_mb"), gross_max_rss_mb=reading.get("peak_rss_mb"),
+                load_baseline_rss_mb=reading.get("rss_before_mb"),
+            )
+        if all(memory_mode_settled(statuses.get(name), attempts.get(name, 0)) for name in MEMORY_MODES):
+            result["phases_done"] = ["speed", "memory"]
+        atomic_write_json(result, path)
+    return result
 
 
 def supersede_checkpoint(path: Path, directory: Path) -> Path:

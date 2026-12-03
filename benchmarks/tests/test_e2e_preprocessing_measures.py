@@ -37,7 +37,7 @@ def canned_children(pp, meas, monkeypatch):
                 "thread_environment": {key: env.get(key) for key in module.THREAD_LIMIT_ENV},
             },
         }
-        if options["--child-mode"] == "memory":
+        if options["--child-mode"] in {"memory", "memory-cold"}:
             child["memory"] = {"method": "vmhwm_reset", "delta_mb": 1.5, "peak_rss_mb": 50.0, "rss_before_mb": 48.5}
         else:
             seconds = 2.0 if library == "skmob" else 0.5
@@ -142,6 +142,40 @@ def test_preprocessing_threads_one_pins_children_and_uses_threads1_directory(pp,
     # the default output location differs by thread configuration and ends in _threads1
     assert pp.get_default_output_dir("1").name.endswith("_threads1")
     assert not pp.get_default_output_dir("default").name.endswith("_threads1")
+
+
+def test_memory_phase_retries_unavailable_once_without_replacing_speed(pp, data, tmp_path, monkeypatch):
+    calls = []
+    canned_child = pp.run_timed_child
+
+    def run_child(case, mode, args):
+        calls.append(mode)
+        if mode == "memory":
+            return {"status": "ok", "child": {"memory": {"method": "unavailable"}}}
+        return canned_child(case, mode, args)
+
+    monkeypatch.setattr(pp, "run_timed_child", run_child)
+    out = tmp_path / "out"
+    options = ("--order", "sorted", "--case-backends", "pandas")
+    assert _run_pp(pp, data, out, *options, "--phase", "memory") == {}
+    assert calls == []
+    (speed,) = _run_pp(pp, data, out, *options, "--phase", "speed").values()
+    assert speed["phases_done"] == ["speed"]
+    assert speed["memory_status"] == {"cold": "pending", "steady": "pending"}
+
+    (first,) = _run_pp(pp, data, out, *options, "--phase", "memory").values()
+    assert first["memory_status"] == {"cold": "ok", "steady": "unavailable"}
+    assert first["memory_attempts"] == {"cold": 1, "steady": 1}
+    (second,) = _run_pp(pp, data, out, *options, "--phase", "memory").values()
+    assert second["phases_done"] == ["speed", "memory"]
+    assert second["memory_attempts"] == {"cold": 1, "steady": 2}
+    assert {key: second[key] for key in speed if "seconds" in key} == {
+        key: speed[key] for key in speed if "seconds" in key
+    }
+    assert second["output_digest"] == speed["output_digest"]
+    (third,) = _run_pp(pp, data, out, *options, "--phase", "memory").values()
+    assert third == second
+    assert calls == ["run", "memory-cold", "memory", "memory"]
 
 
 def test_preprocessing_stale_checkpoint_without_data_order_is_remeasured(pp, data, tmp_path, capsys):

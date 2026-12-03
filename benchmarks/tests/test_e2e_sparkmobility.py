@@ -26,7 +26,7 @@ def spark(tmp_path, monkeypatch, synthetic_data_dir):
         rows = 400
         provenance = mod.common_metadata.child_provenance(["fastmob"])
         child = {"rows": rows, "provenance": provenance}
-        if mode == "memory":
+        if mode in {"memory", "memory-cold"}:
             child["memory"] = {"method": "vmhwm_reset", "delta_mb": 1.5, "peak_rss_mb": 50.0, "rss_before_mb": 48.5}
         else:
             child.update(

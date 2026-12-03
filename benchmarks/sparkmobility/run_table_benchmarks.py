@@ -658,11 +658,10 @@ def run_child(args: argparse.Namespace) -> int:
         provenance = common_metadata.child_provenance(
             ["fastmob", "polars", "pandas", "numpy"] if case.library == "fastmob" else ["sparkmobility", "pyspark", "pandas", "numpy"]
         )
-        prepared.reset()
-        warm_start = time.perf_counter_ns()
-        prepared.run()  # untimed warm-up
-        warmup = (time.perf_counter_ns() - warm_start) / 1e9
-        if args.child_mode == "memory":
+        if args.child_mode in {"memory", "memory-cold"}:
+            if args.child_mode == "memory":
+                prepared.reset()
+                prepared.run()
             # One measured call (never repeated in-process: the allocator would hide later calls). Spark's memory
             # lives in a JVM grandchild, so it uses the process-tree sampler; fastmob uses the kernel counter.
             prepared.reset()
@@ -670,6 +669,10 @@ def run_child(args: argparse.Namespace) -> int:
             peak = measurer(lambda: prepared.run())
             emit_child_result({"status": "ok", "rows": rows, "memory": peak, "provenance": provenance})
             return 0
+        prepared.reset()
+        warm_start = time.perf_counter_ns()
+        prepared.run()
+        warmup = (time.perf_counter_ns() - warm_start) / 1e9
         times: list[float] = []
         result = None
         for _ in range(args.iterations):
@@ -797,11 +800,10 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
     run = run_timed_child(case, "run", args)
     status = run.get("status")
-    mem = run_timed_child(case, "memory", args) if status == "ok" else {"status": status, "child": {}}
     child = run.get("child", {})
     result = {
         "library": case.library, "backend": case.backend, "name": case.name, "order": case.order, "size": args.size,
-        **common_runner.result_fields(run, mem, threads=args.threads, python=venv_python(case.library)),
+        **common_runner.result_fields(run, {}, threads=args.threads, python=venv_python(case.library)),
         "stderr_tail": run.get("stderr") if status not in ("ok",) else None,
     }
     for key in ("output_rows", "home_users", "work_users", "users_total", "users_kept"):
@@ -881,28 +883,37 @@ def run_suite(args: argparse.Namespace) -> int:
         )
         path = common_runner.checkpoint_path(ckpt_dir, case.library, case.backend, env_id, case.checkpoint_name(args.size))
         old = common_runner.read_checkpoint(path)
-        state = common_runner.checkpoint_state(old, identity, "all")
+        state = common_runner.checkpoint_state(old, identity, args.phase)
         should_rerun = args.rerun or should_rerun_status(path, args)
+        if args.phase == "memory" and (state in {"stale", "missing"} or should_rerun):
+            continue
         if path.exists() and (state in {"stale", "missing"} or should_rerun):
             archived = common_runner.supersede_checkpoint(path, ckpt_dir)
             print(f"[{idx}/{len(cases)}] archived checkpoint for {case.label}: {archived}", flush=True)
+            old = None
+
+        def speed():
+            stage_lib = "fastmob" if case.name in MODEL_CASES else case.library
+            if case.name in NEEDS_STAGE or case.name in MODEL_CASES:
+                key = (stage_lib, case.order)
+                if key not in staged_ok:
+                    staged_ok[key] = ensure_stage(stage_lib, case.order, args)
+                if not staged_ok[key]:
+                    return {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
+                            "size": args.size, "status": "error", "reason": "staging of stay-point input failed",
+                            "average_seconds": None, "operation_memory_mb": None}
+            return measure_case(case, args)
+
         if state == "settled" and not should_rerun:
             result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
-            print(f"[{idx}/{len(cases)}]", flush=True)
-            stage_lib = "fastmob" if case.name in MODEL_CASES else case.library
-            if (case.name in NEEDS_STAGE or case.name in MODEL_CASES) and not staged_ok.setdefault(
-                    (stage_lib, case.order), ensure_stage(stage_lib, case.order, args)):
-                result = {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
-                          "size": args.size, "status": "error", "reason": "staging of stay-point input failed",
-                          "average_seconds": None, "operation_memory_mb": None}
-            else:
-                result = measure_case(case, args)
-            attempts = old.get("speed_attempts", 0) if old and state == "current" and not should_rerun else 0
-            result.update(identity, env_id=env_id, speed_attempts=attempts + 1)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(result, path)
+            result = common_runner.run_case_phases(
+                path, {**identity, "env_id": env_id}, args.phase, old=old, speed=speed,
+                memory=lambda mode: run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+            )
+        if result is None:
+            continue
         results.append(result)
     cpu = detect_cpu_info()
     payload = {"metadata": {"suite": "sparkmobility_benchmarks", "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -977,7 +988,8 @@ def default_stage_dir() -> Path:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--child-mode", choices=("run", "memory", "stage"))
+    common_runner.add_phase_arg(p)
+    p.add_argument("--child-mode", choices=("run", "memory", "memory-cold", "stage"))
     p.add_argument("--library", choices=LIBRARIES)
     p.add_argument("--name")
     p.add_argument("--backend", choices=FASTMOB_BACKENDS)

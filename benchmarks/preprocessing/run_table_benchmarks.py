@@ -45,7 +45,6 @@ from benchmarks._common.captions import rows_phrase  # noqa: E402
 from benchmarks._common.fmt import fmt_pair, fmt_speedup  # noqa: E402
 from benchmarks._common.output import (  # noqa: E402
     FULL_SIZE,
-    atomic_write_json,
     size_label,
     write_csv_rows,
     write_json,
@@ -820,9 +819,10 @@ def run_child(args: argparse.Namespace) -> int:
 
         provenance = common_metadata.child_provenance(PROVENANCE_PACKAGES.get(case.library, [case.library]))
 
-        if args.child_mode == "memory":
+        if args.child_mode in {"memory", "memory-cold"}:
             # Single-call peak-RSS pass (kept apart from timing so sampling never perturbs it).
-            call(common_measure.fresh_copy(input_value))  # untracked warm-up
+            if args.child_mode == "memory":
+                call(common_measure.fresh_copy(input_value))
             target = common_measure.fresh_copy(input_value)
             peak = common_measure.measure_peak_rss(lambda: call(target))
             emit_child_result({"status": "ok", "rows": rows, "memory": peak, "provenance": provenance})
@@ -962,11 +962,8 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     print(f"starting {case.label}", flush=True)
     run = run_timed_child(case, "run", args)
     run_status = run.get("status")
-    mem_run = run_timed_child(case, "memory", args) if run_status == "ok" else {"status": run_status, "child": {}}
     child = run.get("child", {})
-    memory = mem_run.get("child", {}).get("memory") or {}
     process_rss = run.get("maximum_rss_kb")
-    delta_mb = memory.get("delta_mb")
     data_file = data_file_for(case, args)
     result = {
         "library": case.library,
@@ -986,13 +983,6 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "times_seconds": child.get("times_seconds", []),
         "output_digest": child.get("output_digest"),
         "process_max_rss_mb": process_rss / 1024 if isinstance(process_rss, int) else None,
-        "gross_max_rss_mb": memory.get("peak_rss_mb"),
-        "load_baseline_rss_mb": memory.get("rss_before_mb"),
-        "operation_rss_delta_mb": delta_mb,
-        "operation_memory_mb": delta_mb if run_status == "ok" else None,
-        "memory_method": memory.get("method", "unavailable"),
-        "memory_status": mem_run.get("status"),
-        "memory_reason": mem_run.get("reason"),
         "provenance": child.get("provenance"),
         "python_executable": run.get("python_executable"),
         "threads": args.threads,
@@ -1002,10 +992,8 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "data_file_sha256": common_runner.input_sha256(data_file) if data_file.exists() else None,
     }
     elapsed = result["average_seconds"]
-    memory_mb = result["operation_memory_mb"]
     elapsed_text = f"{elapsed:.4f}s" if isinstance(elapsed, (int, float)) else "n/a"
-    memory_text = f"{memory_mb:.1f}MB" if isinstance(memory_mb, (int, float)) else "n/a"
-    print(f"finished {case.label}: {result['status']} avg={elapsed_text} memory={memory_text}", flush=True)
+    print(f"finished speed {case.label}: {result['status']} avg={elapsed_text}", flush=True)
     return result
 
 
@@ -1075,21 +1063,25 @@ def run_suite(args: argparse.Namespace) -> int:
         identity = common_runner.checkpoint_identity(args, data_file, data_order, code_hash)
         checkpoint_path = common_runner.checkpoint_path(checkpoint_dir, case.library, case.backend, env_id, case_name)
         old = common_runner.read_checkpoint(checkpoint_path)
-        state = common_runner.checkpoint_state(old, identity, "all")
+        state = common_runner.checkpoint_state(old, identity, args.phase)
         should_rerun = args.rerun or should_rerun_status(checkpoint_path, args)
+        if args.phase == "memory" and (state in {"stale", "missing"} or should_rerun):
+            continue
         if checkpoint_path.exists() and (state in {"stale", "missing"} or should_rerun):
             archived = common_runner.supersede_checkpoint(checkpoint_path, checkpoint_dir)
             print(f"[{idx}/{len(cases)}] archived checkpoint for {case.label}: {archived}", flush=True)
+            old = None
         if state == "settled" and not should_rerun:
             result = old
             print(f"[{idx}/{len(cases)}] reused {case.label}: {result.get('status')}", flush=True)
         else:
-            print(f"[{idx}/{len(cases)}]", flush=True)
-            result = measure_case(case, args)
-            attempts = old.get("speed_attempts", 0) if old and state == "current" and not should_rerun else 0
-            result.update(identity, env_id=env_id, speed_attempts=attempts + 1)
-            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(result, checkpoint_path)
+            result = common_runner.run_case_phases(
+                checkpoint_path, {**identity, "env_id": env_id}, args.phase, old=old,
+                speed=lambda: measure_case(case, args),
+                memory=lambda mode: run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+            )
+        if result is None:
+            continue
         results.append(result)
         partial_payload = build_payload(args, results)
         write_json(partial_payload, output_dir / "preprocessing_benchmarks_partial.json")
@@ -1254,7 +1246,8 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
+    common_runner.add_phase_arg(parser)
+    parser.add_argument("--child-mode", choices=["run", "memory", "memory-cold"], default=None)
     parser.add_argument(
         "--threads", choices=["default", "1"], default="default",
         help="'1' pins every library to one thread (POLARS_MAX_THREADS/RAYON/OMP/MKL/OPENBLAS=1) and writes to a "
