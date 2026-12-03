@@ -121,6 +121,9 @@ def test_benchmark_attack_records_import_skip(monkeypatch):
 
 
 def test_benchmark_attack_warms_up_then_records_iterations(monkeypatch):
+    from tests.e2e_helpers import stub_clock
+
+    stub_clock(monkeypatch, suite.common_measure)
     calls = {"func": 0}
     spec = suite.BenchmarkSpec("fake", "FakeAttack", {}, {"targets": [1]})
 
@@ -140,6 +143,9 @@ def test_benchmark_attack_warms_up_then_records_iterations(monkeypatch):
 
 
 def test_skmob_prebuilt_tdf_builds_once_outside_timing(monkeypatch):
+    from tests.e2e_helpers import stub_clock
+
+    stub_clock(monkeypatch, suite.common_measure)
     calls = _install_fake_skmob(monkeypatch)
 
     result = suite.benchmark_skmob(
@@ -156,6 +162,9 @@ def test_skmob_prebuilt_tdf_builds_once_outside_timing(monkeypatch):
 
 
 def test_skmob_workflow_tdf_builds_inside_each_timed_run(monkeypatch):
+    from tests.e2e_helpers import stub_clock
+
+    stub_clock(monkeypatch, suite.common_measure)
     calls = _install_fake_skmob(monkeypatch)
 
     result = suite.benchmark_skmob(
@@ -319,8 +328,10 @@ def test_sorted_order_is_a_stable_sort_by_user_and_time():
     assert result["lat"].tolist() == [4.0, 2.0, 3.0, 1.0]
 
 
-def test_main_without_data_path_uses_builtin_toy_end_to_end(tmp_path: Path):
-    """Real fastmob run on the built-in toy, one attack, one iteration (skipped where fastmob/h3 are missing)."""
+def test_main_without_data_path_uses_builtin_toy_end_to_end(tmp_path: Path, monkeypatch):
+    from tests.e2e_helpers import stub_clock
+
+    stub_clock(monkeypatch, suite.common_measure)
     code = suite.main(
         ["--library", "fastmob", "--backend", "pandas", "--iterations", "1", "--sleep", "0",
          "--repeat-dataset", "2", "--output-dir", str(tmp_path)]

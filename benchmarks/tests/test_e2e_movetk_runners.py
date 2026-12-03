@@ -1,23 +1,33 @@
-"""End-to-end tests for the four MoveTK ``run_benchmarks.py`` runners.
-
-The C++ drivers are not built in CI, so each runner is pointed at a directory of fake driver executables (python
-scripts) that print the ``__FASTMOB_CPP_BENCH__=`` probe the real drivers emit. Everything else is the real code path:
-``_common.process_bench`` (warm-up + ``/usr/bin/time -v`` runs), the command construction, the result JSONs.
-The runners' ``HERE`` is redirected to ``tmp_path`` so no results are written into the repository.
-"""
+"""Exercise MoveTK runner commands and parse canned GNU time and driver records."""
 
 from __future__ import annotations
 
 import json
 import stat
+import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from tests.e2e_helpers import load_module
 
-pytestmark = pytest.mark.skipif(not Path("/usr/bin/time").exists(), reason="GNU time (/usr/bin/time) is required by process_bench")
+@pytest.fixture(autouse=True)
+def fake_time_invocation(monkeypatch, tmp_path):
+    from benchmarks._common import process_bench
+
+    def canned_run(cmd, **kwargs):
+        assert cmd[:3] == ["/usr/bin/time", "-v", "timeout"]
+        subject = cmd[4:]
+        stderr = "Elapsed (wall clock) time: 0:01.00\nMaximum resident set size (kbytes): 4096\n"
+        if Path(subject[0]).is_relative_to(tmp_path):
+            # Only the test's fake driver can execute. It emits a record and captures argv.
+            result = subprocess.run(subject, **kwargs)
+            return SimpleNamespace(returncode=result.returncode, stderr=stderr + result.stderr)
+        return SimpleNamespace(returncode=0, stderr=stderr)
+
+    monkeypatch.setattr(process_bench, "subprocess", SimpleNamespace(run=canned_run))
 
 PROBE = {"elapsed_seconds": 0.25, "peak_rss_kb": 5120, "rss_before_kb": 1024}
 DRIVER = '''#!{python}

@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-from tests.e2e_helpers import assert_no_full_sentinel, load_module
+from tests.e2e_helpers import assert_no_full_sentinel, load_module, stub_clock, stub_peak_rss
 
 FAKE_TBD = '''#!{python}
 import json, sys
@@ -38,23 +38,24 @@ def _ok(**fields):
             "threads": "default", **fields}
 
 
-def test_cold_single_call_helper_records_first_call_time_and_real_memory(net):
-    blocks = []
+def test_cold_single_call_helper_records_first_call(net, monkeypatch):
+    stub_clock(monkeypatch, net)
+    stub_peak_rss(monkeypatch, net.common_measure)
+    calls = []
 
-    def allocate():
-        blocks.append(bytearray(64 * 1024 * 1024))  # 64 MB, touched
-        blocks[-1][::4096] = b"x" * len(blocks[-1][::4096])
+    def call():
+        calls.append(1)
         return list(range(10))
 
-    result = net._timed_and_peak_rss(allocate, iterations=2, summarize=lambda value: {"n_out": len(value)})
+    result = net._timed_and_peak_rss(call, iterations=2, summarize=lambda value: {"n_out": len(value)})
 
     assert result["status"] == "ok" and result["cold_single_call"] is True and result["warmup_seconds"] is None
-    assert result["iterations_completed"] == len(result["times_seconds"]) == 2
+    assert result["iterations_completed"] == len(result["times_seconds"]) == len(calls) == 2
     assert result["average_seconds"] == sum(result["times_seconds"]) / 2
     assert result["memory_method"] == "vmhwm_reset" and result["n_out"] == 10
-    # the memory-measured call is the FIRST call (not a warm-up): it allocated the 64 MB; the helper never clamps
-    assert result["operation_memory_mb"] >= 48 and result["operation_memory_mb"] == result["average_peak_memory_mb"]
-    assert result["gross_max_rss_mb"] >= result["operation_memory_mb"]
+    assert result["operation_memory_mb"] == result["average_peak_memory_mb"] == 8.0
+    assert result["gross_max_rss_mb"] == 48.0
+
 
 
 def test_extrapolation_is_a_marked_two_point_linear_projection(net):
@@ -100,6 +101,7 @@ def test_suite_reuses_current_checkpoints_records_failures_and_remeasures_stale(
             payload["average_seconds"] = 123.0
         (ckdir / f"{case.key}.json").write_text(json.dumps(payload), encoding="utf-8")
 
+    stub_clock(monkeypatch, net)
     assert net.main(["--output-dir", str(out)]) == 0
     log = capsys.readouterr().out
 

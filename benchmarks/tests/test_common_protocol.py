@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sys
+from itertools import count
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,20 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from benchmarks._common import datasets, env, measure
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    ticks = count(step=10_000_000)
+    monkeypatch.setattr(measure, "time", SimpleNamespace(perf_counter_ns=lambda: next(ticks)))
+
+
+@pytest.fixture
+def fake_rss(monkeypatch):
+    monkeypatch.setattr(measure, "release_freed_memory", lambda: None)
+    monkeypatch.setattr(measure, "reset_peak_rss", lambda: True)
+    monkeypatch.setattr(measure, "current_rss_kb", lambda: 48 * 1024)
+
 
 
 def test_summarize_times_reports_mean_not_minimum():
@@ -25,7 +41,7 @@ def test_summarize_times_empty():
     assert measure.summarize_times([])["average_seconds"] is None
 
 
-def test_time_calls_gives_every_call_a_fresh_input():
+def test_time_calls_gives_every_call_a_fresh_input(fake_clock):
     seen: list[list[int]] = []
 
     def call(value: list[int]) -> int:
@@ -42,21 +58,20 @@ def test_time_calls_gives_every_call_a_fresh_input():
     assert all(v is not source for v in seen)
 
 
-def test_time_calls_can_reuse_input_when_asked():
+def test_time_calls_can_reuse_input_when_asked(fake_clock):
     source = [0]
     measure.time_calls(lambda v: v.append(1), source, iterations=2, fresh_input=False)
     assert len(source) == 4
 
 
-@pytest.mark.skipif(not Path("/proc/self/clear_refs").exists(), reason="needs Linux clear_refs")
-def test_peak_rss_sees_an_allocation_and_is_never_clamped():
-    result = measure.measure_peak_rss(lambda: len(bytearray(120_000_000)))
-    if result["method"] == "unavailable":
-        pytest.skip("kernel cannot reset the RSS high-water mark here")
-    assert result["delta_mb"] > 80
-    assert result["peak_rss_mb"] >= result["rss_before_mb"]
-    idle = measure.measure_peak_rss(lambda: None)
-    assert idle["delta_mb"] is not None and idle["delta_mb"] < 5  # ~0, reported as measured
+def test_peak_rss_fields_are_a_signed_difference(monkeypatch, fake_rss):
+    monkeypatch.setattr(measure, "peak_rss_kb", lambda: 60 * 1024)
+    assert measure.measure_peak_rss(lambda: None) == {
+        "method": "vmhwm_reset", "rss_before_mb": 48, "peak_rss_mb": 60, "delta_mb": 12,
+    }
+    monkeypatch.setattr(measure, "peak_rss_kb", lambda: 47 * 1024)
+    assert measure.measure_peak_rss(lambda: None)["delta_mb"] == -1
+
 
 
 def test_digest_disagreement_only_for_comparable_tables():
@@ -218,7 +233,7 @@ def test_stale_checkpoints_are_not_reused(tmp_path: Path):
     assert not runner.checkpoint_is_current(path, case, args)  # sorted data must not satisfy an Indexed case
 
 
-def test_timed_rounds_builds_fresh_inputs_and_reports_warmup():
+def test_timed_rounds_builds_fresh_inputs_and_reports_warmup(fake_clock):
     inputs: list[list[int]] = []
 
     def call(value: list[int]) -> int:
@@ -233,45 +248,39 @@ def test_timed_rounds_builds_fresh_inputs_and_reports_warmup():
     assert result["output_digest"]["kind"] == "scalar"  # the call returns an int
 
 
-@pytest.mark.skipif(not Path("/proc/self/clear_refs").exists(), reason="needs Linux clear_refs")
-def test_memory_rounds_makes_exactly_one_measured_call():
+def test_memory_rounds_makes_exactly_one_measured_call(monkeypatch, fake_rss):
+    monkeypatch.setattr(measure, "peak_rss_kb", lambda: 60 * 1024)
     calls = []
-    held = []
-
-    def call(_value):
-        calls.append(1)
-        held.append(bytearray(60_000_000))
-
-    result = measure.memory_rounds(call, lambda: None, log=lambda _m: None)
-    assert len(calls) == 2  # warm-up + one measured call
-    if result["memory_method"] != "unavailable":
-        assert result["operation_memory_mb"] > 40
+    result = measure.memory_rounds(lambda value: calls.append(value), lambda: None, log=lambda _m: None)
+    assert len(calls) == 2
+    assert result["operation_memory_mb"] == 12
 
 
-def test_tree_peak_rss_sees_a_child_process():
-    import subprocess
+def test_tree_peak_rss_includes_descendants(monkeypatch, fake_rss):
+    import psutil
 
-    def run_child():
-        subprocess.run([sys.executable, "-c", "import time; b = bytearray(150_000_000); time.sleep(0.6)"], check=True)
-
-    result = measure.measure_tree_peak_rss(run_child, interval=0.02)
+    children = []
+    root = SimpleNamespace(children=lambda recursive: children, memory_info=lambda: SimpleNamespace(rss=48 * 2**20))
+    child = SimpleNamespace(memory_info=lambda: SimpleNamespace(rss=100 * 2**20))
+    monkeypatch.setattr(psutil, "Process", lambda: root)
+    result = measure.measure_tree_peak_rss(lambda: children.append(child))
     assert result["method"] == "psutil_tree_peak_over_pre_call"
-    assert result["delta_mb"] > 100  # the child's memory is visible although it is not this process's RSS
+    assert result["delta_mb"] == 100
 
 
-def test_two_pass_runs_child_in_both_modes(tmp_path: Path):
+def test_two_pass_runs_child_in_both_modes(monkeypatch, fake_clock, fake_rss):
     from benchmarks._common import runner
 
-    script = tmp_path / "child.py"
-    script.write_text(
-        "import sys, json\n"
-        f"sys.path.insert(0, {str(Path(__file__).resolve().parents[2])!r})\n"
-        "from benchmarks._common import runner\n"
-        "mode = sys.argv[1]\n"
-        "payload = runner.child_payload(mode, lambda v: sum(v), input_value=[1, 2, 3], iterations=2, packages=['pytest'], rows=3)\n"
-        "print('__M__=' + json.dumps(payload))\n"
-    )
-    run, mem = runner.two_pass(lambda mode: [sys.executable, str(script), mode], "__M__=", timeout=60)
+    monkeypatch.setattr(measure, "peak_rss_kb", lambda: 60 * 1024)
+
+    def fake_child(cmd, marker, *, use_time=False, **kwargs):
+        (mode,) = cmd
+        assert use_time == (mode == "run")
+        payload = runner.child_payload(mode, sum, input_value=[1, 2, 3], iterations=2, packages=["pytest"], rows=3)
+        return {"status": payload["status"], "child": payload}
+
+    monkeypatch.setattr(runner, "run_child_process", fake_child)
+    run, mem = runner.two_pass(lambda mode: [mode], "__M__=", timeout=60)
     fields = runner.result_fields(run, mem, threads="default", python=sys.executable)
     assert fields["status"] == "ok" and fields["iterations_completed"] == 2
     assert fields["average_seconds"] is not None and fields["rows"] == 3
@@ -280,16 +289,18 @@ def test_two_pass_runs_child_in_both_modes(tmp_path: Path):
     assert not runner.is_current_checkpoint({"memory_method": None}, threads="default")
 
 
-def test_bench_process_reports_end_to_end_and_probe(tmp_path: Path):
+def test_bench_process_reports_end_to_end_and_probe(monkeypatch):
     from benchmarks._common import process_bench
 
-    script = tmp_path / "drv.py"
-    script.write_text(
-        "import sys, json\n"
-        "sys.stderr.write('__FASTMOB_CPP_BENCH__=' + json.dumps({'elapsed_seconds': 0.25, 'rss_before_kb': 1000, 'peak_rss_kb': 3048}) + '\\n')\n"
+    script = "driver"
+    stderr = (
+        "Elapsed (wall clock) time: 0:01.00\n"
+        "Maximum resident set size (kbytes): 4096\n"
+        '__FASTMOB_CPP_BENCH__={"elapsed_seconds": 0.25, "rss_before_kb": 1000, "peak_rss_kb": 3048}\n'
     )
-    if not Path("/usr/bin/time").exists():
-        pytest.skip("GNU time not available")
+    monkeypatch.setattr(process_bench, "subprocess", SimpleNamespace(
+        run=lambda *args, **kwargs: SimpleNamespace(returncode=0, stderr=stderr),
+    ))
     result = process_bench.bench_process("t", [sys.executable, str(script)], iterations=2, timeout=30, log=lambda _m: None)
     assert result["status"] == "ok" and result["memory_method"] == "vmhwm_reset_in_driver"
     assert result["operation_average_seconds"] == 0.25

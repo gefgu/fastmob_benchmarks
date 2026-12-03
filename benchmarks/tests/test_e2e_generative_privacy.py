@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from tests.e2e_helpers import load_module
+from tests.e2e_helpers import load_module, stub_clock, stub_peak_rss
 
 
 @pytest.fixture()
@@ -17,6 +19,23 @@ def gen(monkeypatch, tmp_path):
     mod = load_module("benchmarks/generative_models/run_table_benchmarks.py", "e2e_generative")
     monkeypatch.setattr(mod, "LEGACY_RESULTS_DIRS", [tmp_path / "no_legacy"])
     monkeypatch.setattr(mod, "NEXT_LOC_RAW_DIR", tmp_path / "no_next_location")
+    def canned_process(cmd, **kwargs):
+        flag = lambda name: cmd[cmd.index(name) + 1]  # noqa: E731
+        sizes = cmd[cmd.index("--sizes") + 1:cmd.index("--iterations")]
+        inv = {"library": flag("--library"), "mode": flag("--mode"), "profile": flag("--profile")}
+        path = mod.gen_output_path(Path(flag("--output-dir")), inv)
+        metrics = {name: {"status": "ok", "average_seconds": 1.0, "warmup_seconds": 0.5}
+                   for name in cmd[cmd.index("--metrics") + 1:]}
+        path.write_text(json.dumps({
+            "metadata": {"input_type": "synthetic_seeded"},
+            "results": [{"size": int(size), "metrics": metrics} for size in sizes],
+        }), encoding="utf-8")
+        return SimpleNamespace(returncode=0, communicate=lambda **kwargs: ("", None))
+
+    subprocess = SimpleNamespace(**vars(mod.subprocess))
+    subprocess.Popen = canned_process
+    monkeypatch.setattr(mod, "subprocess", subprocess)
+    stub_clock(monkeypatch, mod)
     return mod
 
 
@@ -86,6 +105,7 @@ def test_next_location_memory_child_measures_fastmob(gen, tmp_path, monkeypatch,
     shutil.copy(synthetic_data_dir / "brightkite_users_n2000.csv", data / gen.NEXT_LOCATION_TIERS["1M"])
     monkeypatch.setattr(gen, "NEXT_LOC_DATA_DIR", data)
 
+    stub_peak_rss(monkeypatch, gen.common_measure)
     assert gen.main(["--child-mode", "next_location_memory", "--library", "fastmob", "--tier", "1M"]) == 0
     child = gen.parse_child_result(capsys.readouterr().out)
 

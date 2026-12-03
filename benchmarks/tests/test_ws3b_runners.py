@@ -87,9 +87,13 @@ def test_measures_indexed_order_shuffles_head_when_no_unsorted_slice_exists(tmp_
     assert mod.resolve_ordered_input(sorted_csv, "raw", FULL_SIZE) == (tmp_path / "brightkite_unsorted_1M.csv", False)
 
 
-def test_generative_models_suite_runs_fastmob_on_synthetic_inputs(tmp_path):
+def test_generative_models_suite_runs_fastmob_on_synthetic_inputs(tmp_path, monkeypatch):
     from benchmarks.generative_models import speed_suite
 
+    from benchmarks._common import measure
+    from tests.e2e_helpers import stub_clock
+
+    stub_clock(monkeypatch, measure)
     out = tmp_path / "gen"
     assert speed_suite.main(
         ["--library", "fastmob", "--iterations", "1", "--sleep", "0", "--n-agents", "2", "--n-locations", "12",

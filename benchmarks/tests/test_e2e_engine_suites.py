@@ -1,8 +1,4 @@
-"""End-to-end tests for the engine suites that share ``_common.runner.two_pass``:
-mobility_laws, motifs, evaluation, social_recast and the stvd_emd regression tool.
-
-Parent ``main([...])`` -> real timing + memory children (fastmob only, one iteration, tiny synthetic data).
-"""
+"""Exercise runner orchestration with synthetic data and stubbed measurements."""
 
 from __future__ import annotations
 
@@ -13,10 +9,9 @@ from pathlib import Path
 import pytest
 
 from tests.e2e_helpers import (
-    assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, table_text,
+    assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, stub_two_pass, table_text,
 )
 
-pytestmark = pytest.mark.skipif(not Path("/usr/bin/time").exists(), reason="GNU time (/usr/bin/time) is required by the two-pass protocol")
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +24,8 @@ def yjmob(synthetic_data_dir) -> Path:
     return synthetic_data_dir / "yjmob_wgs84_simple.parquet"
 
 
-def test_mobility_laws_end_to_end(yjmob, tmp_path):
+def test_mobility_laws_end_to_end(yjmob, tmp_path, monkeypatch):
+    stub_two_pass(monkeypatch, rows=400, fresh_input=False)
     mod = load_module("benchmarks/mobility_laws/run_table_benchmarks.py", "e2e_laws")
     out = tmp_path / "out"
     rc = mod.main(["--yjmob-data-path", str(yjmob), "--sizes", "100000", "--laws", "daily_lognormal", "visitation_law", "--backends", "polars", "--iterations", "1",

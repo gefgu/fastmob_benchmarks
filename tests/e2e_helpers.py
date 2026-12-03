@@ -6,7 +6,9 @@ import importlib.util
 import json
 import re
 import sys
+from itertools import count
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +21,43 @@ PROTOCOL_FIELDS = (
     "iterations_completed", "output_digest", "operation_memory_mb", "gross_max_rss_mb", "load_baseline_rss_mb",
     "memory_method", "provenance", "threads", "fresh_input_per_call",
 )
+
+
+def stub_clock(monkeypatch, module):
+    """Replace only the runner's clock with deterministic ticks."""
+    ticks = count(step=100_000_000)
+    timer = SimpleNamespace(**vars(module.time))
+    timer.perf_counter_ns = lambda: next(ticks)
+    monkeypatch.setattr(module, "time", timer)
+
+
+def stub_peak_rss(monkeypatch, module):
+    def fake_peak(call):
+        call()
+        return {"method": "vmhwm_reset", "rss_before_mb": 40.0, "peak_rss_mb": 48.0, "delta_mb": 8.0}
+
+    monkeypatch.setattr(module, "measure_peak_rss", fake_peak)
+
+
+def stub_two_pass(monkeypatch, *, rows: int, fresh_input: bool, **extras: Any):
+    """Feed synthetic timing and memory records through a runner's parent path."""
+    from benchmarks._common import runner
+
+    def fake(build_cmd, marker, *, env=None, **kwargs):
+        argv = build_cmd("run")
+        iterations = int(argv[argv.index("--iterations") + 1])
+        thread_env = {key: (env or {}).get(key) for key in runner.THREAD_LIMIT_ENV}
+        child = {
+            "rows": rows, "average_seconds": 0.5, "stdev_seconds": 0.0, "minimum_seconds": 0.5,
+            "warmup_seconds": 0.5, "iterations_completed": iterations, "times_seconds": [0.5] * iterations,
+            "output_digest": {"kind": "table", "rows": rows}, "fresh_input_per_call": fresh_input,
+            "provenance": {"python_version": "fixture", "versions": {"fastmob": "1"}, "thread_environment": thread_env},
+            **extras,
+        }
+        memory = {"method": "vmhwm_reset", "rss_before_mb": 40.0, "peak_rss_mb": 48.0, "delta_mb": 8.0}
+        return {"status": "ok", "child": child}, {"status": "ok", "child": {"memory": memory}}
+
+    monkeypatch.setattr(runner, "two_pass", fake)
 
 
 def load_module(relative: str, name: str):

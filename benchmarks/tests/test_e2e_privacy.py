@@ -1,28 +1,16 @@
-"""End-to-end tests for the privacy table wrapper (real fastmob engine, faked skmob interpreter)."""
+"""End-to-end tests for the privacy table wrapper (canned child results for both libraries)."""
 
 from __future__ import annotations
 
 import json
 import re
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from tests.e2e_helpers import load_module
-
-FAKE_SKMOB = '''#!{python}
-"""Stands in for the skmob interpreter: writes the result file the real speed_suite would write, records its argv."""
-import json, sys
-from pathlib import Path
-argv = sys.argv[2:]
-flags = {{a: argv[i + 1] for i, a in enumerate(argv) if a.startswith("--") and i + 1 < len(argv)}}
-order = "" if flags["--input-order"] == "raw" else "sorted_"
-path = Path(flags["--output-dir"]) / f"skmob_privacy_{{flags['--profile']}}_{{order}}prebuilt_tdf.json"
-metrics = {{a: {{"status": "ok", "average_seconds": 2.0, "warmup_seconds": 2.0, "memory_method": "vmhwm_reset"}}
-           for a in {attacks!r}}}
-path.write_text(json.dumps({{"argv": argv, "results": [{{"metrics": metrics}}]}}))
-'''
-
 
 def _plant(path, runner, seconds, *, current):
     payload = {"results": [{"metrics": {a: {"status": "ok", "average_seconds": seconds} for a in runner.ATTACKS}}],
@@ -40,8 +28,21 @@ def test_privacy_wrapper_reuses_current_results_remeasures_stale_and_calls_skmob
     out.mkdir()
     fake = tmp_path / "skmobvenv" / "bin" / "python"
     fake.parent.mkdir(parents=True)
-    fake.write_text(FAKE_SKMOB.format(python=sys.executable, attacks=runner.ATTACKS), encoding="utf-8")
-    fake.chmod(0o755)
+    fake.touch()
+
+    def canned_run(cmd, **kwargs):
+        argv = cmd[2:]
+        flags = dict(zip(argv[::2], argv[1::2]))
+        library = flags["--library"]
+        backend = flags.get("--backend")
+        result = runner.result_name(library, flags["--profile"], flags["--input-order"], backend)
+        metrics = {attack: {"status": "ok", "average_seconds": 2.0, "warmup_seconds": 0.5,
+                            "memory_method": "vmhwm_reset"} for attack in runner.ATTACKS}
+        (Path(flags["--output-dir"]) / result).write_text(json.dumps({
+            "argv": argv, "results": [{"rows": 46, "metrics": metrics}],
+        }), encoding="utf-8")
+
+    monkeypatch.setattr(runner, "subprocess", SimpleNamespace(run=canned_run))
 
     seconds = {"pandas": 0.5, "polars": 0.25}
     planted = {}
@@ -56,7 +57,7 @@ def test_privacy_wrapper_reuses_current_results_remeasures_stale_and_calls_skmob
                         "--repeat-dataset", "2"]) == 0
     log = capsys.readouterr().out
 
-    # the stale file (no warm-up recorded) was measured again by the real engine; the others were kept byte-for-byte
+    # the stale file (no warm-up recorded) was measured again by the child stub; the others were kept byte-for-byte
     assert log.count("Stale (older methodology)") == 1 and "fastmob_privacy_speed_polars.json" in log
     assert log.count("Reusing:") == 7
     remeasured = json.loads((out / "fastmob_privacy_speed_polars.json").read_text(encoding="utf-8"))

@@ -9,7 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from benchmarks._common import visits
+from benchmarks._common import measure, visits
+from tests.e2e_helpers import stub_clock
 from benchmarks.evaluation import run_table_benchmarks as evaluation
 from benchmarks.motifs import run_table_benchmarks as motifs
 
@@ -41,6 +42,7 @@ def test_make_visit_input_renames_sorts_and_adds_columns(tmp_path: Path):
 
 
 def test_motif_child_runs_one_iteration_on_tiny_brightkite(tmp_path: Path, capsys, monkeypatch):
+    stub_clock(monkeypatch, measure)
     data = _write_tiny_brightkite(tmp_path / "bk.txt")
     monkeypatch.setattr(motifs, "motif_callable", lambda: (lambda frame: frame.groupby("user_id").size(), {}))
 
@@ -82,6 +84,7 @@ def test_evaluation_cases_cover_nine_metrics_for_both_libraries():
 
 
 def test_evaluation_child_runs_one_iteration_with_numpy_metric(capsys, monkeypatch):
+    stub_clock(monkeypatch, measure)
     import numpy as np
     monkeypatch.setattr(evaluation, "metric_callable", lambda case: lambda a, b: float(np.sqrt(np.mean((a - b) ** 2))))
 

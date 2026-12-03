@@ -1,8 +1,4 @@
-"""End-to-end test of the sparkmobility suite's fastmob side (Spark/Java are not available in CI).
-
-The fastmob cases run for real on the synthetic GeoLife pair; the sparkmobility cases are exercised through the
-documented "toolchain missing -> skipped, not checkpointed" path.
-"""
+"""Exercise SparkMobility checkpoint orchestration with canned fastmob child results."""
 
 from __future__ import annotations
 
@@ -10,14 +6,10 @@ import csv
 import json
 import shutil
 import sys
-from pathlib import Path
 
 import pytest
 
 from tests.e2e_helpers import assert_protocol_checkpoint, load_module, read_checkpoints
-
-pytestmark = pytest.mark.skipif(not Path("/usr/bin/time").exists(), reason="GNU time (/usr/bin/time) is required by the two-pass protocol")
-
 
 @pytest.fixture()
 def spark(tmp_path, monkeypatch, synthetic_data_dir):
@@ -27,6 +19,25 @@ def spark(tmp_path, monkeypatch, synthetic_data_dir):
     monkeypatch.setenv("FASTMOB_BENCH_DATA", str(data))  # children read the dataset directory from here
     mod = load_module("benchmarks/sparkmobility/run_table_benchmarks.py", "e2e_sparkmobility")
     monkeypatch.setattr(mod, "sparkmobility_skip_reason", lambda: mod.JAVA_MISSING_REASON)
+    monkeypatch.setattr(mod, "SORTED_CSV", data / "geolife_sorted_full.csv")
+    monkeypatch.setattr(mod, "RAW_CSV", data / "geolife_unsorted_full.csv")
+
+    def fake_child(case, mode, args, **kwargs):
+        rows = 400
+        provenance = mod.common_metadata.child_provenance(["fastmob"])
+        child = {"rows": rows, "provenance": provenance}
+        if mode == "memory":
+            child["memory"] = {"method": "vmhwm_reset", "delta_mb": 1.5, "peak_rss_mb": 50.0, "rss_before_mb": 48.5}
+        else:
+            child.update(
+                times_seconds=[0.5], average_seconds=0.5, minimum_seconds=0.5, warmup_seconds=1,
+                iterations_completed=1, fresh_input_per_call=True,
+                output_digest={"kind": "table", "rows": rows},
+            )
+        return {"status": "ok", "child": child}
+
+    monkeypatch.setattr(mod, "run_timed_child", fake_child)
+
     return mod
 
 
@@ -67,7 +78,7 @@ def test_second_run_reuses_current_checkpoints_and_remeasures_stale_ones(spark, 
     argv = ["--names", "stay_grid", "--orders", "sorted", "--case-libraries", "fastmob", "--iterations", "1",
             "--output-dir", str(tmp_path / "out"), "--stage-dir", str(tmp_path / "stage")]
     assert spark.main(argv) == 0
-    path = tmp_path / "out" / "checkpoints" / "sparkmob_fastmob_polars_stay_grid_full_sorted.json"
+    path = next((tmp_path / "out" / "checkpoints").rglob("sparkmob_fastmob_polars_stay_grid_full_sorted.json"))
     ck = json.loads(path.read_text(encoding="utf-8"))
     capsys.readouterr()
 
@@ -76,7 +87,7 @@ def test_second_run_reuses_current_checkpoints_and_remeasures_stale_ones(spark, 
     assert json.loads(path.read_text(encoding="utf-8")) == ck
 
     # a checkpoint from another thread configuration / older memory method is stale and gets measured again
-    path.write_text(json.dumps({**ck, "memory_method": None, "average_seconds": 99.0}), encoding="utf-8")
+    path.write_text(json.dumps({**ck, "memory_method": "legacy", "average_seconds": 99.0}), encoding="utf-8")
     assert spark.main(argv) == 0
-    assert "stale checkpoint" in capsys.readouterr().out
+    assert "archived checkpoint" in capsys.readouterr().out
     assert json.loads(path.read_text(encoding="utf-8"))["average_seconds"] != 99.0

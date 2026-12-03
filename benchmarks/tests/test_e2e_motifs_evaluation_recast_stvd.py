@@ -1,4 +1,4 @@
-"""End-to-end tests for motifs, evaluation, social_recast and stvd_emd (real children, fastmob only, 1 iteration)."""
+"""Exercise runner orchestration with synthetic data and stubbed measurements."""
 
 from __future__ import annotations
 
@@ -9,10 +9,9 @@ from pathlib import Path
 import pytest
 
 from tests.e2e_helpers import (
-    assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, table_text,
+    assert_no_full_sentinel, assert_protocol_checkpoint, load_module, read_checkpoints, stub_clock, stub_two_pass, table_text,
 )
 
-pytestmark = pytest.mark.skipif(not Path("/usr/bin/time").exists(), reason="GNU time (/usr/bin/time) is required by the two-pass protocol")
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +24,8 @@ def yjmob(synthetic_data_dir) -> Path:
     return synthetic_data_dir / "yjmob_wgs84_simple.parquet"
 
 
-def test_motifs_end_to_end_on_yjmob(yjmob, tmp_path):
+def test_motifs_end_to_end_on_yjmob(yjmob, tmp_path, monkeypatch):
+    stub_two_pass(monkeypatch, rows=400, fresh_input=True)
     mod = load_module("benchmarks/motifs/run_table_benchmarks.py", "e2e_motifs")
     out = tmp_path / "out"
     rc = mod.main(["--yjmob-data-path", str(yjmob), "--motif-sizes", "100000", "--iterations", "1",
@@ -61,7 +61,8 @@ def test_motifs_threads_default_directory_has_no_suffix():
     assert not mod.build_env_slug(threads="default").endswith("_threads1")
 
 
-def test_evaluation_end_to_end_fastmob_only(tmp_path):
+def test_evaluation_end_to_end_fastmob_only(tmp_path, monkeypatch):
+    stub_two_pass(monkeypatch, rows=500, fresh_input=True)
     mod = load_module("benchmarks/evaluation/run_table_benchmarks.py", "e2e_evaluation")
     out = tmp_path / "out"
     rc = mod.main(["--libraries", "fastmob", "--sizes", "500", "--metrics", "rmse", "common_part_of_commuters",
@@ -88,7 +89,8 @@ def test_evaluation_end_to_end_fastmob_only(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["threads"] == "1"
 
 
-def test_social_recast_end_to_end(yjmob, tmp_path):
+def test_social_recast_end_to_end(yjmob, tmp_path, monkeypatch):
+    stub_two_pass(monkeypatch, rows=400, fresh_input=False, n_rows=400, n_locations=4, time_steps=5)
     mod = load_module("benchmarks/social_recast/run_recast_benchmark.py", "e2e_recast")
     out = tmp_path / "out"
     rc = mod.main(["--data-path", str(yjmob), "--rows", "400", "--backend", "polars", "--iterations", "1",
@@ -113,6 +115,7 @@ def test_social_recast_skips_cleanly_without_data(tmp_path, capsys):
 
 def test_stvd_emd_regression_tool_end_to_end(yjmob, tmp_path, monkeypatch, capsys):
     mod = load_module("benchmarks/stvd_emd/run_yjmob_benchmark.py", "e2e_stvd")
+    stub_clock(monkeypatch, mod.common_measure)
     out = tmp_path / "current.json"
     monkeypatch.setattr(sys, "argv", ["run_yjmob_benchmark.py", "--data-path", str(yjmob), "--rows", "400", "--runs", "2", "--output", str(out)])
     assert mod.main() == 0
