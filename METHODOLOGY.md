@@ -1,219 +1,206 @@
 # Benchmark methodology
 
-The single protocol every fastmob benchmark in this repository follows. If a harness deviates, the deviation is
-listed in [Implementation status](#implementation-status) rather than left implicit. Shared code lives in
-`benchmarks/_common/` (stdlib-only, so it imports inside every library's own virtual environment). Pre-protocol
-results are not part of the repository; they exist only at the git tag `pre-protocol-archive`.
+The protocol for the definitive Wave 1 campaign is specified in the [final run plan](docs/run_plan.md). Shared
+Python code lives in `benchmarks/_common/` and uses the standard library at import time. The
+[coverage matrix](docs/coverage_matrix.md) lists the suites and the scope of their standalone runners.
 
 ## 1. Unit of measurement
 
-One **fresh child process per case**, where a case is *(suite, operation, library, backend, input order, scale, host,
-thread configuration)*. The child loads its input, runs the operation, prints one JSON result line, and exits.
-Nothing is shared between cases, so allocator state, import cost and cached objects cannot leak across them.
-The parent enforces a per-case timeout, writes one checkpoint JSON per case, and resumes from checkpoints.
-
-Input loading and library imports are never inside a timer.
+A case identifies the suite, operation, subject library and backend, subject environment, input rung and order,
+host, thread configuration, and measurement-code hash. The speed pass and each memory mode use a fresh child
+process. Each child loads and prepares its input before measurement. The parent enforces the per-child timeout
+and saves atomic JSON checkpoints after each pass. A host-wide file lock coordinates the campaign, standalone
+runner entry points, and their descendants.
 
 ## 2. Data and input order
 
-- `--data-path` names the **sorted** file of a `*_sorted_*` / `*_unsorted_*` pair (same rows, different order).
-  `benchmarks/_common/datasets.py` is the only place that resolves these paths; override the data directory with
-  `FASTMOB_BENCH_DATA`. `data/raw/` holds untouched downloads, `data/` the derived inputs.
-- **Presorted** = the sorted file, plus the `presorted` / `is_sorted` kwarg for the fastmob operations whose
-  signature accepts it. Comparison libraries read the same sorted file (they have no such kwarg).
-- **Indexed** = a genuinely unsorted file, **no** presorted kwarg, **for every library**. When the requested size
-  covers the whole file the on-disk unsorted file is read. For a smaller size the same first *N* rows of the sorted
-  file are read and shuffled with a fixed seed (42), so both orders always process identical logical data (the head
-  of a shuffled file would be a different sample of users). The checkpoint records which case applied
-  (`data_order`: `sorted_file`, `unsorted_file` or `shuffled_head`).
-- Each checkpoint stores the data file name and its sha256.
+Wave 1 uses materialized user ladders for GeoLife and Brightkite. The frozen plan supplies the seed and user
+counts. Each measured rung takes a prefix of one seeded user permutation and includes all observations for
+those users. The manifest records user counts, row counts, user-set and permutation hashes, and each input
+file's SHA-256.
+
+- **Presorted** reads the rung's sorted file. For fastmob 0.3.4 the relevant preprocessing functions accept
+  `is_sorted` on `filter`, `segment`, and `simplify`, and `presorted` on `trajectory_to_od` and
+  `trajectory_to_trips`. The runner inspects the callable signature and records the flag it uses. The
+  measures callables have neither flag.
+- **Indexed** reads the rung's materialized unsorted file with the same logical rows. It supplies no sorted
+  flag. The full GeoLife rung uses the existing pair. The full Brightkite Indexed file is generated in the
+  campaign ladder from `brightkite_users_full.csv`.
+- The four preprocessing distance operations run once per backend on a fixed pair. The runner chooses the
+  two most active users in the first million rows of the sorted GeoLife file and uses at most 3,000 points per
+  user. These cases record `order = none` and `size = fixed_pair`.
+- Standalone row-count options keep their legacy seeded-head fallback. Such runs record the file actually
+  read and use `data_order = shuffled_head` when applicable.
+
+The campaign locks the exact set of files listed in the ladder manifest, including the smoke, probe and
+correctness rungs. It checks file hashes when establishing the lock and at wave entry. It checks file size,
+inode and nanosecond modification time at unit entry.
 
 ## 3. Timing
 
-Inside the child, for the operation call only:
+The campaign uses one untimed warm-up and five timed calls. The runner prepares a fresh input before the warm-up
+and each timed call, and calls `gc.collect()` before each timed sample. It uses `time.perf_counter_ns` around the
+operation call and stores each sample in seconds, the mean, standard deviation, minimum, maximum and the warm-up
+duration. Reports use the mean. A fixed-seed bootstrap with 10,000 resamples gives a 95% interval for the mean
+within that process. The interval is descriptive.
 
-1. one **untimed warm-up** call; its duration is stored as `warmup_seconds` (cold-start cost is reported, never mixed
-   into the mean);
-2. **N timed iterations** (default **5**), each on its **own fresh copy of the input** built before the timer starts,
-   so a library that mutates or caches state on its input cannot speed up later iterations;
-3. `time.perf_counter_ns` (integer nanoseconds, converted to seconds only for storage) around the call, `gc.collect()` before each timed call.
+Indexed and Presorted run adjacently for the same operation, library, backend, rung, threads and phase. The
+frozen seed and case identity determine the first member. The checkpoint records both pair positions,
+including the order used for each memory mode.
 
-Reported figure: the **mean** (`average_seconds`). Also stored: `stdev_seconds`, `minimum_seconds`,
-`times_seconds` (every sample). Tables and plots use the mean and all samples; never the minimum.
-The timed state is **warm, steady-state**: caches of the library itself are warm, the page cache holds the data
-file (loading happens before the first timed call).
+A child has 1,800 seconds for load, warm-up and calls. Timing heartbeats record completed load, warm-up and
+iteration durations. If a child times out, completed heartbeats remain available for diagnosis. A timeout
+censors larger measured rungs with the same case identity and phase or memory mode. Other failures, including
+OOM, leave larger rungs eligible to run.
 
-**Input reuse.** The comparison harnesses (`preprocessing`, `measures`) and the engine suites copy the input per call.
-Harnesses whose input is captured in a closure or is a previous stage's output (`mobility_laws`, `motifs` above 10M rows,
-`social_recast`, `stvd_emd`, `trajectory_hierarchy`, `next_location`, and `evaluation`'s fastmob CPC cases, whose table
-wrappers do not survive `copy.deepcopy`) reuse it because the operations are pure functions
-of it (and a copy would not fit in RAM at 100M rows); the result records `fresh_input_per_call: false`.
-**Cold single-call cases** (`network`: Overture fetch, graph build, one-shot queries) have no warm-up: the first call is
-both the first timed sample and the memory-measured call (`cold_single_call: true`).
+Legacy engine or staged suites may reuse prepared values where copies are unsupported or too expensive.
+They record `fresh_input_per_call: false`. The network cold single-call path measures its first operation
+call and records `cold_single_call: true`.
 
 ## 4. Peak memory
 
-Measured in a **separate child pass** (so sampling cannot perturb timing), single call:
+The campaign uses two separate memory children.
 
-1. load input, run one untracked warm-up on a fresh copy, make a second fresh copy, `gc.collect()`, then
-   `malloc_trim(0)` so glibc returns the warm-up's freed heap and cannot pre-pay the measured call's allocations
-   (allocators that retain memory themselves, such as jemalloc, can still understate it; see section 11);
-2. read `VmRSS`, reset the kernel's peak-RSS counter (`echo 5 > /proc/self/clear_refs`), run the call once, read `VmHWM`.
+- **Cold** loads the input, collects garbage, trims the freed glibc heap, resets the peak resident-set
+  counter and calls the operation once.
+- **Steady** adds an untimed warm-up on a fresh copy, creates a second copy, then follows the cold sequence.
+  It sets `_RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0` for the child. The setting affects the
+  Polars runtime in the pinned fastmob environment. Speed and cold memory children use the shipped allocator settings.
 
-Reported: `operation_memory_mb` = peak − pre-call RSS (the memory the operation itself added), plus
-`gross_max_rss_mb` (peak, includes the loaded input) and `load_baseline_rss_mb` (pre-call RSS). There is **no
-baseline subtraction across processes and no clamping**: a value of ~0 means the call allocated nothing resident.
-If the kernel cannot reset the counter, every value is `null` and `memory_method` says `unavailable`; the harness
-never silently falls back to another method.
+The Linux counter reads pre-call `VmRSS`, writes `5` to `/proc/self/clear_refs`, and reads `VmHWM` after the
+operation. A checkpoint records the signed RSS increase, the total peak, and the pre-call baseline. If the
+counter is unavailable the memory result records that status and null values. Each unavailable or errored
+memory mode gets one retry. SparkMobility uses summed process-tree RSS because the JVM is a descendant.
+The successful kernel and process-tree methods are both accepted for checkpoint reuse.
 
-Plots draw measured values below 0.1 MB at 0.1 MB (log axes cannot show 0); they never drop them.
-`process_max_rss_mb` (`/usr/bin/time -v` on the timing pass) is kept as an informational whole-process figure.
-Python-heap tools (tracemalloc and similar) are not used: they do not see native allocators uniformly (polars, C++,
-Spark).
-
-Non-Python subjects: Spark's memory lives in a JVM grandchild process, so `sparkmobility` uses
-`common_measure.measure_tree_peak_rss` (summed RSS over the process tree, 20 ms psutil sampling, increase over the
-pre-call sum; `memory_method: psutil_tree_peak_over_pre_call`). MoveTK C++ drivers reset and read the same kernel
-counter inside the driver (section 9).
+Memory ratios use positive deltas. Plots that use a logarithmic scale place values below 0.1 MB at the
+visible floor. The GNU `time -v` whole-process RSS from the timing pass is informational.
 
 ## 5. Parallelism
 
-Every case runs in two configurations, written to separate result directories:
+`--threads 1` sets `POLARS_MAX_THREADS`, `RAYON_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS`,
+`OPENBLAS_NUM_THREADS`, `NUMEXPR_NUM_THREADS`, and `NUMBA_NUM_THREADS` to 1. It also sets Spark's local
+core count to 1. The default pass uses the subject's normal parallelism.
 
-- **default** — each library's own parallelism (polars/rayon use all cores; skmob is single-threaded);
-- **`--threads 1`** — `POLARS_MAX_THREADS`, `RAYON_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and
-  `OPENBLAS_NUM_THREADS` set to 1 for the child (directory suffix `_threads1`), isolating algorithmic gains from
-  parallelism.
-
-The effective thread environment is recorded in every payload. Core counts are recorded as both logical and
-physical (`host.logical_cores`, `host.physical_cores`); the `NNc` in a directory name is the logical count.
+GNU `time -v` provides CPU utilization as (user seconds + system seconds) divided by elapsed seconds. The
+threads=1 pass includes both fastmob backends and comparison libraries that reach 1.5 on any completed
+default rung. Other comparison rows are reused with `threads1_reused`. A threads=1 result whose own ratio
+exceeds 1.2 carries `not_single_threaded`. Libraries that launch their own worker processes, such as PTRAIL
+at large inputs, may exceed the thread-environment limits.
 
 ## 6. Scheduling
 
-- fastmob work across **every** suite is one global sequential queue, because polars is multi-threaded and two
-  concurrent fastmob processes contend for the same cores and skew both timings. Per-suite "sequential" background jobs
-  launched together violate this rule. `scripts/run_campaign.sh` runs one runner at a time.
-- **Final paper runs** execute **one case at a time for all libraries**, with the `performance` CPU governor
-  (`host.cpu_governor` is recorded; `schedutil` is a red flag), nothing else running.
-- Running single-threaded comparison-library cases concurrently (after the fastmob queue has drained) is allowed for
-  exploratory sweeps only. Results from contended runs are not used in paper tables.
+`scripts/campaign.py` enforces the definitive run. Preflight requires the `performance` governor on every CPU,
+records the shipped turbo and SMT settings, verifies environment pins and the memory counter, checks RAM and disk,
+and refuses foreign processes averaging over 5% CPU during a 60-second sample. It rechecks host, environment IDs,
+and locked input metadata before each unit.
+
+G0 uses a separate `results_smoke/` root and includes the roughly 50k and 1M row rungs, both thread settings and
+memory modes, and a kill-and-resume check. The owner accepts the estimate before V0. The definitive unit
+order is default speed, default memory, threads=1 speed, then threads=1 memory. Each phase visits A1, A2,
+B1, and B2 in that order. G1 reviews the first A1 speed export. G2 probes stability after A2 default speed.
+Both repeat before final publication. The ledger records gate decisions and derives completion from checkpoints.
+
+`scripts/run_campaign.sh` remains a sequential standalone wrapper for exploratory suites. It and the definitive
+driver use the same lock path. The default is `${XDG_RUNTIME_DIR:-/tmp}/fastmob_bench.lock` and the override is
+`FASTMOB_BENCH_LOCK`.
 
 ## 7. Correctness
 
-Each timing child stores `output_digest` of the warm-up output: kind, row count, column count and a numeric checksum
-rounded to 6 significant digits (`benchmarks/_common/measure.py::output_digest`). Table generators compare fastmob's
-digest with each comparison library's and mark a cell with `*` when comparable tables disagree on row count.
-A speedup against an output that disagrees is not a valid speedup; investigate before reporting it.
+V0 runs each tier-1 pairing outside the measurement timer in the subject's own environment on the
+correctness rung. It compares both fastmob backends, both input orders, and comparison-library values. The
+[parameter and tolerance table](docs/run_plan.md#8-correctness-v0-w9) specifies exact IDs and counts,
+distance and entropy tolerances, and the time and spatial bounds for matching events. Unit conversions and
+output normalization happen outside the timer. A comparison that returns a genuinely different computation
+retains its wiring and is labelled `not equivalent`. Failed comparisons and non-equivalent pairs remain
+visible in details. Only passing equivalence verdicts are eligible for exact ratios.
 
-## 8. Provenance (every payload and checkpoint)
+The speed child also records an output digest. Reviews inspect row-count disagreements on comparable tables
+and check that any material disagreement is explained before publication.
 
-CPU model, logical/physical cores, governor, platform, harness git commit (`+dirty` if the tree is dirty), thread
-environment; per result: the **interpreter actually used** (path and version — the `pyXYZ` in a directory name is
-fastmob's interpreter, and comparison libraries' own Python is in each result's `provenance.python_version`),
-versions of the library and its key dependencies, the git commit of any editable source install, data file and
-sha256, order, threads, iterations, timing and memory method names. fastmob and the root environment are pinned by
-`uv.lock`; comparison-library environments by `benchmarks/environments/<library>.txt` (exact `==` pins, first line
-`# python X.Y`).
+## 8. Provenance
 
-A checkpoint is **reused only if it was produced by this protocol** (`data_order`, `memory_method`, `threads`,
-`fresh_input_per_call` match); anything older is re-measured and announced as `stale checkpoint`. Table regeneration (`--tables-from`) only reads
-result JSON and never runs a case.
+Each Wave 1 checkpoint records subject `env_id`, measurement-code hash, input file and SHA-256, rung, order,
+thread configuration, requested iterations, timeout and the fresh-input policy. `env_id` combines the subject
+distribution name and version with a hash of the interpreter version and its installed package inventory.
+The comparison library's environment stays independent of fastmob's environment. The ledger records the
+frozen plan SHA, the data lock SHA, the measured host, interpreter inventories and gate decisions.
+
+Versioned checkpoints live at
+`<root>/runs/<host>/<default|threads1>/<suite>/checkpoints/<library>[-<backend>]/<env_id>/<case>.json`.
+A checkpoint is current when its measured code, file hash, iteration count, threads, order, fresh-input policy,
+timeout and applicable memory method match. The runner moves stale checkpoints into `superseded/`. A speed error
+gets one retry. Memory uses an existing successful speed checkpoint and updates only memory fields.
 
 ## 9. Non-Python and pipeline comparisons
 
-- MoveTK drivers include `_common/cpp/bench_protocol.hpp`: `bench::begin()` after the input is loaded (returns freed
-  heap, reads `VmRSS`, resets the kernel peak counter) and `bench::end()` right after the operation (reads `VmHWM`,
-  prints `__FASTMOB_CPP_BENCH__=` on stderr). `_common/process_bench.py` runs one warm-up process plus N measured
-  processes (default 5) under `time -v` and records **both** views: whole-process `average_seconds` /
-  `average_max_rss_kb` (compare with end-to-end rows) and `operation_average_seconds` / `operation_memory_mb` (compare
-  with the Python rows). No baseline subtraction. `measurement_scope` says which views a result has; the `*_baseline`
-  drivers and the fastmob read baselines are end-to-end only.
-- `jump_lengths`: whole-process timing with baseline subtraction is not used. Python libraries are measured by
-  `benchmarks/measures/run_table_benchmarks.py --names jump_lengths`; MoveTK by
-  `benchmarks/jump_lengths/movetk_cpp/run_benchmarks.py`.
-- stplanr/OSRM (`network`): the R client's whole-process RSS (`memory_method: gnu_time_max_rss_whole_process`) is not an
-  operation delta and must not be tabulated against fastmob's.
-- Staged pipelines (`trajectory_hierarchy`, `next_location`) are timed per stage with the protocol's warm-up and mean
-  but record **no memory**: stages run in one process, where the allocator would carry earlier stages' memory into later
-  ones. They are reported per stage with their own tier definitions and not mixed into operation-level tables.
-- `stvd_emd` is a two-build regression tool (before/after median report): timing only, no memory.
+MoveTK drivers use the in-process probes in `_common/cpp/bench_protocol.hpp`. The parent also stores
+whole-process GNU `time -v` results for end-to-end comparisons. A baseline that only reads input and a
+stplanr or OSRM result with whole-process RSS are end-to-end measurements.
+
+The existing `trajectory_hierarchy` and `next_location` runners report per-stage times with measurements in
+one process. They omit memory. The separate-child staged protocol is deferred to Wave 2. `stvd_emd` remains
+a timing-only two-build regression tool. Spark's staged files live under its selected run root and are
+keyed by the source input's checksum.
 
 ## 10. Reporting
 
-- **Published form.** `scripts/export_results.py` (`reproduce.sh export`) flattens the checkpoints into
-  `published/<host>/<suite>.csv` (one row per case) and `<suite>_samples.csv` (one row per timed iteration), plus
-  `published/RESULTS.md` and SVG bars. The page states the headline the way a reader needs it: the number of cases in
-  which fastmob (its faster backend) is the fastest library, and the **geometric mean** speedup and memory ratio against
-  each comparison library, with the host, library versions and harness commit. Comparisons whose outputs disagree on row
-  count are excluded from the headline and listed. The export reads result JSON only; it never runs a case.
+`scripts/reproduce.sh export` reads checkpoint and verdict JSONs and writes host-keyed CSVs, iteration samples,
+comparison details, SVG charts and `published/RESULTS.md`. It excludes G0 and superseded artifacts.
 
-- Tables: mean seconds / MB, `n/a` (no analogue or environment), `>timeout` (exceeded the case limit; the limit is
-  stated in the note), `*` (output disagrees). Table notes stay 1–3 lines (see CONTRIBUTING.md); methodology detail lives here.
-- Speedup = comparison mean ÷ fastmob mean; the comparison is the **fastest completed** library, not the first listed.
-- Plots show every iteration's spread as error bars, one host per series, one scale per comparison, no
-  unknown-host rows (`--include-unknown-host` exists for exploration only).
-- Cross-host claims are made only between hosts measured with the same fastmob interpreter minor version.
+The report separates fastmob backends, environments, comparison modes, input orders, thread configurations
+and hosts. Each exact summary uses the largest rung per operation where both subjects completed and V0 passed.
+It reports wins, the geometric mean and range of the comparison mean divided by the fastmob mean. Cold and
+steady memory ratios have separate summaries. Observed timeouts and monotone skips appear with a rung and
+status. They carry no numerical speedup bound and do not enter geometric means.
+
+Tables use `n/a` for an unavailable result, `>timeout` for an exceeded limit, and `*` for a digest
+disagreement in standalone tables. Plots use the recorded timing spread. Absolute timings are host-specific.
 
 ## 11. Known limitations
 
-- Measures whose input kind is `visits`/`collective`/`od` are built by a harness step that sorts by (user, time);
-  Indexed vs Presorted differ only in the raw frame feeding that step, so order effects are muted for them.
-- Memory deltas are resident-set increments: allocator reuse can hide allocations, and shared libraries count once.
-- The timed state is warm; cold single-shot cost is `warmup_seconds` only.
-- Sub-full sizes use a seeded shuffle of the sorted head for Indexed (identical data, synthetic disorder) rather than
-  an on-disk file.
+- Preparation for measures using `visits`, `collective` or `od` sorts by user and time, which can mute
+  the order effect of the input file.
+- User histories vary in length. Equal user fractions do not guarantee equal row fractions across datasets.
+- Monotone skips are an execution rule for nested rungs. They provide no timing observation at the skipped rung.
+- Resident-set deltas can understate allocation when an allocator reuses mapped pages. Process-tree sampling
+  can miss a peak between samples.
+- The within-process confidence interval describes repeat calls in one process. The independent G2 probes
+  assess fresh-process variation for the pinned cases.
 
 ## 12. Data
 
-Every dataset is downloaded or derived locally; nothing derived is committed. `scripts/data_manifest.json` is the single
-source of truth: per source the URL, file name, sha256 (verified by `scripts/fetch_data.sh`), tier (`quick` or `full`),
-licence note and retrieval date, and per derived file its tier and builder script. Manual sources (YJMob100K, OSM
-extracts, Overture Maps) are listed with instructions and carry no checksum. Derived inputs are built by
-`scripts/build_derived_data.py` and the per-suite `prepare_data.py` scripts. Synthetic inputs (`generative_models`,
-`evaluation`, the `privacy` toy data, and the test fixtures in `tests/synthetic.py`) are generated deterministically.
+`scripts/data_manifest.json` records downloadable sources, their SHA-256 values, derived file descriptions and
+licence notes. `scripts/fetch_data.sh` and the derived-data scripts prepare the source inputs. The campaign
+validates the full manifest and writes its own ladder under the campaign root. Manual and live datasets are
+used by optional suites. Tests use synthetic fixtures and stubs for timers, memory probes and measured children.
 
 ## 13. Reproducibility checklist
 
-A result file is reproducible when its checkpoint records:
-
-- host: CPU model, logical and physical cores, CPU governor, platform;
-- harness git commit (`+dirty` if modified) and the fastmob version;
-- per library: interpreter path and Python version, library and key dependency versions;
-- data file name and sha256, `data_order`, size, backend, thread configuration;
-- iterations, timing method, memory method, `fresh_input_per_call`, `warmup_seconds`, every timing sample;
-- `output_digest` of the operation's result.
-
-To reproduce a figure on another host, install the pinned environments, rebuild the data and compare only against
-results measured on that same host with the same fastmob interpreter minor version (section 10).
+- Record the frozen plan SHA, data-lock SHA, code hash, host, governor, turbo and SMT settings.
+- Record each subject's environment ID, executable, Python and package versions.
+- Record the file hash, rung, order, backend, threads, timeout, flags and iteration count.
+- Preserve every timed sample, the warm-up duration, the within-process interval, the memory readings, digest and correctness verdict.
+- Preserve the ledger, G0 estimate, G1 reviews, G2 probes and superseded checkpoints separately from the export.
 
 ## Implementation status
 
-All runners use `benchmarks/_common` (timing, memory, provenance, interpreter resolution, `--threads`, stale-checkpoint
-detection). How each one drives the measurement:
-
 | Harness | Mechanism |
 |---|---|
-| `preprocessing`, `measures` | Own child per case: `common_measure.time_calls` (timing pass, fresh input copy per call) then `measure_peak_rss` (memory pass); both orders for every library; tables per order |
-| `mobility_laws`, `motifs`, `social_recast`, `evaluation` | `common_runner.two_pass`; input reused where noted in section 3 (`motifs` copies up to 10M rows; `evaluation` copies per call except fastmob's three CPC cases) |
-| `sparkmobility` | Own child modes (`run`, `memory`, `stage`); fastmob side `measure_peak_rss`, Spark side `measure_tree_peak_rss`; state reset between iterations |
-| `network` | Cold single call per case, time and peak RSS from the same call (`measure_peak_rss`); stplanr/OSRM rows whole-process |
-| `generative_models`, `privacy` | Engines call `common_measure.timed_rounds` / `memory_rounds` (copy per call, one warm-up, one measured memory call); `generative_models` also uses `measure_peak_rss` for next-location |
-| `outliers`, `simplify`, `preprocessing`, `jump_lengths` `movetk_cpp/` | In-driver probes (`bench_protocol.hpp`) driven by `_common/process_bench.py` (section 9) |
-| `trajectory_hierarchy`, `next_location` | Per-stage `time_calls` timing only (warm-up, mean); no memory |
-| `stvd_emd` | `time_calls` timing only |
-| `plot_benchmarks.py` | Section 10 and `docs/plots.md` |
+| `preprocessing`, `measures` | Wave 1 ladder and paired orders, 1,800 s children, speed and two memory modes, versioned checkpoints |
+| `sparkmobility` | Standalone paired orders, 1,800 s case and staging children, versioned checkpoints, input-keyed staging, separate memory modes |
+| `mobility_laws`, `motifs`, `social_recast`, `evaluation` | Standalone two-pass helpers, 1,800 s children |
+| `network` | Standalone cold single-call measurements and end-to-end R/OSRM results, 1,800 s cases |
+| `generative_models`, `privacy` | Standalone engine speed and memory profiles |
+| `*/movetk_cpp` | Standalone 1,800 s driver children, whole-process and in-driver probes where available |
+| `trajectory_hierarchy`, `next_location` | Standalone 1,800 s pipeline jobs and per-stage timing |
+| `stvd_emd`, `radius_of_gyration_30gb` | Manual extras outside the campaign |
 
-**Not validated:** these runners were smoke-tested on small cases and by the unit tests. No full-scale campaign has been
-run with the current code on any host, and the Spark, MoveTK, network (Docker/R) and YJMob-based paths are optional
-extras that CI does not exercise. The suite-by-suite view is in [docs/coverage_matrix.md](docs/coverage_matrix.md).
+The Wave 1 implementation has fixture coverage. No definitive campaign results have been recorded.
 
 ## Adding a benchmark
 
-1. Put it under `benchmarks/<suite>/` with a `run_table_benchmarks.py` that imports `benchmarks._common`.
-2. Child process per case; time with `common_measure.time_calls`; memory with `common_measure.measure_peak_rss`;
-   digest with `common_measure.output_digest`; provenance with `common_metadata.child_provenance`.
-3. Resolve interpreters with `common_env.resolve_python`, datasets with `common_datasets`.
-4. Write results to `benchmarks/<suite>/results/<pyXYZ>_<cpu>_<N>c[_<variant>]/checkpoints/` (git-ignored) and short
-   paper-ready tables next to them (note convention in CONTRIBUTING.md).
-5. Add the suite to `docs/coverage_matrix.md`, its data to `scripts/data_manifest.json`, and a smoke test on synthetic
-   data under `benchmarks/tests/`.
+1. Add a suite runner using the shared measurement, environment and checkpoint helpers.
+2. Define the input and comparison contract, including order, output equivalence and supported thread settings.
+3. Register the input in the data manifest and the runner in the coverage matrix.
+4. Test the runner with synthetic data and stubbed measurement children. See [CONTRIBUTING.md](CONTRIBUTING.md).

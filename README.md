@@ -29,10 +29,10 @@ catch disagreeing results, and full provenance in every result file.
   published, human-readable form is `published/` (tidy CSVs, `RESULTS.md`, SVG charts; see below). Result directories are git-ignored
   and created by the runners. Earlier, pre-protocol results are kept only at the git tag `pre-protocol-archive`
   (they used a different method and must not be mixed with new runs).
-- The new protocol and runners have been exercised by unit tests and small smoke runs. **No full-scale campaign has
-  been run with the current code**, so this repository makes no performance claims.
-- Full runs take hours (multi-hour campaign; the largest scales are memory-hungry). The quick path
-  (`scripts/reproduce.sh quick`) is a smoke test of the pipeline, not a source of paper numbers.
+- The Wave 1 implementation has synthetic fixture coverage. **No definitive campaign results have been
+  recorded**, so this repository makes no Wave 1 performance claims.
+- G0 records the runtime estimate for the definitive campaign. The exploratory `scripts/reproduce.sh quick`
+  path exercises a small subset of the harness.
 - Optional extras (MoveTK, SparkMobility, network/OSRM, stplanr, YJMob-based suites, radius of gyration at 30 GB) are
   **not exercised by CI** and were not re-validated end to end after the cleanup.
 - Timings depend on hardware, CPU governor and system load; compare only results from the same host.
@@ -46,7 +46,7 @@ catch disagreeing results, and full provenance in every result file.
 | `benchmarks/environments/` | Exact package pins (`<library>.txt`) for each comparison library, plus the Spark recipe |
 | `scripts/` | Setup, data download/derivation, campaign driver, `reproduce.sh` entry point; `data_manifest.json` lists every source with its sha256 |
 | `movetk/` | Build recipe for the optional MoveTK C++ baseline |
-| `tests/`, `benchmarks/tests/` | Unit and smoke tests (no benchmark runs, synthetic data only) |
+| `tests/`, `benchmarks/tests/` | Synthetic tests with stubbed measurements |
 | `docs/` | [coverage_matrix.md](docs/coverage_matrix.md), [plots.md](docs/plots.md), [related-work.md](docs/related-work.md) |
 | `licenses/` | Upstream licence text for MoveTK; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
@@ -66,20 +66,35 @@ git clone https://github.com/gefgu/fastmob_benchmarks.git && cd fastmob_benchmar
 bash scripts/reproduce.sh setup [--all]          # root .venv from uv.lock; --all: also the comparison environments
 bash scripts/reproduce.sh data [--quick|--full]  # download + checksum-verify + derive inputs (default: quick)
 bash scripts/reproduce.sh quick [--synthetic] [--out DIR]   # smoke path, writes under results/quick/
-bash scripts/reproduce.sh tables [suites...]     # full, multi-hour path via scripts/run_campaign.sh
-bash scripts/reproduce.sh export                 # checkpoints -> published/ (CSVs, RESULTS.md, SVG charts); `tables` runs it at the end
+bash scripts/reproduce.sh tables [suites...]     # legacy standalone suite wrapper
+bash scripts/reproduce.sh export results         # campaign checkpoints and verdicts to published/
 bash scripts/reproduce.sh figures                # plots from the result directories
 bash scripts/reproduce.sh test                   # unit tests, no benchmark runs
 ```
 
-`quick` produces a small end-to-end run to confirm that the environment, data and runners work; its output is not
-meant for publication. `tables` runs every case sequentially on one host and should be done with nothing else
-running and the CPU governor set to `performance` (METHODOLOGY.md, section 6). Results land in
-`benchmarks/<suite>/results/<host label>/`. Datasets can be placed elsewhere with `FASTMOB_BENCH_DATA`.
+The definitive Wave 1 run is controlled by [the final run plan](docs/run_plan.md) and
+`benchmarks/campaign_plan.json`. The same host-wide lock applies to the campaign and standalone runners.
+The driver keeps G0 in `results_smoke/` and writes Wave 1 checkpoints and state under `results/`.
 
-Individual pieces can also be run directly, for example `bash scripts/fetch_data.sh --help`,
-`bash scripts/setup_benchmark_env.sh --list`, `bash scripts/run_campaign.sh --help`, and
-`python benchmarks/<suite>/run_table_benchmarks.py --help`.
+```bash
+.venv/bin/python scripts/campaign.py preflight
+.venv/bin/python scripts/campaign.py smoke
+.venv/bin/python scripts/campaign.py status --smoke
+.venv/bin/python scripts/campaign.py estimate
+```
+
+After the owner has reviewed the per-stage G0 estimate, record the approval and run Wave 1. The driver
+checks V0, G1 and G2 at their required boundaries. Resume an interruption with the same `run` command.
+
+```bash
+.venv/bin/python scripts/campaign.py estimate --accept "owner approval reference"
+.venv/bin/python scripts/campaign.py run
+.venv/bin/python scripts/campaign.py status
+```
+
+Preflight checks all comparison environments, the full data manifest and the host policy. It
+materializes and locks the ladder after these checks pass. Data can be placed elsewhere using
+`FASTMOB_BENCH_DATA`. Legacy standalone suite results live under `benchmarks/<suite>/results/`.
 
 ## Adding a library or an operation
 
@@ -105,9 +120,9 @@ failure instead of aborting.
 Pinned: fastmob (`fastmob==0.3.4`) and the root environment through `uv.lock`; each comparison library through an
 exact `==` pin file in `benchmarks/environments/`; every downloaded dataset through the sha256 in
 `scripts/data_manifest.json` (the GeoLife hash was computed by the repository author, see the manifest); the MoveTK
-commit and Miniforge release in `scripts/setup_movetk.sh`; the Overture Maps release in the network runner. Every
-checkpoint records the interpreter, library versions, data file and hash, order, threads, iteration count, CPU model,
-governor and harness git commit.
+commit and Miniforge release in `scripts/setup_movetk.sh`; the Overture Maps release in the network runner. Each
+Wave 1 checkpoint records the environment ID, measurement-code hash, data-file hash, rung, order,
+threads, and measurement settings. The ledger stores the data lock, frozen plan SHA and host facts.
 
 Not pinned or not controlled: the Docker image `osrm/osrm-backend` (`latest`), conda-forge packages for the MoveTK
 and R environments (resolved at build time), the OSM extract you supply, the system Java and compilers, the kernel

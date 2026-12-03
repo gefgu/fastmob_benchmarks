@@ -1,20 +1,19 @@
 # Coverage matrix
 
 What each suite measures, which runner owns it, which libraries it compares, and what it needs. Derived from the
-code on this branch (runner `--help`, spec tables, `scripts/data_manifest.json`, `scripts/run_campaign.sh`).
+code on this branch using runner options, spec tables, the data manifest and the frozen Wave 1 plan.
 The protocol is in [METHODOLOGY.md](../METHODOLOGY.md); the library list in [related-work.md](related-work.md).
 
-Orders: "Indexed" = genuinely unsorted input, "Presorted" = sorted input plus the presorted kwarg for fastmob
-(METHODOLOGY.md, section 2). `--order raw` is Indexed, `--order sorted` is Presorted. Data tiers refer to
-`scripts/fetch_data.sh --quick` (Brightkite) and `--full` (adds GeoLife and derived tiers). Every runner is invoked as
-`python benchmarks/<suite>/run_table_benchmarks.py` unless stated otherwise.
+Wave 1 pairs materialized Indexed and Presorted inputs at each user rung. `--order raw` selects Indexed and
+`--order sorted` selects Presorted. Eligible fastmob preprocessing functions receive the sorted flag.
+Standalone data tiers come from `scripts/fetch_data.sh --quick` or `--full`.
 
 ## 1. Suites
 
 | Suite | Measures | Runner | Compared libraries | Orders | Data |
 |---|---|---|---|---|---|
-| `preprocessing` | 25 operations: filter, compress, stay_locations, cluster, simplify (5), outliers (4), segmentation (6), interpolate_linear, smooth_kalman, distances (DTW, Frechet, Hausdorff, LCSS) | `benchmarks/preprocessing/run_table_benchmarks.py` | fastmob (pandas, polars), skmob, MovingPandas, PTRAIL (per operation, see `comparison_libraries()`) | both (`--order both`) | GeoLife sorted/unsorted (full tier) |
-| `measures` | 37 individual (28) and collective (9) measures (radius of gyration, entropies, home/work location, jump lengths, OD matrix, ...); writes the comparable, fastmob-only and jump-length tables | `benchmarks/measures/run_table_benchmarks.py` | fastmob, skmob, HuMobi, MovingPandas, PTRAIL, trackintel, Tracktable, TransBigData, PyMove (per measure) | `--order raw` / `--order sorted` | Brightkite sorted/unsorted 4M (quick tier) |
+| `preprocessing` | 25 operations: filter, compress, stay_locations, cluster, simplify (5), outliers (4), segmentation (6), interpolate_linear, smooth_kalman, distances (DTW, Frechet, Hausdorff, LCSS) | `benchmarks/preprocessing/run_table_benchmarks.py` | fastmob (pandas, polars), skmob, MovingPandas, PTRAIL (per operation, see `comparison_libraries()`) | `--order both`, fixed pair for distances | Wave 1 GeoLife rungs g5, g20, g60, g182 |
+| `measures` | 37 individual (28) and collective (9) measures (radius of gyration, entropies, home/work location, jump lengths, OD matrix, ...); writes the comparable, fastmob-only and jump-length tables | `benchmarks/measures/run_table_benchmarks.py` | fastmob, skmob, HuMobi, MovingPandas, PTRAIL, trackintel, Tracktable, TransBigData (per measure) | `--order both` | Wave 1 Brightkite rungs b1412, b5649, b16947, b51406 |
 | `mobility_laws` | `daily_lognormal`, `truncated_powerlaw`, `visitation_law` fits | `benchmarks/mobility_laws/run_table_benchmarks.py` | fastmob only (pandas, polars) | none | YJMob100K (manual) |
 | `motifs` | Daily motif creation | `benchmarks/motifs/run_table_benchmarks.py` | fastmob only | none | YJMob100K (manual) by default; `--motif-dataset brightkite` |
 | `social_recast` | RECAST social-relationship classification | `benchmarks/social_recast/run_recast_benchmark.py` | fastmob only (pandas, polars) | none | YJMob100K (manual) |
@@ -43,21 +42,32 @@ Orders: "Indexed" = genuinely unsorted input, "Presorted" = sorted input plus th
 | YJMob100K-based suites | optional; dataset downloaded and converted manually |
 | `radius_of_gyration_30gb` | optional, not exercised by CI; the input builder `make_input.py` is unit-tested on a tiny file |
 
-What the unit tests cover (`tests/` and `benchmarks/tests/`, synthetic data only, no benchmark runs; run them with
-`bash scripts/reproduce.sh test`; the CI workflow in `.github/workflows/` runs a subset):
-the shared protocol (`test_common_protocol.py`, `test_common_fmt_output.py`), the data manifest and path tooling
-(`test_datasets_manifest.py`, `test_datasets_followups.py`), one-iteration smoke runs of `motifs`, `evaluation`,
-`privacy`, `preprocessing`, `measures`, `mobility_laws`, `social_recast` and `generative_models` tables/children
-(`test_motifs_evaluation_runners.py`, `test_speed_privacy_suite.py`, `test_ws3b_runners.py`), the SparkMobility
-toolchain-skip logic (`test_extras_sparkmobility.py`), the 30 GB input builder (`test_extras_radius_input.py`),
-and plotting (`benchmarks/test_plot_benchmarks.py`). `network`, the MoveTK drivers, `trajectory_hierarchy`
-(plotting test only), `next_location` and `stvd_emd` have no automated run test.
+The test suite uses synthetic inputs and stubbed measurement children, clocks and RSS readings.
+Coverage includes Wave 1 checkpoint identity, resume, ordering, ladder generation, V0 normalization,
+host policy, pin validation, exports, and the standalone runners' orchestration. The optional native and
+external toolchains require separate end-to-end validation.
 
 ## 3. Campaign driver
 
-`scripts/run_campaign.sh --suites LIST` runs suites one after another, one runner at a time. Known suite names:
-`preprocessing,measures,mobility_laws,motifs,generative_models,privacy,evaluation,social_recast,network,next_location,trajectory_hierarchy,sparkmobility,movetk`.
-The default is `preprocessing,measures`. `stvd_emd` and `radius_of_gyration_30gb` are run by hand.
+`scripts/campaign.py` runs only the Wave 1 stages in the frozen plan. Preprocessing and measures accept
+`--phase speed|memory|all`, `--rungs`, `--ladder`, `--order both` and `--list-cases`. Speed and each memory
+mode have separate children with a 1,800-second limit. The campaign uses five timed iterations.
+
+| Stage | Coverage |
+|---|---|
+| G0 | Wave 1 operation set at g/b smoke and 1M probe rungs in `results_smoke/` |
+| V0 | Both backends and orders for tier 1 at gcheck10k and bcheck10k |
+| A1, A2 | The 6 tier-1 and 19 tier-2 preprocessing operations, including four fixed-pair distances |
+| B1, B2 | The 15 tier-1 and 22 tier-2 measures |
+
+SparkMobility supports paired orders and phase selection as a standalone runner. Its case and staging children
+default to 1,800 seconds. The standalone mobility-laws, motifs, social-recast and evaluation runners use the same
+child limit. The MoveTK drivers, network cases and trajectory-hierarchy and next-location shell jobs use 1,800
+seconds. The generative wrapper uses 1,800-second limits for its invocations. Privacy, STVD EMD and the 30 GB
+runner retain their standalone interfaces.
+
+`scripts/run_campaign.sh --suites LIST` remains the legacy sequential wrapper. The Wave 2 staged-suite
+port and backend probe are outside Wave 1.
 
 ## 4. Removed capabilities
 

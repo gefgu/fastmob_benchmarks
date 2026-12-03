@@ -1,8 +1,7 @@
 # Plan v3 (final): the definitive benchmark run
 
-Status: **final plan, not started.** No work item in section 9 is implemented and nothing here has been run. Protocol:
-[METHODOLOGY.md](../METHODOLOGY.md) (W13 updates it; until then this plan says where the code differs). What exists:
-[coverage_matrix.md](coverage_matrix.md). v2 was audited by an independent Opus pass ("implement after fixes"); section 14
+Status **Wave 1 harness implemented, measurements pending.** The G0 estimate will be recorded after the gated smoke run.
+The [methodology](../METHODOLOGY.md) and [coverage matrix](coverage_matrix.md) describe the current harness. v2 was audited by an independent Opus pass ("implement after fixes"); section 14
 maps every finding to its fix. Facts below marked "observed" were read on this host on 2026-12-03.
 
 ## 1. Goal and non-goals
