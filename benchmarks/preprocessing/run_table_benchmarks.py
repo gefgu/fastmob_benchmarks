@@ -340,18 +340,6 @@ PREPROCESSING_METRICS: tuple[BenchmarkSpec, ...] = (
 
 # Ops whose fastmob call accepts a kwarg to skip its own internal sort/index
 # work when the caller already knows the input is sorted by (user, time).
-# As of fastmob commit cfee422 ("Remove public presorted flags", 2026-08-20),
-# compress/stay_locations/cluster auto-detect this themselves (same pattern
-# as jump_lengths/radius_of_gyration in the measures suite) and no longer
-# accept the kwarg at all -- only filter still takes an explicit is_sorted.
-# preprocessing_callable() below checks the live function signature before
-# injecting the kwarg (not just this dict) so a future removal degrades to
-# "kwarg not injected" instead of a TypeError.
-PRESORTED_KWARG_NAME = {
-    "filter": "is_sorted",
-}
-
-
 @dataclass(frozen=True)
 class Case:
     library: str
@@ -360,6 +348,8 @@ class Case:
     backend: str | None = None
     order: str = "raw"
     rung: str | None = None
+    pair_first: str | None = None
+    pair_position: int | None = None
 
     @property
     def key(self) -> str:
@@ -371,7 +361,7 @@ class Case:
         parts = ["preprocessing", self.library]
         if self.backend:
             parts.append(self.backend)
-        parts.extend([self.operation, self.rung or size_label(self.size)])
+        parts.extend([self.operation, self.rung or ("fixed_pair" if self.order == "none" else size_label(self.size))])
         # Every library runs on both orderings (Indexed = unsorted file,
         # Presorted = sorted file); "raw"/Indexed keeps the unsuffixed name.
         if self.order == "sorted":
@@ -789,15 +779,8 @@ def preprocessing_callable(case: Case) -> tuple[Any, dict[str, Any]]:
 
     func = import_metric(spec, case.library)
     kwargs = metric_kwargs_for_library(spec, case.library, func)
-    if case.library == "fastmob" and case.order == "sorted":
-        kwarg_name = PRESORTED_KWARG_NAME.get(case.operation)
-        if kwarg_name:
-            try:
-                accepts_kwarg = kwarg_name in inspect.signature(func).parameters
-            except (TypeError, ValueError):
-                accepts_kwarg = False
-            if accepts_kwarg:
-                kwargs[kwarg_name] = True
+    if case.library == "fastmob":
+        kwargs.update(common_runner.presorted_kwargs(func, case.order))
     if case.operation in DISTANCE_OPERATIONS:
         raw_func = func
         func = lambda pair, **kw: raw_func(pair[0], pair[1], **kw)  # noqa: E731
@@ -816,6 +799,7 @@ def run_child(args: argparse.Namespace) -> int:
         input_value = load_case_input(case, data_file_for(case, args) if case.rung else args.data_path)
         rows = case_input_rows(case, input_value)
         func, kwargs = preprocessing_callable(case)
+        flag = next((key for key in ("presorted", "is_sorted") if kwargs.get(key)), None)
 
         def call(value: Any) -> Any:
             return call_benchmark_func(func, value, kwargs)
@@ -844,6 +828,7 @@ def run_child(args: argparse.Namespace) -> int:
                 "warmup_seconds": warmup,
                 "iterations_completed": len(times),
                 "output_digest": common_measure.output_digest(output),
+                "presorted_kwarg": flag,
                 "provenance": provenance,
                 **summarize_times(times),
             }
@@ -957,6 +942,8 @@ def data_file_for(case: Case, args: argparse.Namespace) -> Path:
 
 
 def case_data_order(case: Case, data_file: Path, args: argparse.Namespace) -> str:
+    if case.order == "none":
+        return "fixed_pair"
     if case.order == "sorted" or case.operation in DISTANCE_OPERATIONS:
         return "sorted_file"
     return "shuffled_head" if not case.rung and data_file == args.data_path else "unsorted_file"
@@ -974,8 +961,10 @@ def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any]
         "backend": case.backend,
         "operation": case.operation,
         "order": case.order,
-        "size": case.size,
+        "size": "fixed_pair" if case.order == "none" else case.size,
         "rung": case.rung,
+        "pair_first": case.pair_first, "pair_position": case.pair_position,
+        "presorted_kwarg": child.get("presorted_kwarg"),
         "censored_by_rung": run.get("censored_by_rung"),
         "label": size_label(case.size),
         "rows": child.get("rows"),
@@ -1037,16 +1026,19 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
     if args.rungs:
         sizes = [(common_datasets.resolve_ladder_input(args.ladder, "geolife", rung, "sorted").rows, rung)
                  for rung in args.rungs]
-    for size, rung in sizes:
+    for index, (size, rung) in enumerate(sizes):
         for operation in operations:
-            for order in orders:
-                for backend in FASTMOB_BACKENDS:
-                    cases.append(Case("fastmob", operation, size, backend, order, rung))
-            # Comparison libraries never receive the presorted kwarg (they have
-            # none) but DO run on each ordering's own data file.
-            for library in comparison_libraries(operation):
-                for order in orders:
-                    cases.append(Case(library, operation, size, None, order, rung))
+            if operation in DISTANCE_OPERATIONS:
+                if index == 0:
+                    cases.extend(Case("fastmob", operation, FULL_SIZE, backend, "none") for backend in FASTMOB_BACKENDS)
+                continue
+            subjects = [("fastmob", backend) for backend in FASTMOB_BACKENDS]
+            subjects.extend((library, None) for library in comparison_libraries(operation))
+            for library, backend in subjects:
+                for order, first, position in common_runner.paired_orders(
+                    orders, args.pair_seed, "preprocessing", operation, library, backend, rung or size, args.threads, args.phase,
+                ):
+                    cases.append(Case(library, operation, size, backend, order, rung, first, position))
     return [case for case in cases if case_matches_filters(case, args)]
 
 
@@ -1100,10 +1092,14 @@ def run_suite(args: argparse.Namespace) -> int:
             def censor(mode=None):
                 return common_runner.monotone_skip(prior, rungs, case.rung, mode=mode) if prior else None
 
+            def memory(mode):
+                run = censor(mode) or run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args)
+                return {**run, "pair_first": case.pair_first, "pair_position": case.pair_position}
+
             result = common_runner.run_case_phases(
                 checkpoint_path, {**identity, "env_id": env_id}, args.phase, old=old,
                 speed=lambda: measure_case(case, args, censor=censor()),
-                memory=lambda mode: censor(mode) or run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+                memory=memory,
             )
         if result is None:
             continue
@@ -1216,6 +1212,12 @@ def write_tables(payload: dict[str, Any], tables_dir: Path) -> None:
         if size is None:
             continue
         write_order_table(order_rows, order, suffix, title, size, tables_dir)
+    fixed_pairs = [r for r in rows if r.get("size") == "fixed_pair" and r.get("order") == "none"]
+    if fixed_pairs:
+        write_csv_rows(tables_dir / "preprocessing_fixed_pairs.csv", [
+            {"operation": row["operation"], "backend": row["backend"], "status": row["status"],
+             "time_memory": comparison_cell(row)} for row in fixed_pairs
+        ])
 
 
 def write_order_table(rows: list[dict[str, Any]], order: str, suffix: str, title: str, size: int, tables_dir: Path) -> None:
@@ -1272,6 +1274,7 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     common_runner.add_phase_arg(parser)
+    common_runner.add_pair_arg(parser)
     common_runner.add_ladder_args(parser)
     parser.add_argument("--child-mode", choices=["run", "memory", "memory-cold"], default=None)
     parser.add_argument(
@@ -1289,7 +1292,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
     parser.add_argument(
         "--order",
-        choices=["raw", "sorted", "both"],
+        choices=["raw", "sorted", "both", "none"],
         default="raw",
         help="'sorted' = Presorted: the sorted file, with the presorted/is_sorted kwarg for fastmob ops that take it. "
         "'raw' = Indexed: the genuinely unsorted counterpart file (or a seeded shuffle of the same head for "
@@ -1313,6 +1316,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if (args.rung or args.rungs) and args.ladder is None:
         parser.error("--rung and --rungs require --ladder")
+    if args.order == "none" and (not args.child_mode or args.operation not in DISTANCE_OPERATIONS):
+        parser.error("order 'none' is reserved for fixed-pair distance children")
     return args
 
 

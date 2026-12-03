@@ -8,6 +8,8 @@ the same field names everywhere). Stdlib-only at import time.
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import json
 import math
 import os
@@ -58,6 +60,35 @@ def add_protocol_args(parser: Any, *, iterations: int = DEFAULT_ITERATIONS) -> N
 
 def add_phase_arg(parser: Any) -> None:
     parser.add_argument("--phase", choices=("speed", "memory", "all"), default="all")
+
+
+def add_pair_arg(parser: Any) -> None:
+    parser.add_argument("--pair-seed", type=int, default=42)
+
+
+def paired_orders(
+    orders: tuple[str, ...], seed: int, *case_identity: Any,
+) -> list[tuple[str, str | None, int | None]]:
+    if set(orders) != {"raw", "sorted"}:
+        return [(order, None, None) for order in orders]
+    key = json.dumps([seed, *case_identity], separators=(",", ":")).encode()
+    first, second = ("sorted", "raw") if hashlib.sha256(key).digest()[-1] & 1 else ("raw", "sorted")
+    return [(first, first, 1), (second, first, 2)]
+
+
+def presorted_kwargs(function: Callable[..., Any], order: str) -> dict[str, bool]:
+    if order != "sorted":
+        return {}
+    try:
+        parameters = inspect.signature(function).parameters
+    except (TypeError, ValueError):
+        return {}
+    for flag in ("presorted", "is_sorted"):
+        if flag in parameters and parameters[flag].kind in {
+            inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY,
+        }:
+            return {flag: True}
+    return {}
 
 
 def threads_suffix(threads: str) -> str:
@@ -425,8 +456,9 @@ def run_case_phases(
         attempts[mode] = attempts.get(mode, 0) + 1
         statuses[mode] = status
         modes[mode] = {**reading, "status": status, "reason": run.get("reason")}
-        if "censored_by_rung" in run:
-            modes[mode]["censored_by_rung"] = run["censored_by_rung"]
+        for field in ("censored_by_rung", "pair_first", "pair_position"):
+            if field in run:
+                modes[mode][field] = run[field]
         if mode == "steady":
             result.update(
                 memory_method=reading.get("method") or "unavailable",

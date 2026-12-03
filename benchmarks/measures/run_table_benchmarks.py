@@ -239,6 +239,8 @@ class Case:
     order: str = "raw"
     rung: str | None = None
     rows: int | None = None
+    pair_first: str | None = None
+    pair_position: int | None = None
 
     @property
     def label(self) -> str:
@@ -825,18 +827,15 @@ def run_child(args: argparse.Namespace) -> int:
         data_path, shuffle = case_input_path(case, args)
         size = FULL_SIZE if case.rung else args.size
         spec = find_spec(case.name)
+        flag = None
         if case.library == "fastmob":
             input_value = load_case_input(case, data_path, size, shuffle)
             rows = case_input_rows(case, input_value)
             func = import_fastmob_metric(spec)
             kwargs = dict(spec.kwargs)
-            if case.order == "sorted":
-                try:
-                    accepts_presorted = "presorted" in inspect.signature(func).parameters
-                except (TypeError, ValueError):
-                    accepts_presorted = False
-                if accepts_presorted:
-                    kwargs["presorted"] = True
+            flags = common_runner.presorted_kwargs(func, case.order)
+            kwargs.update(flags)
+            flag = next(iter(flags), None)
         else:
             raw_df = load_brightkite_pandas(data_path, size, shuffle)
             rows = len(raw_df)
@@ -866,6 +865,7 @@ def run_child(args: argparse.Namespace) -> int:
             {
                 "status": "ok", "rows": rows, "times_seconds": times, "warmup_seconds": warmup,
                 "iterations_completed": len(times), "output_digest": common_measure.output_digest(output),
+                "presorted_kwarg": flag,
                 "provenance": provenance, **summarize_times(times),
             }
         )
@@ -973,6 +973,8 @@ def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any]
         "library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
         "size": case.rows if case.rung else args.size, "rung": case.rung, "censored_by_rung": run.get("censored_by_rung"),
         "rows": child.get("rows"),
+        "pair_first": case.pair_first, "pair_position": case.pair_position,
+        "presorted_kwarg": child.get("presorted_kwarg"),
         "status": run_status, "reason": run.get("reason"),
         "average_seconds": child.get("average_seconds"), "stdev_seconds": child.get("stdev_seconds"),
         "minimum_seconds": child.get("minimum_seconds"), "warmup_seconds": child.get("warmup_seconds"),
@@ -1019,10 +1021,14 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
         for name in names:
             if args.skip_real_entropy_first_pass and name == "real_entropy":
                 continue
-            for backend in FASTMOB_BACKENDS:
-                cases.append(Case("fastmob", name, backend, args.order, rung, rows))
-            for library in comparison_libraries(name):
-                cases.append(Case(library, name, None, args.order, rung, rows))
+            subjects = [("fastmob", backend) for backend in FASTMOB_BACKENDS]
+            subjects.extend((library, None) for library in comparison_libraries(name))
+            orders = ("raw", "sorted") if args.order == "both" else (args.order,)
+            for library, backend in subjects:
+                for order, first, position in common_runner.paired_orders(
+                    orders, args.pair_seed, "measures", name, library, backend, rung or args.size, args.threads, args.phase,
+                ):
+                    cases.append(Case(library, name, backend, order, rung, rows, first, position))
     if args.case_libraries:
         cases = [c for c in cases if c.library in args.case_libraries]
     return cases
@@ -1072,10 +1078,14 @@ def run_suite(args: argparse.Namespace) -> int:
             def censor(mode=None):
                 return common_runner.monotone_skip(prior, rungs, case.rung, mode=mode) if prior else None
 
+            def memory(mode):
+                run = censor(mode) or run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args)
+                return {**run, "pair_first": case.pair_first, "pair_position": case.pair_position}
+
             result = common_runner.run_case_phases(
                 checkpoint_path, {**identity, "env_id": env_id}, args.phase, old=old,
                 speed=lambda: measure_case(case, args, censor=censor()),
-                memory=lambda mode: censor(mode) or run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+                memory=memory,
             )
         if result is None:
             continue
@@ -1189,6 +1199,7 @@ def regenerate_tables(args: argparse.Namespace) -> int:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     common_runner.add_phase_arg(parser)
+    common_runner.add_pair_arg(parser)
     common_runner.add_ladder_args(parser)
     parser.add_argument("--child-mode", choices=["run", "memory", "memory-cold"], default=None)
     parser.add_argument(
@@ -1203,7 +1214,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--size", type=int, default=DEFAULT_SIZE)
     parser.add_argument("--data-path", type=Path, default=DEFAULT_DATA_PATH)
     parser.add_argument(
-        "--order", choices=["raw", "sorted"], default="raw",
+        "--order", choices=["raw", "sorted", "both"], default="raw",
         help="'raw' = Indexed: the unsorted file, no presorted kwarg, for every library. 'sorted' = Presorted: "
         "the sorted file, presorted=True for fastmob ops that accept it. --data-path may name either file of "
         "a *_sorted_*/*_unsorted_* pair; the one matching --order is always used.",

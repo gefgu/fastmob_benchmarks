@@ -33,7 +33,6 @@ use run_all.sh, which runs every fastmob case before any Spark case.
 from __future__ import annotations
 
 import argparse
-import inspect
 import json
 import os
 import platform
@@ -198,6 +197,8 @@ class Case:
     name: str
     backend: str | None
     order: str
+    pair_first: str | None = None
+    pair_position: int | None = None
 
     @property
     def label(self) -> str:
@@ -340,6 +341,7 @@ class Prepared:
     run: Callable[[], Any]                       # timed
     reset: Callable[[], None] = lambda: None     # untimed, before every call
     summarize: Callable[[Any], dict] = lambda r: {}  # untimed, after the last call
+    presorted_kwarg: str | None = None
 
 
 def df_len(x: Any) -> int | None:
@@ -348,15 +350,6 @@ def df_len(x: Any) -> int | None:
     except Exception:  # noqa: BLE001
         return None
 
-
-def fm_presorted_kwargs(func: Callable[..., Any], order: str) -> dict[str, Any]:
-    if order != "sorted":
-        return {}
-    params = inspect.signature(func).parameters
-    for key in ("presorted", "is_sorted"):
-        if key in params:
-            return {key: True}
-    return {}
 
 
 def fm_home_work(traj: Any) -> tuple[Any, Any]:
@@ -419,7 +412,7 @@ def fm_prepare(case: Case, args: argparse.Namespace, ctx: dict) -> Prepared:
         return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
 
     if name in ("od_matrix", "od_flow"):
-        kw = fm_presorted_kwargs(P.trajectory_to_od, case.order)
+        kw = common_runner.presorted_kwargs(P.trajectory_to_od, case.order)
         # od_matrix = full pipeline (consecutive stays -> OD -> matrix); od_flow additionally
         # mirrors load_od_flow's per-pair distance column via H3 centroids is not provided by
         # fastmob, so both map to trajectory_to_od + od_matrix.
@@ -427,7 +420,7 @@ def fm_prepare(case: Case, args: argparse.Namespace, ctx: dict) -> Prepared:
             trips = P.trajectory_to_od(stays, resolution=H3_RES, **kw)
             return C.od_matrix(trips, origin_col="origin", destination_col="destination")
 
-        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)})
+        return Prepared(run, summarize=lambda r: {"output_rows": df_len(r)}, presorted_kwarg=next(iter(kw), None))
 
     if name == "stay_count":
         def run():
@@ -689,6 +682,7 @@ def run_child(args: argparse.Namespace) -> int:
         emit_child_result({"status": "ok", "rows": rows, "times_seconds": times, "warmup_seconds": warmup,
                            "iterations_completed": len(times), "fresh_input_per_call": True,
                            "output_digest": common_measure.output_digest(result), "provenance": provenance,
+                           "presorted_kwarg": prepared.presorted_kwarg,
                            **common_measure.summarize_times(times), **extra})
         return 0
     except SkippedMetric as exc:
@@ -808,6 +802,8 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
     child = run.get("child", {})
     result = {
         "library": case.library, "backend": case.backend, "name": case.name, "order": case.order, "size": args.size,
+        "pair_first": case.pair_first, "pair_position": case.pair_position,
+        "presorted_kwarg": child.get("presorted_kwarg"),
         **common_runner.result_fields(run, {}, threads=args.threads, python=venv_python(case.library)),
         "stderr_tail": run.get("stderr") if status not in ("ok",) else None,
     }
@@ -840,14 +836,17 @@ def ensure_stage(library: str, order: str, args: argparse.Namespace) -> bool:
 def build_cases(args: argparse.Namespace) -> list[Case]:
     cases: list[Case] = []
     names = args.names or list(CASES)
-    for order in args.orders:
-        for name in names:
-            if "fastmob" in args.case_libraries:
-                for be in FASTMOB_BACKENDS:
-                    cases.append(Case("fastmob", name, be, order))
-        for name in names:
-            if "sparkmobility" in args.case_libraries:
-                cases.append(Case("sparkmobility", name, None, order))
+    subjects = []
+    if "fastmob" in args.case_libraries:
+        subjects.extend(("fastmob", backend) for backend in FASTMOB_BACKENDS)
+    if "sparkmobility" in args.case_libraries:
+        subjects.append(("sparkmobility", None))
+    for name in names:
+        for library, backend in subjects:
+            for order, first, position in common_runner.paired_orders(
+                tuple(args.orders), args.pair_seed, "sparkmobility", name, library, backend, args.size, args.threads, args.phase,
+            ):
+                cases.append(Case(library, name, backend, order, first, position))
     return cases
 
 
@@ -901,13 +900,19 @@ def run_suite(args: argparse.Namespace) -> int:
             stage_lib = "fastmob" if case.name in MODEL_CASES else case.library
             if case.name in NEEDS_STAGE or case.name in MODEL_CASES:
                 key = (stage_lib, case.order)
-                if key not in staged_ok:
-                    staged_ok[key] = ensure_stage(stage_lib, case.order, args)
+                for order in args.orders:
+                    candidate = (stage_lib, order)
+                    if candidate not in staged_ok:
+                        staged_ok[candidate] = ensure_stage(stage_lib, order, args)
                 if not staged_ok[key]:
                     return {"library": case.library, "backend": case.backend, "name": case.name, "order": case.order,
                             "size": args.size, "status": "error", "reason": "staging of stay-point input failed",
                             "average_seconds": None, "operation_memory_mb": None}
             return measure_case(case, args)
+
+        def memory(mode):
+            run = run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args)
+            return {**run, "pair_first": case.pair_first, "pair_position": case.pair_position}
 
         if state == "settled" and not should_rerun:
             result = old
@@ -915,7 +920,7 @@ def run_suite(args: argparse.Namespace) -> int:
         else:
             result = common_runner.run_case_phases(
                 path, {**identity, "env_id": env_id}, args.phase, old=old, speed=speed,
-                memory=lambda mode: run_timed_child(case, "memory-cold" if mode == "cold" else "memory", args),
+                memory=memory,
             )
         if result is None:
             continue
@@ -994,6 +999,7 @@ def default_stage_dir() -> Path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     common_runner.add_phase_arg(p)
+    common_runner.add_pair_arg(p)
     p.add_argument("--child-mode", choices=("run", "memory", "memory-cold", "stage"))
     p.add_argument("--library", choices=LIBRARIES)
     p.add_argument("--name")

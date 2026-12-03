@@ -166,9 +166,8 @@ for suite in "${SUITE_LIST[@]}"; do
             run_table_suite preprocessing --order both
             ;;
         measures)
-            echo "# order: raw (Indexed), then sorted (Presorted)"
-            run_step measures_raw "$PY" benchmarks/measures/run_table_benchmarks.py --threads "$THREADS" --order raw
-            run_step measures_sorted "$PY" benchmarks/measures/run_table_benchmarks.py --threads "$THREADS" --order sorted
+            echo "# order: both (Indexed + Presorted)"
+            run_table_suite measures --order both
             ;;
         generative_models|privacy)
             run_table_suite "$suite"
