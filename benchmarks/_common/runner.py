@@ -9,6 +9,7 @@ the same field names everywhere). Stdlib-only at import time.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import signal
@@ -21,9 +22,11 @@ from typing import Any
 
 from benchmarks._common import datasets, measure, metadata
 from benchmarks._common.output import atomic_write_json
+from benchmarks._common.process_bench import parse_elapsed
 
 TIME_BIN = Path("/usr/bin/time")
 DEFAULT_ITERATIONS = 5
+DEFAULT_CHILD_TIMEOUT = 1800
 THREAD_LIMIT_ENV = {
     "POLARS_MAX_THREADS": "1",
     "RAYON_NUM_THREADS": "1",
@@ -114,6 +117,70 @@ def parse_marker(stdout: str, marker: str) -> dict[str, Any]:
     return {}
 
 
+def parse_heartbeats(stdout: str) -> list[dict[str, Any]]:
+    """Recover completed work from stdout after a killed child."""
+    records = []
+    for line in stdout.splitlines():
+        if not line.startswith(measure.HEARTBEAT_MARKER):
+            continue
+        try:
+            event = json.loads(line[len(measure.HEARTBEAT_MARKER):])
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("event") not in {"load", "warmup", "iteration"}:
+            continue
+        seconds = event.get("seconds")
+        if isinstance(seconds, (float, int)) and math.isfinite(seconds) and seconds >= 0:
+            records.append(event)
+    return records
+
+
+def cpu_accounting(stderr: str) -> dict[str, float | None]:
+    def read(label: str) -> float | None:
+        match = re.search(rf"^\s*{label} time \(seconds\):\s*(\d+(?:\.\d+)?)", stderr, re.MULTILINE)
+        return float(match[1]) if match else None
+
+    user = read("User")
+    system = read("System")
+    try:
+        elapsed = parse_elapsed(stderr)
+    except ValueError:
+        elapsed = None
+    ratio = (user + system) / elapsed if user is not None and system is not None and elapsed else None
+    return {"user_seconds": user, "system_seconds": system, "elapsed_seconds": elapsed, "cpu_ratio": ratio}
+
+
+def timing_diagnostics(run: dict[str, Any], threads: str) -> dict[str, Any]:
+    child = run.get("child", {})
+    accounting = cpu_accounting(run.get("stderr") or "")
+    ratio = accounting["cpu_ratio"]
+    return {
+        **accounting,
+        "maximum_seconds": child.get("maximum_seconds"),
+        "mean_ci95_seconds": child.get("mean_ci95_seconds"),
+        "mean_ci_scope": child.get("mean_ci_scope"),
+        "not_single_threaded": threads == "1" and ratio is not None and ratio > 1.2,
+        "completed_heartbeats": parse_heartbeats(run.get("stdout") or "") if run.get("status") == "timeout" else [],
+    }
+
+
+def monotone_skip(
+    prior: list[dict[str, Any]], rungs: list[str], rung: str, *, mode: str | None = None,
+) -> dict[str, Any] | None:
+    """Find the earliest real timeout among smaller rungs of one case identity."""
+    smaller_rungs = rungs[:rungs.index(rung)]
+    for previous_rung in smaller_rungs:
+        for row in prior:
+            if row.get("rung") != previous_rung:
+                continue
+            statuses = row.get("memory_status")
+            status = row.get("status") if mode is None else statuses.get(mode) if isinstance(statuses, dict) else None
+            if status == "timeout":
+                return {"status": "skipped", "reason": f"censored by timeout at {previous_rung}",
+                        "censored_by_rung": previous_rung}
+    return None
+
+
 def run_child_process(
     cmd: list[str], marker: str, *, timeout: float, env: dict[str, str] | None = None,
     cwd: Path | None = None, use_time: bool = False,
@@ -187,6 +254,7 @@ def result_fields(run: dict[str, Any], mem: dict[str, Any], *, threads: str, pyt
     return {
         "status": run.get("status"),
         "reason": run.get("reason"),
+        **timing_diagnostics(run, threads),
         "rows": child.get("rows"),
         "average_seconds": child.get("average_seconds"),
         "stdev_seconds": child.get("stdev_seconds"),

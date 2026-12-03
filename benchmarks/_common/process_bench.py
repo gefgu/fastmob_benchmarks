@@ -57,7 +57,7 @@ def _stats(values: list[float]) -> tuple[float, float]:
     return sum(values) / len(values), (statistics.stdev(values) if len(values) > 1 else 0.0)
 
 
-def bench_process(label: str, cmd: list[str], *, iterations: int = DEFAULT_ITERATIONS, timeout: float = 600.0,
+def bench_process(label: str, cmd: list[str], *, iterations: int = DEFAULT_ITERATIONS, timeout: float = 1800.0,
                   warmup: bool = True, log=print, env: dict[str, str] | None = None) -> dict[str, Any]:
     """One untimed warm-up run (primes the page cache for the input file), then ``iterations`` measured runs; ``env`` (optional) replaces the child environment."""
     log(f"=== {label} ===")

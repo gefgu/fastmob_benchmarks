@@ -41,6 +41,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -815,6 +816,7 @@ LIBRARY_DISPATCH: dict[str, Callable[[MeasureSpec, Any], tuple[Callable[..., Any
 
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.name, args.backend, args.order)
+    load_start = time.perf_counter_ns() if args.child_mode == "run" else None
     try:
         data_path, shuffle = resolve_ordered_input(args.data_path, case.order, args.size)
         spec = find_spec(case.name)
@@ -840,6 +842,8 @@ def run_child(args: argparse.Namespace) -> int:
         def call(value: Any) -> Any:
             return call_benchmark_func(func, value, kwargs)
 
+        if load_start is not None:
+            common_measure.emit_heartbeat("load", (time.perf_counter_ns() - load_start) / 1e9)
         provenance = common_metadata.child_provenance(PROVENANCE_PACKAGES.get(case.library, [case.library]))
 
         if args.child_mode in {"memory", "memory-cold"}:
@@ -850,7 +854,8 @@ def run_child(args: argparse.Namespace) -> int:
             return 0
 
         times, warmup, output = common_measure.time_calls(
-            call, input_value, iterations=args.iterations, fresh_input=not args.no_fresh_input
+            call, input_value, iterations=args.iterations, fresh_input=not args.no_fresh_input,
+            heartbeat=common_measure.emit_heartbeat,
         )
         emit_child_result(
             {
@@ -957,6 +962,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "average_seconds": child.get("average_seconds"), "stdev_seconds": child.get("stdev_seconds"),
         "minimum_seconds": child.get("minimum_seconds"), "warmup_seconds": child.get("warmup_seconds"),
         "iterations_completed": child.get("iterations_completed", 0), "times_seconds": child.get("times_seconds", []),
+        **common_runner.timing_diagnostics(run, args.threads),
         "output_digest": child.get("output_digest"),
         "process_max_rss_mb": process_rss / 1024 if isinstance(process_rss, int) else None,
         "provenance": child.get("provenance"), "python_executable": run.get("python_executable"),
@@ -1173,7 +1179,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--checkpoint-dir", type=Path, default=None)
     parser.add_argument("--rerun", action="store_true")
     parser.add_argument("--rerun-statuses", choices=["ok", "skipped", "error", "timeout"], nargs="+", default=None)
-    parser.add_argument("--case-timeout-seconds", type=float, default=900.0)
+    parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     parser.add_argument("--skip-real-entropy-first-pass", action="store_true")
     parser.add_argument("--tables-from", dest="results_json", type=Path, default=None, help="Rebuild the tables from a measures_benchmarks.json.")
     return parser.parse_args(argv)

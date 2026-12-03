@@ -27,6 +27,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -809,6 +810,7 @@ def preprocessing_callable(case: Case) -> tuple[Any, dict[str, Any]]:
 
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.operation, args.size, args.backend, args.order)
+    load_start = time.perf_counter_ns() if args.child_mode == "run" else None
     try:
         input_value = load_case_input(case, args.data_path)
         rows = case_input_rows(case, input_value)
@@ -817,6 +819,8 @@ def run_child(args: argparse.Namespace) -> int:
         def call(value: Any) -> Any:
             return call_benchmark_func(func, value, kwargs)
 
+        if load_start is not None:
+            common_measure.emit_heartbeat("load", (time.perf_counter_ns() - load_start) / 1e9)
         provenance = common_metadata.child_provenance(PROVENANCE_PACKAGES.get(case.library, [case.library]))
 
         if args.child_mode in {"memory", "memory-cold"}:
@@ -828,7 +832,8 @@ def run_child(args: argparse.Namespace) -> int:
             return 0
 
         times, warmup, output = common_measure.time_calls(
-            call, input_value, iterations=args.iterations, fresh_input=not args.no_fresh_input
+            call, input_value, iterations=args.iterations, fresh_input=not args.no_fresh_input,
+            heartbeat=common_measure.emit_heartbeat,
         )
         emit_child_result(
             {
@@ -968,6 +973,7 @@ def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
         "warmup_seconds": child.get("warmup_seconds"),
         "iterations_completed": child.get("iterations_completed", 0),
         "times_seconds": child.get("times_seconds", []),
+        **common_runner.timing_diagnostics(run, args.threads),
         "output_digest": child.get("output_digest"),
         "process_max_rss_mb": process_rss / 1024 if isinstance(process_rss, int) else None,
         "provenance": child.get("provenance"),
@@ -1270,7 +1276,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Recompute only existing checkpoints with one of these statuses.",
     )
-    parser.add_argument("--case-timeout-seconds", type=float, default=1800.0)
+    parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     return parser.parse_args(argv)
 
 

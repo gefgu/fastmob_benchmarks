@@ -610,6 +610,7 @@ NEEDS_STAGE = {"user_selection", "home_work_od", "od_matrix", "od_flow", "stay_c
 def run_child(args: argparse.Namespace) -> int:
     case = Case(args.library, args.name, args.backend, args.order)
     stage_dir = Path(args.stage_dir)
+    load_start = time.perf_counter_ns() if args.child_mode == "run" else None
     try:
         if case.name == "timegeo":
             raise SkippedMetric("no fastmob analogue" if case.library == "fastmob" else
@@ -655,6 +656,8 @@ def run_child(args: argparse.Namespace) -> int:
             rows = parquet_rows(ctx["sm_staged"] / "StayPointsWithHomeWork") if case.name in NEEDS_STAGE else parquet_rows(paths["parquet"])
             prepared = sm_prepare(case, args, ctx)
 
+        if load_start is not None:
+            common_measure.emit_heartbeat("load", (time.perf_counter_ns() - load_start) / 1e9)
         provenance = common_metadata.child_provenance(
             ["fastmob", "polars", "pandas", "numpy"] if case.library == "fastmob" else ["sparkmobility", "pyspark", "pandas", "numpy"]
         )
@@ -673,6 +676,7 @@ def run_child(args: argparse.Namespace) -> int:
         warm_start = time.perf_counter_ns()
         prepared.run()
         warmup = (time.perf_counter_ns() - warm_start) / 1e9
+        common_measure.emit_heartbeat("warmup", warmup)
         times: list[float] = []
         result = None
         for _ in range(args.iterations):
@@ -680,6 +684,7 @@ def run_child(args: argparse.Namespace) -> int:
             start = time.perf_counter_ns()
             result = prepared.run()
             times.append((time.perf_counter_ns() - start) / 1e9)
+            common_measure.emit_heartbeat("iteration", times[-1])
         extra = prepared.summarize(result)
         emit_child_result({"status": "ok", "rows": rows, "times_seconds": times, "warmup_seconds": warmup,
                            "iterations_completed": len(times), "fresh_input_per_call": True,
@@ -788,12 +793,12 @@ def run_timed_child(case: Case, child_mode: str, args: argparse.Namespace, *, ti
     child = parse_child_result(stdout)
     if timed_out:
         return {"status": "timeout", "reason": f"case exceeded timeout of {timeout:g} seconds", "maximum_rss_kb": rss,
-                "stderr": stderr[-2000:], "child": child}
+                "stderr": stderr[-2000:], "stdout": stdout, "child": child}
     status = child.get("status", "error" if proc.returncode else "unknown")
     reason = child.get("reason")
     if proc.returncode != 0 and status == "unknown":
         status, reason = "error", stderr.strip()[-500:]
-    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr[-2000:], "child": child}
+    return {"status": status, "reason": reason, "maximum_rss_kb": rss, "stderr": stderr[-2000:], "stdout": stdout, "child": child}
 
 
 def measure_case(case: Case, args: argparse.Namespace) -> dict[str, Any]:
@@ -1003,8 +1008,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--stage-dir", type=Path)
     p.add_argument("--spark-cores", type=int, default=40)
     p.add_argument("--spark-memory-gb", type=int, default=128)
-    p.add_argument("--case-timeout-seconds", type=float, default=10800)
-    p.add_argument("--stage-timeout-seconds", type=float, default=21600)
+    p.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
+    p.add_argument("--stage-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     p.add_argument("--rerun", action="store_true")
     p.add_argument("--restage", action="store_true")
     p.add_argument("--rerun-statuses", nargs="*", default=[])

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import copy
 import gc
+import json
 import math
+import random
 import statistics
 import time
 from collections.abc import Callable
@@ -19,6 +21,9 @@ from typing import Any
 
 _STATUS = Path("/proc/self/status")
 _CLEAR_REFS = Path("/proc/self/clear_refs")
+HEARTBEAT_MARKER = "__FASTMOB_HEARTBEAT__="
+BOOTSTRAP_RESAMPLES = 10_000
+BOOTSTRAP_SEED = 42
 
 
 def _status_kb(field: str) -> int | None:
@@ -110,14 +115,37 @@ def measure_call_memory(
 def summarize_times(times: list[float]) -> dict[str, Any]:
     """Mean/SD/min/max of per-iteration seconds (mean is the reported figure)."""
     if not times:
-        return {"average_seconds": None, "minimum_seconds": None, "stdev_seconds": None, "n": 0}
+        return {"average_seconds": None, "minimum_seconds": None, "stdev_seconds": None,
+                "maximum_seconds": None, "mean_ci95_seconds": None, "n": 0}
+    ci = bootstrap_mean_ci(times)
     return {
         "average_seconds": sum(times) / len(times),
         "minimum_seconds": min(times),
         "maximum_seconds": max(times),
         "stdev_seconds": statistics.stdev(times) if len(times) > 1 else 0.0,
+        "mean_ci95_seconds": ci,
+        "mean_ci_scope": "within-process",
         "n": len(times),
     }
+
+
+def bootstrap_mean_ci(times: list[float]) -> list[float]:
+    if len(times) == 1:
+        return [times[0], times[0]]
+    rng = random.Random(BOOTSTRAP_SEED)
+    n = len(times)
+    means = sorted(sum(rng.choices(times, k=n)) / n for _ in range(BOOTSTRAP_RESAMPLES))
+
+    def percentile(fraction: float) -> float:
+        index = fraction * (len(means) - 1)
+        lo = int(index)
+        return means[lo] + (means[lo + 1] - means[lo]) * (index - lo)
+
+    return [percentile(0.025), percentile(0.975)]
+
+
+def emit_heartbeat(event: str, seconds: float) -> None:
+    print(HEARTBEAT_MARKER + json.dumps({"event": event, "seconds": seconds}), flush=True)
 
 
 def time_calls(
@@ -126,6 +154,7 @@ def time_calls(
     *,
     iterations: int,
     fresh_input: bool = True,
+    heartbeat: Callable[[str, float], None] | None = None,
 ) -> tuple[list[float], float, Any]:
     """Warm up once, then time ``iterations`` calls. Returns (times, warmup_seconds, warmup_output).
 
@@ -138,6 +167,8 @@ def time_calls(
     start = time.perf_counter_ns()
     output = call(first)
     warmup = (time.perf_counter_ns() - start) / 1e9
+    if heartbeat:
+        heartbeat("warmup", warmup)
     del first
     times: list[float] = []
     for _ in range(iterations):
@@ -146,6 +177,8 @@ def time_calls(
         start = time.perf_counter_ns()
         call(value)
         times.append((time.perf_counter_ns() - start) / 1e9)
+        if heartbeat:
+            heartbeat("iteration", times[-1])
         del value
     return times, warmup, output
 

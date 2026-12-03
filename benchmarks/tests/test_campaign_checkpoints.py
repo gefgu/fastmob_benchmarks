@@ -98,3 +98,52 @@ def test_only_steady_memory_child_sets_jemalloc_decay(monkeypatch, tmp_path):
     assert runner.phased_child_env(interpreter, "default", "memory")[runner.JEMALLOC_CONF] == (
         "dirty_decay_ms:0,muzzy_decay_ms:0"
     )
+
+
+def test_ci_is_deterministic_and_labelled_within_process():
+    summary = measure.summarize_times([1, 2, 3, 4, 5])
+    assert summary["mean_ci95_seconds"] == [1.8, 4.2]
+    assert summary["mean_ci_scope"] == "within-process"
+    assert summary["maximum_seconds"] == 5
+
+
+def test_timeout_only_keeps_completed_heartbeat_records():
+    marker = measure.HEARTBEAT_MARKER
+    stdout = "\n".join([
+        "library logging",
+        marker + '{"event":"load","seconds":7}',
+        marker + '{"event":"warmup","seconds":8.25}',
+        marker + '{"event":"iteration","seconds":8}',
+        marker + '{"event":"iteration","seconds":',
+    ])
+    assert runner.timing_diagnostics({"status": "timeout", "stdout": stdout}, "default")["completed_heartbeats"] == [
+        {"event": "load", "seconds": 7},
+        {"event": "warmup", "seconds": 8.25},
+        {"event": "iteration", "seconds": 8},
+    ]
+
+
+def test_gnu_time_cpu_ratio_and_single_thread_flag():
+    stderr = (
+        "\tUser time (seconds): 210.25\n"
+        "\tSystem time (seconds): 30.25\n"
+        "\tElapsed (wall clock) time (h:mm:ss or m:ss): 2:00.25\n"
+    )
+    row = runner.timing_diagnostics({"stderr": stderr}, "1")
+    assert row["cpu_ratio"] == 2
+    assert row["not_single_threaded"]
+    assert runner.cpu_accounting("")["cpu_ratio"] is None
+
+
+def test_only_timeouts_censor_larger_rungs_and_only_in_the_same_mode():
+    rungs = ["g5", "g20", "g60", "g182"]
+    oom = {"rung": "g5", "status": "error", "reason": "OOM"}
+    timeout = {"rung": "g20", "status": "timeout"}
+    assert runner.monotone_skip([oom, timeout], rungs, "g20") is None
+    for rung in ("g60", "g182"):
+        assert runner.monotone_skip([oom, timeout], rungs, rung) == {
+            "status": "skipped", "reason": "censored by timeout at g20", "censored_by_rung": "g20",
+        }
+    memory_timeout = {"rung": "g20", "status": "ok", "memory_status": {"cold": "timeout", "steady": "ok"}}
+    assert runner.monotone_skip([memory_timeout], rungs, "g60", mode="cold")["censored_by_rung"] == "g20"
+    assert runner.monotone_skip([memory_timeout], rungs, "g60", mode="steady") is None

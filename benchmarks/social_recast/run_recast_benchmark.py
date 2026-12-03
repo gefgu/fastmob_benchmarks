@@ -222,7 +222,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--rows", type=int, nargs="+", default=DEFAULT_ROWS)
     parser.add_argument("--backend", choices=["pandas", "polars", "both"], default="both")
     parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
-    parser.add_argument("--case-timeout-seconds", type=float, default=7200.0)
+    parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
     parser.add_argument("--h3-resolution", type=int, default=H3_RESOLUTION)
     parser.add_argument("--min-minutes-for-encounter", type=int, default=5)
     parser.add_argument("--p-rnd", type=float, default=1e-3)

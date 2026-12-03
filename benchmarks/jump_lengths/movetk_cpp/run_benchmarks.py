@@ -35,7 +35,7 @@ from benchmarks._common.sysinfo import cpu_slug, detect_cpu_info  # noqa: E402
 MOVETK_BUILD = REPO_ROOT / "movetk" / "build" / "examples"
 DATA_DIR = common_datasets.DATA_DIR
 SIZES = ("1k", "10k", "100k", "1M", "4M")
-TIMEOUT_S = 900
+TIMEOUT_S = 1800
 
 
 def main() -> int:
