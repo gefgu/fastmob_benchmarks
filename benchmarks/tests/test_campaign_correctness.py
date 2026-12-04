@@ -5,7 +5,21 @@ import pandas as pd
 from benchmarks.correctness import run
 from benchmarks.correctness.compare import compare_outputs
 from benchmarks.correctness.normalize import normalize
-from benchmarks.measures.run_table_benchmarks import _movingpandas_reduce_distance
+from benchmarks.measures.run_table_benchmarks import _humobi_waiting_times, _movingpandas_reduce_distance
+
+
+def test_humobi_waiting_times_preserves_interleaved_duplicate_index(monkeypatch):
+    from pandas.core.groupby import SeriesGroupBy
+
+    monkeypatch.setattr(SeriesGroupBy, "progress_apply", SeriesGroupBy.apply, raising=False)
+    start = pd.Timestamp("2020-01-01")
+    later = start + pd.Timedelta(hours=1)
+    index = pd.MultiIndex.from_tuples([(1, later), (2, later), (1, start), (2, start), (2, start), (1, start)])
+    frame = pd.DataFrame({"geometry": list("AABBCC")}, index=index)
+    result = _humobi_waiting_times(frame, time_unit="s")
+    values = result.dropna().tolist()
+    assert len(result) == 6 and result.isna().sum() == 2
+    assert [v.total_seconds() if hasattr(v, "total_seconds") else v for v in values] == [-3600, 0, -3600, 0]
 
 
 def test_distance_units_and_value_tolerance_on_synthetic_frames():

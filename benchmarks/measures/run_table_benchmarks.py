@@ -505,6 +505,18 @@ def _patch_humobi_trajectories_frame_for_dissolve() -> None:
     TrajectoriesFrame._dissolve_compat_patched = True
 
 
+def _humobi_waiting_times(trajectories_frame: Any, time_unit: str = "h") -> Any:
+    """Keep HuMobi's transition rule while aligning the mask by row position."""
+    frame = trajectories_frame.dropna()
+    geometry = frame.geometry
+    next_geometry = geometry.groupby(level=0).shift(-1)
+    transitions = frame.loc[(next_geometry != geometry).to_numpy()].copy()
+    transitions["dt"] = transitions.index.get_level_values(1)
+    return transitions.groupby(level=0).dt.progress_apply(
+        lambda stamps: (stamps - stamps.shift()).astype(f"timedelta64[{time_unit}]")
+    )
+
+
 def humobi_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Callable[..., Any], dict[str, Any], Any]:
     import humobi.measures.collective as hcol
     import humobi.measures.individual as hind
@@ -533,7 +545,7 @@ def humobi_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Callable[.
     if name == "number_of_locations":
         return hind.num_of_distinct_locations, {}, tf
     if name == "waiting_times":
-        return hind.waiting_times, {}, tf
+        return _humobi_waiting_times, {}, tf
     if name == "random_entropy":
         return hind.random_entropy, {}, tf
     if name == "real_entropy":
