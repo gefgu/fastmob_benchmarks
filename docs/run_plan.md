@@ -1,6 +1,6 @@
 # Plan v3 (final): the definitive benchmark run
 
-Status **Wave 1 harness implemented, measurements pending.** The G0 estimate will be recorded after the gated smoke run.
+Status **Wave 1 harness implemented; G0 passed; definitive measurements pending owner acceptance of the estimate.**
 The [methodology](../METHODOLOGY.md) and [coverage matrix](coverage_matrix.md) describe the current harness. v2 was audited by an independent Opus pass ("implement after fixes"); section 14
 maps every finding to its fix. Facts below marked "observed" were read on this host on 2026-12-03.
 
@@ -329,6 +329,28 @@ W1 -> W2 -> W4 -> W11 -> G0 (11 days); W3, W5, W10, W12, W13 fit beside them (W5
   b clipped to >= 1; predict each rung from its recorded row count; a child predicted above 1800 s counts 1800 s and
   censors larger rungs. Report the estimate, a pessimistic estimate (b = 3), and the hard bound
   (cases x children x 1800 s minus monotone skips). Written to the ledger; the owner accepts it before V0.
+
+G0 passed 2026-12-06 23:08 UTC. Estimates below are seconds from the isolated smoke and 1M-row probes; pessimistic uses b = 3. The hard bound is the driver calculation. These are projections, not measured campaign durations.
+
+| Unit | Estimate (s) | Pessimistic (s) | Hard bound (s) |
+|---|---:|---:|---:|
+| A1/d/mem | 110210 | 255989 | 576000 |
+| A1/d/speed | 63438 | 135555 | 288000 |
+| A1/t1/mem | 111044 | 270291 | 576000 |
+| A1/t1/speed | 63852 | 143259 | 288000 |
+| A2/d/mem | 212953 | 530562 | 1238400 |
+| A2/d/speed | 112901 | 269641 | 619200 |
+| A2/t1/mem | 215980 | 566077 | 1238400 |
+| A2/t1/speed | 115207 | 272468 | 619200 |
+| B1/d/mem | 68570 | 314729 | 2073600 |
+| B1/d/speed | 73316 | 184005 | 1036800 |
+| B1/t1/mem | 68644 | 319342 | 2073600 |
+| B1/t1/speed | 73413 | 188400 | 1036800 |
+| B2/d/mem | 17998 | 127253 | 1641600 |
+| B2/d/speed | 29331 | 90945 | 820800 |
+| B2/t1/mem | 18939 | 145566 | 1641600 |
+| B2/t1/speed | 31214 | 103605 | 820800 |
+
 - **V0 correctness**: verdicts for every tier-1 pair; P and R fixes landed before V0 freezes; failing pairs are flagged
   and excluded from the headline; fastmob backend and order-invariance checks must pass (a failure stops the campaign).
 - **G2 stability** (after `A2/d/speed`, repeated before publication): three probe cases fixed in `campaign_plan.json`
