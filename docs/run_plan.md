@@ -361,6 +361,8 @@ G0 passed 2026-12-06 23:08 UTC. Estimates below are seconds from the isolated sm
   not be repeated under this gate. Replace them with raw g182 compression for pandas and polars, selected after observing
   the A1 results; retain the scikit-mobility probe. Preserve the original failed gate and record the amendment in the
   ledger. All three amended probes must pass three fresh repeats before continuing.
+  Owner waiver: after the amended G2 failed, the owner explicitly directed skipping the initial G2 gate and continuing;
+  its failure remains recorded and must be disclosed with results. The final G2 and other gates still apply.
 - **G1 review**: inspect the first export after `A1/d/speed` for correctness exclusions and output disagreements. After
   the last wave-1 unit, export to a staging directory and check correctness exclusions, digest
   disagreements, Presorted slower than Indexed by more than 20% on a flagged fastmob function, `not_single_threaded`
