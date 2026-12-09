@@ -357,6 +357,10 @@ G0 passed 2026-12-06 23:08 UTC. Estimates below are seconds from the isolated sm
   (each with mean >= 1 s, mixing fastmob pandas, fastmob polars and one comparison library), each re-run in 3 fresh
   speed children written to `probes/`. Pass: every repeat mean within +/-5% of the checkpoint mean. Failure stops the run
   until the host cause is found; the affected unit is re-run.
+  Owner-approved amendment (2026-12-09): the two originally fixed fastmob probes measured below one second and could
+  not be repeated under this gate. Replace them with raw g182 compression for pandas and polars, selected after observing
+  the A1 results; retain the scikit-mobility probe. Preserve the original failed gate and record the amendment in the
+  ledger. All three amended probes must pass three fresh repeats before continuing.
 - **G1 review**: inspect the first export after `A1/d/speed` for correctness exclusions and output disagreements. After
   the last wave-1 unit, export to a staging directory and check correctness exclusions, digest
   disagreements, Presorted slower than Indexed by more than 20% on a flagged fastmob function, `not_single_threaded`

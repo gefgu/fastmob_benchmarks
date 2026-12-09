@@ -44,6 +44,25 @@ def test_campaign_refuses_smoke_as_real_and_changed_plan_sha(tmp_path):
         campaign.Campaign(plan, root, data)
 
 
+def test_g2_amendment_preserves_failed_gate_and_original_plan(tmp_path):
+    plan = tmp_path / "plan.json"
+    campaign.freeze(plan, 42)
+    original = plan.read_bytes()
+    context = campaign.Campaign(plan, tmp_path / "results", tmp_path / "data")
+    failed = {"status": "fail", "probes": [{"repeat": []}]}
+    context.ledger["gates"]["G2-initial"] = failed
+    context.amend_g2("owner approved replacement probes")
+    reloaded = campaign.Campaign(plan, tmp_path / "results", tmp_path / "data")
+    amendment = reloaded.ledger["g2_probe_amendment"]
+    assert amendment["previous_gate"] == failed
+    assert [p["backend"] for p in amendment["probes"][:2]] == ["pandas", "polars"]
+    assert all(p["rung"] == "g182" for p in amendment["probes"][:2])
+    assert "G2-initial" not in reloaded.ledger["gates"]
+    assert plan.read_bytes() == original
+    with pytest.raises(campaign.CampaignError):
+        reloaded.amend_g2("again")
+
+
 def test_lock_refuses_competitor_but_child_mode_is_exempt(tmp_path, monkeypatch):
     monkeypatch.setenv(campaign_lock.LOCK_PATH, str(tmp_path / "host.lock"))
     cmd = [sys.executable, "-m", "benchmarks._common.campaign_lock"]

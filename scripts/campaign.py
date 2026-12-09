@@ -460,7 +460,8 @@ class Campaign:
         argv, _ = self.arguments(source_unit, facts["host_slug"])
         options = pp.parse_args(argv[2:])
         probes, failed = [], False
-        for index, spec in enumerate(self.plan["stability_probes"], 1):
+        specs = self.ledger.get("g2_probe_amendment", {}).get("probes", self.plan["stability_probes"])
+        for index, spec in enumerate(specs, 1):
             case = next((case for case in pp.build_cases(options) if all(getattr(case, k) == v for k, v in spec.items())), None)
             planned = next((case for case in entry["cases"] if all(case.get(k) == v for k, v in spec.items())), None)
             if not case or not planned:
@@ -483,6 +484,21 @@ class Campaign:
                     )
             probes.append({"case": spec, "baseline_mean": mean, "repeat": readings})
         self.store_gate(name, {"status": "fail" if failed else "pass", "probes": probes})
+
+    def amend_g2(self, reason: str) -> None:
+        if not reason.strip() or self.ledger.get("g2_probe_amendment"):
+            raise CampaignError("G2 amendment requires a reason and may only be recorded once")
+        old = self.ledger["gates"].get("G2-initial")
+        if not old or old.get("status") != "fail":
+            raise CampaignError("G2 amendment requires a failed initial gate")
+        specs = [
+            {"backend": "pandas", "library": "fastmob", "operation": "compress", "order": "raw", "rung": "g182"},
+            {"backend": "polars", "library": "fastmob", "operation": "compress", "order": "raw", "rung": "g182"},
+            self.plan["stability_probes"][2],
+        ]
+        self.ledger["g2_probe_amendment"] = {"reason": reason, "timestamp": now(), "probes": specs, "previous_gate": old}
+        del self.ledger["gates"]["G2-initial"]
+        self.save()
 
     def run_wave(self, *, published: Path, only: str | None, until: str | None, accept_drift: str | None) -> None:
         code_hash = self.measurement_hash(accept_drift)
@@ -618,6 +634,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     plan = sub.add_parser("plan")
     plan.add_argument("--freeze", action="store_true")
     plan.add_argument("--seed", type=int, default=42)
+    amendment = sub.add_parser("amend-g2")
+    amendment.add_argument("--reason", required=True)
     for command in ("ladder", "lock-data", "preflight", "status", "run", "smoke", "probe", "estimate"):
         piece = sub.add_parser(command)
         if command in {"run", "smoke"}:
@@ -651,7 +669,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         with campaign_lock():
             campaign = Campaign(args.plan_file, root, args.data_dir, smoke=smoke)
-            if args.command == "ladder":
+            if args.command == "amend-g2":
+                campaign.amend_g2(args.reason)
+            elif args.command == "ladder":
                 print(campaign.build_ladder())
             elif args.command == "lock-data":
                 print(json.dumps(campaign.data_lock(), indent=2))
