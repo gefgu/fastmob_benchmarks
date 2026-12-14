@@ -25,12 +25,14 @@ catch disagreeing results, and full provenance in every result file.
 
 ## Status (read this first)
 
-- The repository ships **the harness only** until a campaign is published: raw result directories are git-ignored; the
-  published, human-readable form is `published/` (tidy CSVs, `RESULTS.md`, SVG charts; see below). Result directories are git-ignored
-  and created by the runners. Earlier, pre-protocol results are kept only at the git tag `pre-protocol-archive`
-  (they used a different method and must not be mixed with new runs).
-- The Wave 1 implementation has synthetic fixture coverage. **No definitive campaign results have been
-  recorded**, so this repository makes no Wave 1 performance claims.
+- Raw result directories are git-ignored and created by the runners. The published, human-readable form is `published/`
+  (tidy CSVs, `RESULTS.md`, SVG charts; see below). Earlier, pre-protocol results are kept only at the git tag
+  `pre-protocol-archive` (they used a different method and must not be mixed with new runs).
+- **A first campaign is published** in `published/py312_intel_xeon_silver_4316_40c/`: fastmob 0.3.4, one host (Intel Xeon
+  Silver 4316), the measures and pre-processing suites. Speed-ups count only comparisons that passed the correctness check
+  (V0); the others are listed but flagged. Other suites (privacy, generative models, motifs, mobility laws, network
+  including `benchmarks/network/run_r5py.py`, next-location) and other CPUs have no published campaign yet, so the repository
+  makes no claim for them from this harness.
 - G0 records the runtime estimate for the definitive campaign. The exploratory `scripts/reproduce.sh quick`
   path exercises a small subset of the harness.
 - Optional extras (MoveTK, SparkMobility, network/OSRM, stplanr, YJMob-based suites, radius of gyration at 30 GB) are
