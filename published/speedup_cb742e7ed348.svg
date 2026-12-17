@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="152" viewBox="0 0 720 152" font-family="system-ui,sans-serif" font-size="13">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="16" y="24" font-size="16" font-weight="600">Fastmob polars geometric-mean speedup</text>
+<text x="16" y="44" fill="#555">py312_intel_xeon_silver_4316_40c · fastmob-0.3.4+7462b9da · indexed · threads 1 · a5ac35364e7a</text>
+<line x1="211.23294818840947" y1="58" x2="211.23294818840947" y2="124" stroke="#999" stroke-dasharray="3 3"/>
+<text x="182" y="82" text-anchor="end">ptrail-1.0+0c631600</text>
+<rect x="211.2" y="68" width="397.5" height="18" rx="2" fill="#2f6fdb"/>
+<text x="614.8" y="82">65.22x</text>
+<text x="182" y="112" text-anchor="end">scikit-mobility-1.3.1+84237334</text>
+<rect x="211.2" y="98" width="341.2" height="18" rx="2" fill="#2f6fdb"/>
+<text x="558.4" y="112">36.08x</text>
+<text x="211.23294818840947" y="144" text-anchor="middle" fill="#777">1x = same speed (log scale)</text>
+</svg>
