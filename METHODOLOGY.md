@@ -90,9 +90,12 @@ at large inputs, may exceed the thread-environment limits.
 
 ## 6. Scheduling
 
-`scripts/campaign.py` enforces the definitive run. Preflight requires the `performance` governor on every CPU,
-records the shipped turbo and SMT settings, verifies environment pins and the memory counter, checks RAM and disk,
-and refuses foreign processes averaging over 5% CPU during a 60-second sample. It rechecks host, environment IDs,
+`scripts/campaign.py` enforces the definitive run. Preflight records the CPU governor of every CPU without
+requiring a particular one (it warns when any is not `performance`, or when they change between units), and
+records the shipped turbo and SMT settings. It verifies environment pins and the memory counter. It requires
+available RAM of 20 times the largest campaign input and free disk of 10 times the inputs' total size, and records
+both the required and the available bytes. The RAM factor is twice the largest peak RSS to input size ratio in the
+published Wave 1 export; the disk factor is a margin. It also refuses foreign processes averaging over 5% CPU during a 60-second sample. It rechecks host, environment IDs,
 and locked input metadata before each unit.
 
 G0 uses a separate `results_smoke/` root and includes the roughly 50k and 1M row rungs, both thread settings and

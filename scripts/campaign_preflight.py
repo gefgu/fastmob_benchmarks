@@ -13,7 +13,14 @@ from benchmarks._common import datasets, env, metadata
 from benchmarks._common.output import atomic_write_json
 
 COMPARISONS = ("humobi", "movingpandas", "ptrail", "pymove", "skmob", "trackintel", "tracktable", "transbigdata")
-MIN_RESOURCE_BYTES = 200_000_000_000
+# Inputs whose size sets the RAM and disk requirement (the campaign reads or copies these in full).
+RESOURCE_INPUTS = ("geolife_sorted_full.csv", "geolife_unsorted_full.csv", "brightkite_users_full.csv")
+# The largest peak gross RSS in the published Wave 1 export (PTRAIL outlier_hampel on the 1.15 GB GeoLife
+# file, 10.8 GiB) is 9.9 times the largest input. The factor doubles that. The correctness pass and the
+# ladder build are not separately measured.
+RAM_PER_LARGEST_INPUT_BYTE = 20
+# A margin for the ladder copies, checkpoints and correctness outputs, not a measurement.
+DISK_PER_INPUT_BYTE = 10
 LOAD_SECONDS = 60
 CPU_LIMIT_PERCENT = 5
 
@@ -115,6 +122,17 @@ def verify_full_manifest(data_dir: Path) -> None:
             raise PreflightError(f"manifest download checksum mismatch: {source}")
 
 
+def resource_requirements(data_dir: Path) -> dict[str, int]:
+    """RAM and disk bytes required for the inputs present under ``data_dir``."""
+    sizes = [path.stat().st_size for name in RESOURCE_INPUTS if (path := data_dir / name).is_file()]
+    if not sizes:
+        raise PreflightError(f"cannot size the resource requirement: no campaign input in {data_dir}")
+    return {
+        "memory_required_bytes": max(sizes) * RAM_PER_LARGEST_INPUT_BYTE,
+        "disk_required_bytes": sum(sizes) * DISK_PER_INPUT_BYTE,
+    }
+
+
 def preflight(
     root: Path, fastmob_version: str, *, data_dir: Path, check_manifest: bool = False,
     previous_host: dict | None = None, previous_envs: dict | None = None,
@@ -126,20 +144,28 @@ def preflight(
         "kernel": os.uname().release, "memory_available_bytes": memory_available(),
         "disk_available_bytes": shutil.disk_usage(root).free,
     }
-    atomic_write_json(facts, state / "host_facts.json")
     governors = facts["cpu_governors"]
-    allow_governor_drift = os.environ.get("FASTMOB_ALLOW_GOVERNOR_DRIFT") == "1"
+    facts["cpu_governor_performance"] = bool(governors) and set(governors.values()) == {"performance"}
+    atomic_write_json(facts, state / "host_facts.json")
     allow_kernel_drift = os.environ.get("FASTMOB_ALLOW_KERNEL_DRIFT") == "1"
-    if not governors or set(governors.values()) != {"performance"}:
-        if not allow_governor_drift:
-            raise PreflightError("CPU governor must be performance on every CPU. Run sudo cpupower frequency-set -g performance")
-        print(f"Warning: running with CPU governors {sorted(set(governors.values()))}; timings may differ from prior units.", file=sys.stderr)
+    if not facts["cpu_governor_performance"]:
+        print(f"Warning: CPU governors are {sorted(set(map(str, governors.values())))}, not 'performance'. "
+              "They are recorded with the results.", file=sys.stderr)
+    if previous_host and previous_host.get("cpu_governors") != governors:
+        print("Warning: CPU governors changed since the first unit; timings may differ from prior units.", file=sys.stderr)
 
     environment, errors = environment_facts(fastmob_version)
     atomic_write_json({"environments": environment, "errors": errors}, state / "envs.json")
     problems = [f"{library}: {reason}" for library, reason in errors.items()]
-    if min(facts["memory_available_bytes"], facts["disk_available_bytes"]) < MIN_RESOURCE_BYTES:
-        problems.append("preflight requires 200 GB of available RAM and 200 GB of free disk")
+    try:
+        facts.update(resource_requirements(data_dir))
+    except PreflightError as exc:
+        problems.append(str(exc))
+    else:
+        for kind, label in (("memory", "available RAM"), ("disk", "free disk")):
+            need, have = facts[f"{kind}_required_bytes"], facts[f"{kind}_available_bytes"]
+            if have < need:
+                problems.append(f"preflight requires {need / 1e9:.1f} GB of {label}, found {have / 1e9:.1f} GB")
     facts["clear_refs"] = metadata.clear_refs_available()
     if not facts["clear_refs"]:
         problems.append("/proc/self/clear_refs is unavailable")
@@ -150,8 +176,6 @@ def preflight(
         problems.append("host-wide process visibility is unavailable in this sandbox")
     else:
         policy_fields = ["host_slug", "turbo", "smt"]
-        if not allow_governor_drift:
-            policy_fields.append("cpu_governors")
         if not allow_kernel_drift:
             policy_fields.append("kernel")
         elif previous_host and previous_host.get("kernel") != facts["kernel"]:

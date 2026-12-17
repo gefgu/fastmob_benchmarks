@@ -4,6 +4,7 @@ import pytest
 
 from benchmarks._common import env, metadata, runner
 from benchmarks.sparkmobility import run_table_benchmarks as sparkmobility
+from scripts import campaign_preflight
 from tests.e2e_helpers import stub_clock
 
 
@@ -69,3 +70,33 @@ def test_spark_threads1_limits_python_and_spark_argv(tmp_path, monkeypatch):
     assert seen["argv"][seen["argv"].index("--spark-cores") + 1] == "1"
     assert {key: seen["env"][key] for key in runner.THREAD_LIMIT_ENV} == runner.THREAD_LIMIT_ENV
     assert {"NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS"} <= runner.THREAD_LIMIT_ENV.keys()
+
+
+def test_resource_requirements_scale_with_the_inputs(tmp_path):
+    with pytest.raises(campaign_preflight.PreflightError, match="no campaign input"):
+        campaign_preflight.resource_requirements(tmp_path)
+    (tmp_path / "geolife_sorted_full.csv").write_bytes(b"x" * 100)
+    (tmp_path / "brightkite_users_full.csv").write_bytes(b"x" * 40)
+    assert campaign_preflight.resource_requirements(tmp_path) == {
+        "memory_required_bytes": 100 * campaign_preflight.RAM_PER_LARGEST_INPUT_BYTE,
+        "disk_required_bytes": 140 * campaign_preflight.DISK_PER_INPUT_BYTE,
+    }
+
+
+@pytest.mark.parametrize("memory,refused", [(10**12, False), (1, True)])
+def test_preflight_records_governor_and_resources(tmp_path, monkeypatch, memory, refused):
+    (tmp_path / "geolife_sorted_full.csv").write_bytes(b"x" * 100)
+    monkeypatch.setattr(metadata, "host_provenance", lambda model: {
+        "cpu_governors": {"cpu0": "powersave"}, "turbo": {}, "smt": "on"})
+    monkeypatch.setattr(metadata, "clear_refs_available", lambda *args: True)
+    monkeypatch.setattr(campaign_preflight, "environment_facts", lambda version: ({}, {}))
+    monkeypatch.setattr(campaign_preflight, "memory_available", lambda: memory)
+    monkeypatch.setattr(campaign_preflight, "sample_cpu_load", lambda: [])
+    run = lambda: campaign_preflight.preflight(tmp_path / "root", "0.3.4", data_dir=tmp_path)
+    if refused:
+        with pytest.raises(campaign_preflight.PreflightError, match="available RAM"):
+            run()
+    else:
+        facts, _ = run()
+        assert facts["cpu_governor_performance"] is False
+        assert facts["memory_required_bytes"] == 2000
