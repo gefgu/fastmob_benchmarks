@@ -342,7 +342,10 @@ def run_step(step: Step, data_dir: Path) -> str:
             produced = scratch / target.name
             if produced.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(produced, target)  # same filesystem: atomic
+                # <data>/ can be on another filesystem than the repository: copy beside the target, then rename.
+                partial = target.with_name(target.name + ".part")
+                shutil.move(produced, partial)
+                os.replace(partial, target)
             else:
                 raise SystemExit(f"[fail] {step.name}: expected output {target} was not produced")
     finally:
