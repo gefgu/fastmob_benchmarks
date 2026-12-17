@@ -29,8 +29,11 @@
       "manual": true,
       "tier": "full",
       "filename": "yjmob_wgs84_simple.parquet",
+      "sha256": "ad224d2356e03d1e4aada131042775b3b16971e4d2fe1c01b1cdfe9d1fe7ad77",
+      "content_sha256": "7402335803b37d90bac7f06277bb5680d88d52ca17f87538d4aca67d314dd68a",
+      "checksum_provenance": "computed from the repository author's conversion dated 2026-11-28 (corrected georeferencing). The raw download was not on the machine, so the converter was checked by inverting that file to grid cells and converting them back, not from the raw CSV.",
       "url": "https://zenodo.org/records/10836269",
-      "instructions": "MANUAL, no converter in this repo. (1) Download the YJMob100K dataset (HuMob Challenge, Yahoo Japan; Zenodo record 10836269, file yjmob100k-dataset1.csv.gz; record URL not machine-verified). (2) Convert the raw HuMob CSV yourself into a WGS84 parquet with columns uid, timestamp, lat, lon (the repo has no script for this step) and save it as <data-dir>/raw/yjmob_wgs84_simple.parquet, or point FASTMOB_YJMOB_DATA_PATH (alias YJMOB_DATA) at it. (3) Run: scripts/fetch_data.sh --full --yjmob PATH/yjmob_wgs84_simple.parquet to build the brightkite_users_yjmob* tiers. Needed only by the YJMob-based suites (social_recast, mobility_laws, large-scale tiers).",
+      "instructions": "MANUAL download. (1) Download yjmob100k-dataset1.csv.gz (HuMob Challenge, Yahoo Japan; Zenodo record 10836269; record URL not machine-verified). (2) Convert it: uv run scripts/convert_yjmob.py yjmob100k-dataset1.csv.gz <data-dir>/raw/yjmob_wgs84_simple.parquet, or point FASTMOB_YJMOB_DATA_PATH (alias YJMOB_DATA) at the output. (3) Run: scripts/fetch_data.sh --full --yjmob PATH/yjmob_wgs84_simple.parquet to verify it and build the brightkite_users_yjmob* tiers. Needed only by the YJMob-based suites (social_recast, mobility_laws, large-scale tiers).",
       "license_note": "Terms set by the dataset authors on the record page (research use, citation required).",
       "retrieved": null
     },

@@ -9,11 +9,11 @@
 #                  the brightkite_users_* tiers, GeoLife sorted/unsorted/locid files, MoveTK inputs.
 #   --data-dir DIR Where data lives (default: $FASTMOB_BENCH_DATA, else <repo>/data). Raw downloads go in DIR/raw/.
 #   --dry-run      Print what would happen and HEAD the source URLs; download and write nothing.
-#   --yjmob PATH   YJMob100K WGS84 parquet (manual download + manual conversion, see the manifest); copied to DIR/raw/ and tiered.
+#   --yjmob PATH   YJMob100K WGS84 parquet (manual download, scripts/convert_yjmob.py); copied to DIR/raw/ and tiered.
 #
 # Memory: building --full derived files needs RAM: the GeoLife shuffle holds the whole sorted CSV (~1.9 GB) plus
 # index arrays (about 6 GB peak) and the sorted-tier build parses all PLT files into one frame (several GB).
-# YJMob100K is a MANUAL download and a MANUAL conversion (no converter in this repo; see the manifest).
+# YJMob100K is a MANUAL download; convert it with scripts/convert_yjmob.py (see the manifest).
 #
 # Idempotent: a verified download is never fetched again and an existing file is never overwritten.
 # A checksum mismatch, or a manifest entry without a checksum, aborts with a non-zero exit status.
@@ -131,6 +131,8 @@ if [ "$TIER" = full ]; then
   done
   if [ -n "$YJMOB" ] && [ ! -f "$YJMOB" ] && [ "$DRY_RUN" != 1 ]; then die "--yjmob file not found: $YJMOB"; fi
 fi
+
+if [ -n "$YJMOB" ] && [ "$DRY_RUN" != 1 ]; then "$PY" "$ROOT/scripts/verify_yjmob.py" "$YJMOB"; fi
 
 BUILD=("$PY" "$ROOT/scripts/build_derived_data.py" --tier "$TIER" --data-dir "$DATA_DIR")
 if [ -n "$YJMOB" ]; then BUILD+=(--yjmob "$YJMOB"); fi

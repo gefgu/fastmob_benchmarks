@@ -78,7 +78,7 @@ def test_yjmob_path_resolution(monkeypatch, tmp_path):
 
 def test_manifest_states_manual_steps_plainly():
     yj = datasets.source("yjmob100k")
-    assert yj["manual"] and "no converter" in yj["instructions"] and "uid, timestamp, lat, lon" in yj["instructions"]
+    assert yj["manual"] and "MANUAL download" in yj["instructions"] and "scripts/convert_yjmob.py" in yj["instructions"]
     osm = datasets.source("osm_beijing")
     assert osm["manual"] and "No code reads" in osm["instructions"] and "bbox_{tier}.osm.pbf" in osm["instructions"]
     assert "re-verified only the size" in datasets.source("geolife")["checksum_provenance"]

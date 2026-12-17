@@ -67,7 +67,8 @@ def test_manifest_sources_are_complete():
         assert "retrieved" in entry
         if entry.get("manual"):
             assert entry["instructions"]
-            assert "sha256" not in entry  # no fake checksums for manual downloads
+            # A manual entry carries a checksum only when its provenance is stated.
+            assert ("sha256" not in entry) or entry["checksum_provenance"]
         else:
             assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
             assert entry["size_bytes"] > 0
