@@ -199,7 +199,11 @@ def canonicalize_privacy_h3_cells(df: Any, resolution: int = PRIVACY_H3_RESOLUTI
 
     lats = df["lat"].to_list()
     lngs = df["lng"].to_list()
-    centers = [h3.cell_to_latlng(h3.latlng_to_cell(lat, lng, resolution)) for lat, lng in zip(lats, lngs)]
+    if hasattr(h3, "latlng_to_cell"):  # h3 >= 4 (fastmob environment)
+        to_cell, to_center = h3.latlng_to_cell, h3.cell_to_latlng
+    else:  # h3 3.x, pinned in the scikit-mobility environment; same cells and centres, older names
+        to_cell, to_center = h3.geo_to_h3, h3.h3_to_geo
+    centers = [to_center(to_cell(lat, lng, resolution)) for lat, lng in zip(lats, lngs)]
     center_lats, center_lngs = zip(*centers) if centers else ([], [])
     if type(df).__module__.startswith("polars"):
         import polars as pl

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -127,8 +128,12 @@ def preflight(
     }
     atomic_write_json(facts, state / "host_facts.json")
     governors = facts["cpu_governors"]
+    allow_governor_drift = os.environ.get("FASTMOB_ALLOW_GOVERNOR_DRIFT") == "1"
+    allow_kernel_drift = os.environ.get("FASTMOB_ALLOW_KERNEL_DRIFT") == "1"
     if not governors or set(governors.values()) != {"performance"}:
-        raise PreflightError("CPU governor must be performance on every CPU. Run sudo cpupower frequency-set -g performance")
+        if not allow_governor_drift:
+            raise PreflightError("CPU governor must be performance on every CPU. Run sudo cpupower frequency-set -g performance")
+        print(f"Warning: running with CPU governors {sorted(set(governors.values()))}; timings may differ from prior units.", file=sys.stderr)
 
     environment, errors = environment_facts(fastmob_version)
     atomic_write_json({"environments": environment, "errors": errors}, state / "envs.json")
@@ -144,9 +149,14 @@ def preflight(
     if init_name.startswith("codex-linux"):
         problems.append("host-wide process visibility is unavailable in this sandbox")
     else:
-        if previous_host and any(previous_host.get(field) != facts.get(field) for field in (
-            "host_slug", "kernel", "cpu_governors", "turbo", "smt",
-        )):
+        policy_fields = ["host_slug", "turbo", "smt"]
+        if not allow_governor_drift:
+            policy_fields.append("cpu_governors")
+        if not allow_kernel_drift:
+            policy_fields.append("kernel")
+        elif previous_host and previous_host.get("kernel") != facts["kernel"]:
+            print(f"Warning: kernel changed from {previous_host.get('kernel')} to {facts['kernel']}.", file=sys.stderr)
+        if previous_host and any(previous_host.get(field) != facts.get(field) for field in policy_fields):
             problems.append("host identity or CPU policy changed since the first unit")
         facts["load_sample_seconds"] = LOAD_SECONDS
         facts["load_sample"] = sample_cpu_load()

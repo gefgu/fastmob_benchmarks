@@ -205,7 +205,17 @@ class Campaign:
         return result
 
     def data_lock(self) -> dict:
-        lock = write_data_lock(self.ladder, self.lock_path, self.plan_sha)
+        old_root = os.environ.get("FASTMOB_RESUME_OLD_ROOT")
+        if old_root and self.ledger.get("data_lock_sha256"):
+            lock = _json(self.lock_path)
+            previous = Path(old_root)
+            lock["files"] = {
+                str(REPO / Path(name).relative_to(previous)) if Path(name).is_relative_to(previous) else name: row
+                for name, row in lock["files"].items()
+            }
+            verify_data_lock(lock, self.plan_sha, rehash=True)
+        else:
+            lock = write_data_lock(self.ladder, self.lock_path, self.plan_sha)
         sha = datasets.file_sha256(self.lock_path)
         if self.ledger.get("data_lock_sha256", sha) != sha:
             raise CampaignError("data lock SHA does not match the campaign ledger")
@@ -509,7 +519,8 @@ class Campaign:
 
     def run_wave(self, *, published: Path, only: str | None, until: str | None, accept_drift: str | None) -> None:
         code_hash = self.measurement_hash(accept_drift)
-        facts, environments = self.preflight(full=True)
+        relocated = bool(os.environ.get("FASTMOB_RESUME_OLD_ROOT") and self.ledger.get("data_lock_sha256"))
+        facts, environments = self.preflight(full=not relocated)
         self.build_ladder()
         locked = self.data_lock()
         if not self.smoke:

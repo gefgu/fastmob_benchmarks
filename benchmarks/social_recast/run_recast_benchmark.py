@@ -12,12 +12,13 @@ Run it through the fastmob interpreter (``scripts/setup_env.sh`` creates ``.venv
 
     $FASTMOB_PYTHON benchmarks/social_recast/run_recast_benchmark.py --rows 1000000
 
-Per row-count case, the untimed input-construction step builds one daily
-event-graph input: H3-cell location assignment (`fastmob.preprocessing.
-latlng_to_h3`), sorted by (uid, timestamp), with each row's `finished_at`
-taken from the same user's next ping (or +30 minutes for a user's last ping
-in the slice). That yields the `Staypoints`/global `Locations` pair RECAST
-requires. Only `recast_from_staypoints` itself is timed.
+Per row-count case, the untimed input-construction step follows the pipeline of the
+"How to find friendships in the city" post: the native 500 m YJMob cells are the places
+(cell centres from the WGS84 parquet), consecutive 30-minute bins of a user in one cell
+are merged into a stay (gap <= 60 min), and stays shorter than 30 minutes (isolated bins,
+i.e. transition cells) are dropped. That yields the `Staypoints`/global `Locations` pair
+RECAST requires (about 11.8M stays for the full 111.5M-ping dataset). The encounter rule
+is `min_minutes_for_encounter=30`. Only `recast_from_staypoints` itself is timed.
 
 **Scaling caution**: YJMob100K's day-level co-presence structure is extremely
 dense (average degree grows roughly quadratically with user count in a
@@ -59,38 +60,52 @@ RESULT_MARKER = "__FASTMOB_RECAST_BENCH_RESULT__="
 DEFAULT_DATA_PATH = common_datasets.yjmob_path()
 RESULTS_DIR = HERE / "results"
 
-DEFAULT_ROWS = [100_000, 1_000_000, 10_000_000, 100_000_000]
-H3_RESOLUTION = 9
 FULL_ROWS = FULL_SIZE
+DEFAULT_ROWS = [1_000_000, 10_000_000, FULL_ROWS]
 
 
-def _load_recast_frames(data_path: Path, rows: int, h3_resolution: int) -> tuple[Any, Any]:
+def _load_recast_frames(data_path: Path, rows: int, max_gap_minutes: int, min_stay_minutes: int) -> tuple[Any, Any]:
+    """Blog pipeline: native 500 m YJMob cells as places, pings merged into stays, short stays dropped.
+
+    Each YJMob row is one 30-minute bin in one 500 m cell (the WGS84 parquet stores the cell centre). Consecutive
+    bins of a user in the same cell are merged into one stay when the gap between them is at most
+    ``max_gap_minutes``; a stay spans first bin start to last bin start + 30 min, and stays shorter than
+    ``min_stay_minutes`` (isolated single bins, i.e. transition cells) are discarded.
+    """
     import polars as pl
-    from fastmob.preprocessing import latlng_to_h3
 
     scan = pl.scan_parquet(data_path).select(["uid", "timestamp", "lat", "lon"])
     df = scan.collect() if rows == FULL_ROWS else scan.head(rows).collect()
     df = df.drop_nulls(subset=["uid", "timestamp", "lat", "lon"])
-    df = latlng_to_h3(df, resolution=h3_resolution, output_col="location_id")
+    df = df.with_columns(pl.struct("lat", "lon").rank("dense").cast(pl.Int64).alias("location_id"))
     df = df.sort(["uid", "timestamp"])
-    df = df.with_columns(
-        pl.col("timestamp")
-        .shift(-1)
-        .over("uid")
-        .fill_null(pl.col("timestamp") + pl.duration(minutes=30))
-        .alias("finished_at")
-    ).rename({"timestamp": "started_at"})
-    staypoints_df = df.select(["uid", "lat", "lon", "started_at", "finished_at", "location_id"])
-    locations_df = df.group_by("location_id").agg(
-        pl.col("lat").mean().alias("center_lat"), pl.col("lon").mean().alias("center_lng")
+    new_stay = (
+        (pl.col("location_id") != pl.col("location_id").shift().over("uid"))
+        | (pl.col("timestamp").diff().over("uid").dt.total_minutes() > max_gap_minutes)
+    ).fill_null(True)
+    df = df.with_columns(new_stay.cum_sum().over("uid").alias("stay_id"))
+    stays = (
+        df.group_by(["uid", "stay_id"])
+        .agg(
+            pl.col("location_id").first(),
+            pl.col("timestamp").min().alias("started_at"),
+            (pl.col("timestamp").max() + pl.duration(minutes=30)).alias("finished_at"),
+        )
+        .filter((pl.col("finished_at") - pl.col("started_at")).dt.total_minutes() >= min_stay_minutes + 30)
+        .sort(["uid", "started_at"])
     )
+    centres = df.group_by("location_id").agg(
+        pl.col("lat").first().alias("center_lat"), pl.col("lon").first().alias("center_lng")
+    )
+    staypoints_df = stays.select(["uid", "started_at", "finished_at", "location_id"])
+    locations_df = centres.join(staypoints_df.select("location_id").unique(), on="location_id")
     return staypoints_df, locations_df
 
 
-def build_recast_input(data_path: Path, rows: int, backend: str, h3_resolution: int) -> dict[str, Any]:
+def build_recast_input(data_path: Path, rows: int, backend: str, max_gap_minutes: int, min_stay_minutes: int) -> dict[str, Any]:
     from fastmob.core import Locations, Staypoints
 
-    staypoints_df, locations_df = _load_recast_frames(data_path, rows, h3_resolution)
+    staypoints_df, locations_df = _load_recast_frames(data_path, rows, max_gap_minutes, min_stay_minutes)
     n_rows = len(staypoints_df)
     n_locations = len(locations_df)
     if backend == "pandas":
@@ -108,7 +123,7 @@ def run_child(args: argparse.Namespace) -> int:
         from fastmob.social import recast_from_staypoints
 
         build_start = time.perf_counter_ns()
-        prepared = build_recast_input(args.data_path, args.rows[0], args.backend, args.h3_resolution)
+        prepared = build_recast_input(args.data_path, args.rows[0], args.backend, args.max_gap_minutes, args.min_stay_minutes)
         build_seconds = (time.perf_counter_ns() - build_start) / 1e9
         staypoints, locations = prepared["staypoints"], prepared["locations"]
         last: list[Any] = [None]
@@ -143,7 +158,7 @@ def benchmark_recast(rows: int, backend: str, args: argparse.Namespace) -> dict[
         cmd = [
             sys.executable, str(Path(__file__).resolve()), "--child-mode", mode, "--rows", str(rows),
             "--backend", backend, "--iterations", str(args.iterations), "--data-path", str(args.data_path),
-            "--h3-resolution", str(args.h3_resolution),
+            "--max-gap-minutes", str(args.max_gap_minutes), "--min-stay-minutes", str(args.min_stay_minutes),
             "--min-minutes-for-encounter", str(args.min_minutes_for_encounter), "--p-rnd", str(args.p_rnd),
             "--random-replicates", str(args.random_replicates), "--seed", str(args.seed),
         ]
@@ -211,7 +226,7 @@ def write_recast_tables(results: list[dict[str, Any]], results_dir: Path) -> Non
         rows=table_rows,
         note=(
             "Cells: mean seconds / peak-RSS increase in MB for recast_from_staypoints after input "
-            "construction (H3 assignment, Staypoints/global-Locations framing); >timeout: exceeded the case "
+            "construction (500 m cells, bins merged into stays, stays under 30 min dropped); >timeout: exceeded the case "
             "limit. There is no comparison-library analogue for RECAST."
         ),
     )
@@ -224,8 +239,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--backend", choices=["pandas", "polars", "both"], default="both")
     parser.add_argument("--child-mode", choices=["run", "memory"], default=None)
     parser.add_argument("--case-timeout-seconds", type=float, default=common_runner.DEFAULT_CHILD_TIMEOUT)
-    parser.add_argument("--h3-resolution", type=int, default=H3_RESOLUTION)
-    parser.add_argument("--min-minutes-for-encounter", type=int, default=5)
+    parser.add_argument("--max-gap-minutes", type=int, default=60, help="merge bins of one user in one cell if gap <= this")
+    parser.add_argument("--min-stay-minutes", type=int, default=30, help="drop stays shorter than this (blog: transition cells)")
+    parser.add_argument("--min-minutes-for-encounter", type=int, default=30)
     parser.add_argument("--p-rnd", type=float, default=1e-3)
     parser.add_argument("--random-replicates", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
@@ -277,7 +293,9 @@ def main(argv: list[str] | None = None) -> int:
         "metadata": {
             "benchmark": "social.recast_from_staypoints",
             "dataset": "yjmob100k",
-            "h3_resolution": args.h3_resolution,
+            "pipeline": "blog: 500 m YJMob cells, bins merged into stays (gap<=max_gap), short stays dropped",
+            "max_gap_minutes": args.max_gap_minutes,
+            "min_stay_minutes": args.min_stay_minutes,
             "min_minutes_for_encounter": args.min_minutes_for_encounter,
             "p_rnd": args.p_rnd,
             "random_replicates": args.random_replicates,
