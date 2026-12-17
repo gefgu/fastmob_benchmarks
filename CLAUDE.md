@@ -1,10 +1,10 @@
 # fastmob_benchmarks: agent and session conventions
 
-Read first: `METHODOLOGY.md` (the measurement protocol; it wins on any conflict), `CONTRIBUTING.md` (dev setup, how
+Current work and handoff: `docs/journal_plan.md`. Read first: `METHODOLOGY.md` (the measurement protocol; it wins on any conflict), `CONTRIBUTING.md` (dev setup, how
 to add libraries/suites), `docs/coverage_matrix.md` (what exists). Shared code is `benchmarks/_common/`.
 
-The repository ships the harness only. Results, data, environments and logs are git-ignored and created locally;
-never commit them or anything derived from a dataset. Pre-protocol results live only at the git tag
+Raw results, data, environments and logs are git-ignored and created locally; never commit them or any dataset.
+The exception is the exported summaries in `published/` (CSVs, `RESULTS.md`, charts). Pre-protocol results live only at the git tag
 `pre-protocol-archive`.
 
 ## Rules
@@ -29,7 +29,7 @@ never commit them or anything derived from a dataset. Pre-protocol results live 
 A table note is 1-3 lines: cell format, symbol legend (`n/a`, `>timeout`, `*`), at most one caveat. It must read as
 paper text and must **not** point at any notes file. Longer material (bugs found, dataset choices, per-library
 verification) goes in a companion `<table-name>_notes.md` in the same directory as the table, un-referenced from the
-table. Since results are git-ignored, such notes exist only in a local results tree.
+table. Since raw results are git-ignored, such notes exist only in a local results tree.
 
 ## Plots
 
