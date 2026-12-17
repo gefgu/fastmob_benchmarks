@@ -25,9 +25,9 @@ measurement-code hash and the data are unchanged.
 | Item | Observed 2026-12-03 | Required |
 |---|---|---|
 | CPU | 40 logical cores (SMT `on`), turbo on (`intel_pstate/no_turbo` = 0) | recorded, not changed |
-| Governor | `schedutil` | `performance` on every CPU (sudo `cpupower frequency-set -g performance`); refuse otherwise |
+| Governor | `schedutil` | recorded, not required |
 | Other load | 3 `trunk(...) daemon launch` processes at ~100% CPU each (since Sep 2); a vLLM `EngineCore` (~16% CPU, 7 GB RSS) | no foreign process above 5% CPU over a 60 s sample; **these must be stopped by the owner** |
-| RAM / disk | 251 GB total, 223 GB available; 20 TB free on `/mnt/raid5` | >= 200 GB available; >= 200 GB free under the results root |
+| RAM / disk | 251 GB total, 223 GB available; 20 TB free on `/mnt/raid5` | available RAM >= 20 x the largest input; free disk >= 10 x the inputs' total size |
 | Interpreters | no `.venvs/` and no `<LIB>_PYTHON` set; envs exist at `<repo>/<lib>/.venv` (Python 3.11.15; sparkmobility 3.12.12) | every library resolves through `benchmarks/_common/env.py::resolve_python` (export `<LIB>_PYTHON`, or recreate `.venvs/` with `scripts/setup_benchmark_env.sh`); as observed, every comparison case would be recorded `skipped: venv python not found` |
 | Env pins | `benchmarks/environments/<lib>.txt` (`sparkmobility.frozen.txt` for Spark) | each interpreter's installed `name==version` set matches its pin file |
 | Memory counter | | `/proc/self/clear_refs` writable (else every memory value is `unavailable`) |
@@ -36,7 +36,7 @@ measurement-code hash and the data are unchanged.
 
 Preflight writes `campaign_state/host_facts.json` (CPU model, cores, governor per CPU, turbo, SMT, kernel, load sample)
 and `campaign_state/envs.json` (interpreter path, Python version, `env_id` per library). It re-runs at every unit start;
-a change in governor, host or any `env_id` stops the run.
+a change in host or any `env_id` stops the run, and a change in governor is warned about.
 
 ## 3. Identity, currentness and layout
 

@@ -14,25 +14,28 @@ Read this with `CLAUDE.md`, `METHODOLOGY.md` and `docs/coverage_matrix.md`.
 ## Setting up another machine
 
 ```bash
-bash scripts/reproduce.sh setup --all
-bash scripts/reproduce.sh data --full
-bash scripts/reproduce.sh test
+bash scripts/reproduce.sh all                        # setup, data, tests, smoke gate, estimate
+bash scripts/reproduce.sh all --accept "REASON"      # Wave 1, standalone suites, export, figures
 ```
 
-`scripts/campaign.py` does not yet run on smaller machines: it requires 200 GB of free RAM and of free disk, and the
-`performance` governor. Removing those limits is part of the work below. Timings from different machines are not
+Preflight requires available RAM of 20 times the largest campaign input and free disk of 10 times the inputs'
+total size; it records the CPU governor without requiring one. Timings from different machines are not
 comparable.
 
 ## Work
 
-Portability (can be done on any machine):
+Portability (done on the `portability-items` branch):
 
-1. Make resource limits depend on data size and record them.
-2. Record the CPU governor instead of requiring `performance`; update `METHODOLOGY.md`.
-3. Store relative paths in the campaign ledger, so a moved checkout resumes.
-4. One command chain from setup to figures, with the standalone suites outside the frozen Wave 1 plan.
-5. Add a YJMob100K converter and checksum; the download stays manual.
-6. Fix `test_social_recast_end_to_end` (it passes `--h3-resolution`, which the runner does not accept).
+1. Resource limits depend on data size and are recorded.
+2. The CPU governor is recorded instead of requiring `performance`.
+3. The ledger and data lock store relative paths, so a moved checkout resumes. Older ledgers are rewritten.
+4. `scripts/reproduce.sh all` runs setup to figures.
+5. `scripts/convert_yjmob.py` converts the manual YJMob100K download; its output is verified by checksum. The
+   checksum is of the corrected georeferencing (2026-11-28). The converter has not been run on the raw CSV here.
+6. `test_social_recast_end_to_end` is fixed.
+
+Still open: the docstring of `yjmob_path()` in `benchmarks/_common/datasets.py` says there is no converter.
+Change it with the next change to measurement code, since it is part of the code hash.
 
 Wave 1 (original host):
 

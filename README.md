@@ -68,6 +68,7 @@ git clone https://github.com/gefgu/fastmob_benchmarks.git && cd fastmob_benchmar
 bash scripts/reproduce.sh setup [--all]          # root .venv from uv.lock; --all: also the comparison environments
 bash scripts/reproduce.sh data [--quick|--full]  # download + checksum-verify + derive inputs (default: quick)
 bash scripts/reproduce.sh quick [--synthetic] [--out DIR]   # smoke path, writes under results/quick/
+bash scripts/reproduce.sh all [--accept REASON]  # setup to figures; stops for approval without --accept
 bash scripts/reproduce.sh tables [suites...]     # legacy standalone suite wrapper
 bash scripts/reproduce.sh export results         # campaign checkpoints and verdicts to published/
 bash scripts/reproduce.sh figures                # plots from the result directories

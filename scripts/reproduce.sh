@@ -5,6 +5,7 @@
 #   scripts/reproduce.sh data [--quick|--full]    download and derive the datasets (scripts/fetch_data.sh)
 #   scripts/reproduce.sh quick [--synthetic] [--out DIR]
 #                                                 minutes-long end-to-end smoke run (NOT paper results)
+#   scripts/reproduce.sh all [--accept REASON]    setup -> data -> Wave 1 -> standalone suites -> figures
 #   scripts/reproduce.sh tables [suites...]       full campaign, hours (scripts/run_campaign.sh)
 #   scripts/reproduce.sh figures                  plots from existing results (benchmarks/plot_benchmarks.py)
 #   scripts/reproduce.sh test                     unit tests (no benchmark runs)
@@ -34,6 +35,8 @@ Commands:
                                  (default results/quick/). Uses data/brightkite_sorted_1M.csv, or
                                  deterministic synthetic data with --synthetic (no download needed).
                                  The numbers are a smoke run, not paper results.
+  all [--accept REASON]          The whole chain: setup, data, test, the gated Wave 1 campaign, the
+                                 standalone suites, export and figures.
   tables [suites...]             FULL campaign through scripts/run_campaign.sh. This is the multi-hour
                                  path (needs `data --full` and `setup --all`); default suites:
                                  preprocessing measures.
@@ -95,7 +98,7 @@ Usage: scripts/reproduce.sh tables [suites...]
 
 FULL, multi-hour path: runs scripts/run_campaign.sh --suites <comma list> (default: preprocessing
 measures), writing to benchmarks/<suite>/results/<host slug>/. Needs `data --full` and
-`setup --all`; run with nothing else on the machine and the CPU governor on 'performance'
+`setup --all`; run with nothing else on the machine. The CPU governor is recorded with the results
 (METHODOLOGY.md section 6). For a minutes-long check use `quick` instead.
 Suites: see `scripts/run_campaign.sh --help`.
 EOF
@@ -117,6 +120,92 @@ Usage: scripts/reproduce.sh test [pytest options]
 
 pytest -q -m "not slow" benchmarks tests through the fastmob interpreter. Runs no benchmarks.
 EOF
+}
+
+usage_all() {
+    cat <<'EOF'
+Usage: scripts/reproduce.sh all [--accept REASON] [--skip-standalone] [--out DIR] [--dry-run]
+
+Runs, in order, one fastmob process at a time:
+  1. setup --all              root and comparison environments
+  2. data --full              download, verify and derive the datasets
+  3. test                     unit tests
+  4. campaign.py smoke        gate G0, unless the campaign already has an accepted G0
+  5. campaign.py estimate     records your approval (--accept); without it the chain stops here
+  6. campaign.py run          Wave 1 (preprocessing and measures), the frozen plan
+  7. run_campaign.sh          the standalone suites, outside the frozen plan; a suite whose toolchain
+                              or input is absent is skipped, so read the summary
+  8. export and figures       under DIR (default results/published, so committed published/ is kept)
+
+Every step is resumable: rerun the same command after an interruption. --dry-run prints the steps.
+SOCIAL_RECAST_ROWS defaults to "100000 1000000 10000000": the 100M tier ran an 89 GB host out of memory.
+EOF
+}
+
+STANDALONE_SUITES="mobility_laws,motifs,generative_models,privacy,evaluation,social_recast,network,next_location,trajectory_hierarchy,sparkmobility,movetk"
+
+cmd_all() {
+    local accept="" standalone=1 dry=0 out="$ROOT/results/published"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --accept) [ $# -ge 2 ] && [ -n "$2" ] || die "--accept needs a reason"; accept="$2"; shift ;;
+            --skip-standalone) standalone=0 ;;
+            --out) [ $# -ge 2 ] || die "--out needs a value"; out="$2"; shift ;;
+            --dry-run) dry=1 ;;
+            -h|--help) usage_all; return 0 ;;
+            *) usage_all >&2; die "all: unknown argument: $1" ;;
+        esac
+        shift
+    done
+    case "$out" in /*) ;; *) out="$CALLER_PWD/$out" ;; esac
+    export SOCIAL_RECAST_ROWS="${SOCIAL_RECAST_ROWS:-100000 1000000 10000000}"
+    local PY="${FASTMOB_PYTHON:-$ROOT/.venv/bin/python}"
+    step() {
+        echo "== $*" >&2
+        [ "$dry" -eq 1 ] || "$@"
+    }
+    campaign() { step "$PY" scripts/campaign.py --published "$out" "$@"; }
+    accepted_g0() {
+        [ "$dry" -eq 0 ] && "$PY" scripts/campaign.py status |
+            "$PY" -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["gates"].get("G0",{}).get("owner_approval") else 1)'
+    }
+
+    step bash scripts/reproduce.sh setup --all
+    local yjmob="${FASTMOB_YJMOB_DATA_PATH:-${YJMOB_DATA:-${FASTMOB_BENCH_DATA:-$ROOT/data}/raw/yjmob_wgs84_simple.parquet}}"
+    if [ -f "$yjmob" ]; then step "$PY" scripts/verify_yjmob.py "$yjmob"; fi
+    PYTHON="$PY" step bash scripts/reproduce.sh data --full
+    step bash scripts/reproduce.sh test
+    if ! accepted_g0; then
+        campaign smoke
+        if [ -z "$accept" ]; then
+            campaign estimate
+            if [ "$dry" -eq 0 ]; then
+                echo "Stopped before Wave 1. Review the estimate, then rerun with --accept \"REASON\"." >&2
+                return 3
+            fi
+        else
+            campaign estimate --accept "$accept"
+        fi
+    fi
+    campaign run
+    local failed=0
+    if [ "$standalone" -eq 1 ]; then
+        step bash scripts/run_campaign.sh --suites "$STANDALONE_SUITES" || failed=1
+        local dirs=() d
+        for d in benchmarks/*/results; do [ -d "$d" ] && dirs+=("$d"); done
+        if [ ${#dirs[@]} -gt 0 ]; then
+            step bash scripts/reproduce.sh export "${dirs[@]}" --out "$out/standalone" || failed=1
+        fi
+        step bash scripts/reproduce.sh figures --output-dir "$out/standalone/figures" || failed=1
+    fi
+    local run_dir
+    for run_dir in results/runs/*/default/preprocessing results/runs/*/default/measures; do
+        [ -d "$run_dir" ] || continue
+        step "$PY" benchmarks/plot_benchmarks.py --suite "$(basename "$run_dir")" --metric both \
+            --results-root "$run_dir" --output-dir "$out/figures" || failed=1
+    done
+    echo "Outputs: $out" >&2
+    [ "$failed" -eq 0 ] || die "a standalone, export or figure step failed; see the log above"
 }
 
 wants_help() { for a in "$@"; do case "$a" in -h|--help) return 0 ;; esac; done; return 1; }
@@ -293,7 +382,7 @@ cmd_tables() {
     [ ${#suites[@]} -eq 0 ] && suites=(preprocessing measures)
     list="$(IFS=,; echo "${suites[*]}")"
     gov="$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unknown)"
-    [ "$gov" = "performance" ] || echo "WARNING: CPU governor is '$gov', not 'performance' (results are recorded with it)." >&2
+    [ "$gov" = "performance" ] || echo "NOTE: CPU governor is '$gov', not 'performance' (results are recorded with it)." >&2
     echo "Full campaign (multi-hour): suites=$list" >&2
     bash scripts/run_campaign.sh --suites "$list" ${passthrough[@]+"${passthrough[@]}"}
     echo "Exporting CSVs and RESULTS.md to published/ ..." >&2
@@ -335,6 +424,7 @@ case "$cmd" in
     setup) cmd_setup "$@" ;;
     data) cmd_data "$@" ;;
     quick) cmd_quick "$@" ;;
+    all) cmd_all "$@" ;;
     tables) cmd_tables "$@" ;;
     export) cmd_export "$@" ;;
     figures) cmd_figures "$@" ;;
