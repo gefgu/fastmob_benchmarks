@@ -138,3 +138,12 @@ def test_data_lock_refuses_changed_input(tmp_path):
 def test_estimate_clips_sublinear_growth_and_censors_after_predicted_timeout():
     assert campaign.forecast([(100, 10), (1000, 20)], [1000, 2000, 10_000, 20_000], 180) == pytest.approx(240)
     assert campaign.forecast([(100, 10), (1000, None)], [1000, 2000], 180) == 360
+
+
+def test_threads1_passes_each_runner_only_libraries_it_accepts(tmp_path):
+    driver = campaign.Campaign(campaign.PLAN_FILE, tmp_path / "results", datasets.DATA_DIR)
+    driver.ledger["multi_threaded_libraries"] = ["fastmob", "humobi", "movingpandas", "skmob", "trackintel"]
+    for stage, runner in (("A1", pp), ("B1", ms)):
+        command, _ = driver.arguments(campaign.Unit(stage, "1", "speed"), "host")
+        options = runner.parse_args(command[2:])
+        assert set(options.case_libraries) == set(driver.ledger["multi_threaded_libraries"]) & set(runner.LIBRARIES)

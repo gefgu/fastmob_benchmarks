@@ -266,7 +266,10 @@ class Campaign:
             multithreaded = self.ledger.get("multi_threaded_libraries")
             if multithreaded is None:
                 raise CampaignError("default speed must settle before the threads=1 pass")
-            command.extend(["--case-libraries", *multithreaded])
+            # The list is campaign-wide; each runner rejects libraries it does not wrap.
+            compared = self.plan["suites"][suite]["comparison_libraries"].values()
+            available = {"fastmob"}.union(*compared)
+            command.extend(["--case-libraries", *(name for name in multithreaded if name in available)])
         return command, run_dir
 
     def case_plan(self, command: list[str], run_dir: Path, data_lock: dict, code_hash: str, environments: dict) -> list[dict]:
