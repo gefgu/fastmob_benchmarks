@@ -135,6 +135,25 @@ def build_dataset(spec: DatasetSpec, data_dir: Path, stage: Path, destination: P
     }
 
 
+def _relocate_sources(data: dict, manifest: Path, data_dir: Path, specs: tuple[DatasetSpec, ...]) -> None:
+    """Repoint entries for the source files after a checkout or data directory moved.
+
+    Only paths that no longer exist change; the recorded hashes are verified afterwards.
+    """
+    changed = False
+    for spec in specs:
+        for record in data["datasets"][spec.name]["rungs"].values():
+            for order in ("sorted", "raw"):
+                entry = record[order]
+                name = Path(entry["path"]).name
+                if name not in (spec.sorted_file, spec.unsorted_file) or (manifest.parent / entry["path"]).is_file():
+                    continue
+                entry["path"] = os.path.relpath(data_dir / name, manifest.parent)
+                changed = True
+    if changed:
+        atomic_write_json(data, manifest)
+
+
 def build_user_ladder(
     data_dir: Path, destination: Path, seed: int, specs: tuple[DatasetSpec, ...] = WAVE1_DATASETS,
 ) -> Path:
@@ -147,6 +166,7 @@ def build_user_ladder(
         data = datasets.read_ladder(manifest)
         if data["seed"] != seed or set(data["datasets"]) != {spec.name for spec in specs}:
             raise ValueError(f"{manifest} belongs to a different ladder plan")
+        _relocate_sources(data, manifest, data_dir, specs)
         for spec in specs:
             entry = data["datasets"][spec.name]
             expected = {f"{spec.name[0]}{n}" for n in spec.user_rungs} | {rung for rung, _, _ in spec.auxiliary_rungs}

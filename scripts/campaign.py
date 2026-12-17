@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -24,7 +25,7 @@ from benchmarks._common import datasets, metadata, results_export, runner  # noq
 from benchmarks._common.campaign_lock import LockUnavailable, campaign_lock, lock_fds  # noqa: E402
 from benchmarks._common.output import atomic_write_json, smoke_root  # noqa: E402
 from benchmarks.correctness.rules import CANONICAL  # noqa: E402
-from scripts import campaign_preflight  # noqa: E402
+from scripts import campaign_paths, campaign_preflight  # noqa: E402
 from scripts.build_user_ladder import WAVE1_DATASETS, build_user_ladder  # noqa: E402
 
 PLAN_FILE = REPO / "benchmarks/campaign_plan.json"
@@ -105,10 +106,8 @@ def file_signature(path: Path) -> dict:
     return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns, "inode": stat.st_ino}
 
 
-def write_data_lock(ladder: Path, path: Path, plan_sha: str) -> dict:
-    if path.exists():
-        verify_data_lock(_json(path), plan_sha, rehash=True)
-        return _json(path)
+def write_data_lock(ladder: Path, path: Path, plan_sha: str, bases: list[tuple[str, Path]] | None = None) -> dict:
+    """Hash every ladder input and record it. An existing lock is verified by ``Campaign.data_lock``."""
     paths = {ladder.resolve(): datasets.file_sha256(ladder)}
     for dataset, entry in datasets.read_ladder(ladder)["datasets"].items():
         for rung in entry["rungs"]:
@@ -122,8 +121,27 @@ def write_data_lock(ladder: Path, path: Path, plan_sha: str) -> dict:
             raise CampaignError(f"ladder input checksum changed: {source}")
         files[str(source)] = {**signature, "sha256": expected}
     result = {"plan_sha256": plan_sha, "files": files}
-    atomic_write_json(result, path)
+    atomic_write_json(campaign_paths.encode(result, bases or []), path)
     return result
+
+
+def lock_digest(lock: dict, bases: list[tuple[str, Path]]) -> str:
+    """Location-independent identity of a data lock: the inputs and their contents.
+
+    ``ladder.json`` stores paths relative to the checkout, so it is identified without them.
+    """
+    rows = []
+    for name, row in lock["files"].items():
+        sha = row["sha256"]
+        if Path(name).name == "ladder.json":
+            ladder = _json(Path(name))
+            for dataset in ladder["datasets"].values():
+                for rung in dataset["rungs"].values():
+                    for order in ("raw", "sorted"):
+                        rung[order].pop("path")
+            sha = hashlib.sha256(json.dumps(ladder, sort_keys=True).encode()).hexdigest()
+        rows.append((campaign_paths.encode(name, bases), sha))
+    return hashlib.sha256(json.dumps([lock["plan_sha256"], sorted(rows)]).encode()).hexdigest()
 
 
 def verify_data_lock(lock: dict, plan_sha: str, *, rehash: bool = False) -> None:
@@ -190,36 +208,54 @@ class Campaign:
         self.plan_sha = datasets.file_sha256(plan_file)
         if self.plan["schema_version"] != 1 or self.plan["wave"] != 1 or self.plan["iterations"] != 5 or self.plan["timeout_seconds"] != 1800:
             raise CampaignError("frozen plan protocol does not match Wave 1")
+        # Order matters: the root and the data directory can both sit inside the repository.
+        self.bases = [("root", self.root), ("data", self.data_dir), ("repo", REPO)]
         if self.ledger_path.exists():
-            self.ledger = _json(self.ledger_path)
+            self.ledger = self.decode(_json(self.ledger_path))
             if self.ledger.get("plan_sha256") != self.plan_sha:
                 raise CampaignError("frozen plan SHA does not match the campaign ledger")
         else:
             self.ledger = {"plan_sha256": self.plan_sha, "units": {}, "gates": {}, "accepted_drift": []}
 
+    def decode(self, value: dict) -> dict:
+        return campaign_paths.decode(value, self.bases, os.environ.get("FASTMOB_RESUME_OLD_ROOT"), REPO)
+
     def save(self) -> None:
-        atomic_write_json(self.ledger, self.ledger_path)
+        atomic_write_json(campaign_paths.encode(self.ledger, self.bases), self.ledger_path)
+
+    def migrate(self) -> None:
+        """Rewrite an existing ledger with relative paths. Call only while holding the campaign lock."""
+        if self.ledger_path.exists():
+            self.save()
 
     def build_ladder(self) -> Path:
         result = build_user_ladder(self.data_dir, self.ladder.parent, self.plan["seed"])
         return result
 
     def data_lock(self) -> dict:
-        old_root = os.environ.get("FASTMOB_RESUME_OLD_ROOT")
-        if old_root and self.ledger.get("data_lock_sha256"):
-            lock = _json(self.lock_path)
-            previous = Path(old_root)
-            lock["files"] = {
-                str(REPO / Path(name).relative_to(previous)) if Path(name).is_relative_to(previous) else name: row
-                for name, row in lock["files"].items()
-            }
-            verify_data_lock(lock, self.plan_sha, rehash=True)
+        recorded = self.ledger.get("data_lock_sha256")
+        if not self.lock_path.exists():
+            lock = write_data_lock(self.ladder, self.lock_path, self.plan_sha, self.bases)
+            if recorded not in (None, lock_digest(lock, self.bases)):
+                raise CampaignError("data lock SHA does not match the campaign ledger")
         else:
-            lock = write_data_lock(self.ladder, self.lock_path, self.plan_sha)
-        sha = datasets.file_sha256(self.lock_path)
-        if self.ledger.get("data_lock_sha256", sha) != sha:
-            raise CampaignError("data lock SHA does not match the campaign ledger")
-        self.ledger["data_lock_sha256"] = sha
+            raw_sha = datasets.file_sha256(self.lock_path)
+            lock = self.decode(_json(self.lock_path))
+            if lock["plan_sha256"] != self.plan_sha:
+                raise CampaignError("data lock belongs to another plan")
+            # Ledgers from older code recorded the lock file's own hash.
+            if recorded not in (None, raw_sha, lock_digest(lock, self.bases)):
+                raise CampaignError("data lock SHA does not match the campaign ledger")
+            for name, row in lock["files"].items():
+                path = Path(name)
+                if path.name != "ladder.json" and datasets.file_sha256(path) != row["sha256"]:
+                    raise CampaignError(f"locked input changed: {path}")
+                # A copied checkout has new inodes and mtimes; the contents were just verified.
+                row.update(file_signature(path))
+                if path.name == "ladder.json":
+                    row["sha256"] = datasets.file_sha256(path)
+            atomic_write_json(campaign_paths.encode(lock, self.bases), self.lock_path)
+        self.ledger["data_lock_sha256"] = lock_digest(lock, self.bases)
         self.save()
         return lock
 
@@ -692,6 +728,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         with campaign_lock():
             campaign = Campaign(args.plan_file, root, args.data_dir, smoke=smoke)
+            campaign.migrate()
             if args.command == "waive-g2":
                 campaign.waive_g2(args.reason)
             elif args.command == "amend-g2":
