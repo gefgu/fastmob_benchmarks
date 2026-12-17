@@ -94,7 +94,7 @@ def test_social_recast_end_to_end(yjmob, tmp_path, monkeypatch):
     mod = load_module("benchmarks/social_recast/run_recast_benchmark.py", "e2e_recast")
     out = tmp_path / "out"
     rc = mod.main(["--data-path", str(yjmob), "--rows", "400", "--backend", "polars", "--iterations", "1",
-                   "--h3-resolution", "8", "--random-replicates", "1", "--results-dir", str(out)])
+                   "--random-replicates", "1", "--results-dir", str(out)])
     assert rc == 0
     payload = json.loads((out / "social_recast_benchmark.json").read_text(encoding="utf-8"))
     assert payload["metadata"]["iterations"] == 1 and payload["metadata"]["fresh_input_per_call"] is False
