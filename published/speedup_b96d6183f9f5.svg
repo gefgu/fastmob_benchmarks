@@ -1,19 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="212" viewBox="0 0 720 212" font-family="system-ui,sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="302" viewBox="0 0 720 302" font-family="system-ui,sans-serif" font-size="13">
 <rect width="100%" height="100%" fill="#fff"/>
 <text x="16" y="24" font-size="16" font-weight="600">Fastmob polars geometric-mean speedup</text>
 <text x="16" y="44" fill="#555">py312_intel_xeon_silver_4316_40c · fastmob-0.3.4+7462b9da · indexed · threads default · a5ac35364e7a</text>
-<line x1="204.6368207313819" y1="58" x2="204.6368207313819" y2="184" stroke="#999" stroke-dasharray="3 3"/>
+<line x1="201.33198438016123" y1="58" x2="201.33198438016123" y2="274" stroke="#999" stroke-dasharray="3 3"/>
 <text x="182" y="82" text-anchor="end">humobi-0.1.17+fd7f3796</text>
-<rect x="204.6" y="68" width="392.6" height="18" rx="2" fill="#2f6fdb"/>
-<text x="603.2" y="82">397.28x</text>
+<rect x="201.3" y="68" width="303.9" height="18" rx="2" fill="#2f6fdb"/>
+<text x="511.3" y="82">397.28x</text>
 <text x="182" y="112" text-anchor="end">ptrail-1.0+0c631600</text>
-<rect x="204.6" y="98" width="410.7" height="18" rx="2" fill="#2f6fdb"/>
-<text x="621.4" y="112">524.09x</text>
-<text x="182" y="142" text-anchor="end">scikit-mobility-1.3.1+84237334</text>
-<rect x="204.6" y="128" width="360.0" height="18" rx="2" fill="#2f6fdb"/>
-<text x="570.6" y="142">241.69x</text>
-<text x="182" y="172" text-anchor="end">transbigdata-0.5.3+b6de8cb6</text>
-<rect x="204.6" y="158" width="206.3" height="18" rx="2" fill="#2f6fdb"/>
-<text x="416.9" y="172">23.22x</text>
-<text x="204.6368207313819" y="204" text-anchor="middle" fill="#777">1x = same speed (log scale)</text>
+<rect x="201.3" y="98" width="318.0" height="18" rx="2" fill="#2f6fdb"/>
+<text x="525.3" y="112">524.09x</text>
+<text x="182" y="142" text-anchor="end">pymove-3.0.1+eddae2ce</text>
+<rect x="201.3" y="128" width="282.3" height="18" rx="2" fill="#2f6fdb"/>
+<text x="489.6" y="142">259.58x</text>
+<text x="182" y="172" text-anchor="end">pymove-3.0.1+eddae2ce</text>
+<rect x="201.3" y="158" width="417.3" height="18" rx="2" fill="#2f6fdb"/>
+<text x="624.7" y="172">3706.95x</text>
+<text x="182" y="202" text-anchor="end">pymove-3.0.1+eddae2ce</text>
+<rect x="201.3" y="188" width="412.8" height="18" rx="2" fill="#2f6fdb"/>
+<text x="620.1" y="202">3388.42x</text>
+<text x="182" y="232" text-anchor="end">scikit-mobility-1.3.1+84237334</text>
+<rect x="201.3" y="218" width="278.7" height="18" rx="2" fill="#2f6fdb"/>
+<text x="486.0" y="232">241.69x</text>
+<text x="182" y="262" text-anchor="end">transbigdata-0.5.3+b6de8cb6</text>
+<rect x="201.3" y="248" width="159.7" height="18" rx="2" fill="#2f6fdb"/>
+<text x="367.0" y="262">23.22x</text>
+<text x="201.33198438016123" y="294" text-anchor="middle" fill="#777">1x = same speed (log scale)</text>
 </svg>

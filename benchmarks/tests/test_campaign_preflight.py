@@ -100,3 +100,23 @@ def test_preflight_records_governor_and_resources(tmp_path, monkeypatch, memory,
         facts, _ = run()
         assert facts["cpu_governor_performance"] is False
         assert facts["memory_required_bytes"] == 2000
+
+
+def test_only_named_foreign_commands_are_ignored():
+    from scripts import campaign_preflight as pf
+
+    sample = [{"pid": 1, "command": "md126_resync", "cpu_percent": 23.0},
+              {"pid": 2, "command": "rustc", "cpu_percent": 40.0},
+              {"pid": 3, "command": "bash", "cpu_percent": 1.0}]
+    heavy, ignored = pf.split_foreign_load(sample, {"md126_resync"})
+    assert [row["command"] for row in heavy] == ["rustc"]
+    assert [row["command"] for row in ignored] == ["md126_resync"]
+
+
+def test_foreign_command_patterns_may_end_with_a_star():
+    from scripts import campaign_preflight as pf
+
+    sample = [{"pid": 1, "command": "kworker/4:1H-kblockd", "cpu_percent": 7.0},
+              {"pid": 2, "command": "kworkerish", "cpu_percent": 9.0}]
+    heavy, ignored = pf.split_foreign_load(sample, {"kworker/*"})
+    assert [row["command"] for row in heavy] == ["kworkerish"] and len(ignored) == 1

@@ -81,6 +81,13 @@ def sample_cpu_load(
     )
 
 
+def split_foreign_load(sample: list[dict], ignored: set[str]) -> tuple[list[dict], list[dict]]:
+    """Split processes above the CPU limit into those that fail the gate and those the owner named as ignorable."""
+    over = [row for row in sample if row["cpu_percent"] > CPU_LIMIT_PERCENT]
+    named = lambda row: any(row["command"].startswith(name[:-1]) if name.endswith("*") else row["command"] == name for name in ignored)
+    return [row for row in over if not named(row)], [row for row in over if named(row)]
+
+
 def _cpu_model(proc: Path = Path("/proc")) -> str | None:
     match = re.search(r"^model name\s*:\s*(.+)$", (proc / "cpuinfo").read_text(), re.MULTILINE)
     return match[1] if match else None
@@ -184,7 +191,11 @@ def preflight(
             problems.append("host identity or CPU policy changed since the first unit")
         facts["load_sample_seconds"] = LOAD_SECONDS
         facts["load_sample"] = sample_cpu_load()
-        heavy = [row for row in facts["load_sample"] if row["cpu_percent"] > CPU_LIMIT_PERCENT]
+        ignored = {name for name in os.environ.get("FASTMOB_IGNORE_FOREIGN_COMMANDS", "").split(",") if name}
+        heavy, facts["ignored_foreign_load"] = split_foreign_load(facts["load_sample"], ignored)
+        if facts["ignored_foreign_load"]:
+            print("Warning: ignoring foreign load from " + ", ".join(
+                f"{row['command']} ({row['cpu_percent']:.1f}%)" for row in facts["ignored_foreign_load"]), file=sys.stderr)
         if heavy:
             problems.append("foreign processes exceeded 5% CPU: " + ", ".join(
                 f"{row['command']} (pid {row['pid']}, {row['cpu_percent']:.2f}%)" for row in heavy

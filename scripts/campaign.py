@@ -423,7 +423,7 @@ class Campaign:
 
     def require_gate(self, name: str) -> dict:
         gate = self.ledger["gates"].get(name) or {}
-        if gate.get("status") != "pass" and not (name == "G2-initial" and gate.get("status") == "owner waived"):
+        if gate.get("status") != "pass" and not (name in {"G2-initial", "G2-final", "G1-final"} and gate.get("status") == "owner waived"):
             raise CampaignError(f"{name} gate has not passed")
         return gate
 
@@ -549,11 +549,19 @@ class Campaign:
         del self.ledger["gates"]["G2-initial"]
         self.save()
 
-    def waive_g2(self, reason: str) -> None:
-        old = self.ledger["gates"].get("G2-initial", {})
+    def waive_g1(self, reason: str) -> None:
+        old = self.ledger["gates"].get("G1-final", {})
         if not reason.strip() or old.get("status") != "fail":
-            raise CampaignError("G2 waiver requires a reason and a failed initial gate")
-        self.ledger["gates"]["G2-initial"] = {"status": "owner waived", "reason": reason, "timestamp": now(), "failed_gate": old}
+            raise CampaignError("G1 waiver requires a reason and a failed final gate")
+        self.ledger["gates"]["G1-final"] = {"status": "owner waived", "reason": reason, "timestamp": now(), "failed_gate": old}
+        self.save()
+
+    def waive_g2(self, reason: str, *, final: bool = False) -> None:
+        name = "G2-final" if final else "G2-initial"
+        old = self.ledger["gates"].get(name, {})
+        if not reason.strip() or old.get("status") != "fail":
+            raise CampaignError(f"G2 waiver requires a reason and a failed {'final' if final else 'initial'} gate")
+        self.ledger["gates"][name] = {"status": "owner waived", "reason": reason, "timestamp": now(), "failed_gate": old}
         self.save()
 
     def run_wave(self, *, published: Path, only: str | None, until: str | None, accept_drift: str | None) -> None:
@@ -695,6 +703,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     amendment.add_argument("--reason", required=True)
     waiver = sub.add_parser("waive-g2")
     waiver.add_argument("--reason", required=True)
+    waiver.add_argument("--final", action="store_true", help="waive the failed G2-final gate instead of G2-initial")
+    g1_waiver = sub.add_parser("waive-g1")
+    g1_waiver.add_argument("--reason", required=True)
     for command in ("ladder", "lock-data", "preflight", "status", "run", "smoke", "probe", "estimate"):
         piece = sub.add_parser(command)
         if command in {"run", "smoke"}:
@@ -729,8 +740,10 @@ def main(argv: list[str] | None = None) -> int:
         with campaign_lock():
             campaign = Campaign(args.plan_file, root, args.data_dir, smoke=smoke)
             campaign.migrate()
-            if args.command == "waive-g2":
-                campaign.waive_g2(args.reason)
+            if args.command == "waive-g1":
+                campaign.waive_g1(args.reason)
+            elif args.command == "waive-g2":
+                campaign.waive_g2(args.reason, final=args.final)
             elif args.command == "amend-g2":
                 campaign.amend_g2(args.reason)
             elif args.command == "ladder":

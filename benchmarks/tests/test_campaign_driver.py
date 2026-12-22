@@ -63,6 +63,42 @@ def test_g2_amendment_preserves_failed_gate_and_original_plan(tmp_path):
         reloaded.amend_g2("again")
 
 
+def test_final_g2_waiver_needs_a_failed_final_gate_and_lets_the_campaign_finish(tmp_path):
+    plan = tmp_path / "plan.json"
+    campaign.freeze(plan, 42)
+    context = campaign.Campaign(plan, tmp_path / "results", tmp_path / "data")
+    failed = {"status": "fail", "probes": [{"repeat": []}]}
+    with pytest.raises(campaign.CampaignError):
+        context.waive_g2("no failed gate yet", final=True)
+    context.ledger["gates"]["G2-final"] = failed
+    with pytest.raises(campaign.CampaignError):
+        context.require_gate("G2-final")
+    context.waive_g2("owner approved: governor is schedutil", final=True)
+    assert context.require_gate("G2-final")["failed_gate"] == failed
+    assert "G2-initial" not in context.ledger["gates"]
+    with pytest.raises(campaign.CampaignError):
+        context.waive_g2("", final=True)
+
+
+def test_final_g1_waiver_needs_a_failed_gate_and_a_reason_and_keeps_the_flags(tmp_path):
+    plan = tmp_path / "plan.json"
+    campaign.freeze(plan, 42)
+    context = campaign.Campaign(plan, tmp_path / "results", tmp_path / "data")
+    with pytest.raises(campaign.CampaignError):
+        context.waive_g1("no failed gate yet")
+    failed = {"status": "fail", "flagged": [{"library": "transbigdata", "operation": "jump_lengths"}]}
+    context.ledger["gates"]["G1-final"] = failed
+    with pytest.raises(campaign.CampaignError):
+        context.require_gate("G1-final")
+    with pytest.raises(campaign.CampaignError):
+        context.waive_g1("  ")
+    context.waive_g1("owner reviewed the flagged pairs")
+    assert context.require_gate("G1-final")["failed_gate"] == failed
+    context.ledger["gates"]["G1-initial"] = failed
+    with pytest.raises(campaign.CampaignError):
+        context.require_gate("G1-initial")
+
+
 def test_lock_refuses_competitor_but_child_mode_is_exempt(tmp_path, monkeypatch):
     monkeypatch.setenv(campaign_lock.LOCK_PATH, str(tmp_path / "host.lock"))
     cmd = [sys.executable, "-m", "benchmarks._common.campaign_lock"]
