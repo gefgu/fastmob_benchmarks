@@ -28,7 +28,7 @@ holds Overture/GeoLife parquet caches and `cache/osm/`.
 fastmob's `fetch_road_network(min_lon, min_lat, max_lon, max_lat, release)` queries
 Overture Maps transportation data directly from public S3, so this needs outbound
 internet but no account or manual download. The runner pins the Overture release
-with `OVERTURE_RELEASE = "2026-07-22.0"`. Fetch time is network-I/O-bound and varies
+with `OVERTURE_RELEASE = "2026-12-16.0"`. Fetch time is network-I/O-bound and varies
 by host and connection; that is a real property of the measurement, not noise to
 remove. The fetched nodes/edges for the point-scaling tier are cached as
 `cache/nodes_225km2.parquet` / `cache/edges_225km2.parquet`.
