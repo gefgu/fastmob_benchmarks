@@ -132,7 +132,7 @@ Ratios divide the comparison library's mean seconds or memory delta by fastmob's
 | py312_intel_xeon_silver_4316_40c | maximum_distance | b51406 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | speed | library | timeout | b51406 |
 | py312_intel_xeon_silver_4316_40c | waiting_times | b51406 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | speed | library | timeout | b51406 |
 
-1776 comparison rows were excluded from exact ratios by correctness or equivalence checks.
+1872 comparison rows were excluded from exact ratios by correctness or equivalence checks.
 
 <details><summary>Comparison details</summary>
 
@@ -2059,68 +2059,100 @@ Ratios divide the comparison library's mean seconds or memory delta by fastmob's
 | preprocessing | cluster | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / skipped | 2.2285 | n/a | n/a | unverified |  |
 | preprocessing | cluster | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / skipped | 0.5455 | n/a | n/a | unverified |  |
 | preprocessing | compress | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 5.2191 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 5.2191 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 5.2191 | 163.5606 | 31.34x | pass | output row count differs |
 | preprocessing | compress | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 6.3265 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 6.3265 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 6.3265 | 163.5606 | 25.85x | pass | output row count differs |
 | preprocessing | compress | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.3523 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 1.3523 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 1.3523 | 168.3692 | 124.50x | pass | output row count differs |
 | preprocessing | compress | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.5183 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 1.5183 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 1.5183 | 168.3692 | 110.89x | pass | output row count differs |
 | preprocessing | compress | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.6557 | 251.8847 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.6557 | 100.6404 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.6557 | 15.3221 | 23.37x | pass |  |
 | preprocessing | compress | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.8058 | 251.8847 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.8058 | 100.6404 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.8058 | 15.3221 | 19.02x | pass |  |
 | preprocessing | compress | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.1811 | 288.0577 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.1811 | 100.6404 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.1811 | 15.8243 | 87.37x | pass |  |
 | preprocessing | compress | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.2180 | 288.0577 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.2180 | 100.6404 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.2180 | 15.8243 | 72.59x | pass |  |
 | preprocessing | compress | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0643 | 26.1246 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0643 | 4.1530 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0643 | 1.5506 | 24.13x | pass |  |
 | preprocessing | compress | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0873 | 26.1246 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0873 | 4.1530 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0873 | 1.5506 | 17.76x | pass |  |
 | preprocessing | compress | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0238 | 26.8590 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0238 | 4.1530 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0238 | 1.5814 | 66.43x | pass |  |
 | preprocessing | compress | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0301 | 26.8590 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0301 | 4.1530 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0301 | 1.5814 | 52.62x | pass |  |
 | preprocessing | compress | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 1.7365 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 1.7365 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 1.7365 | 56.2007 | 32.36x | pass |  |
 | preprocessing | compress | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 2.1274 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 2.1274 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 2.1274 | 56.2007 | 26.42x | pass |  |
 | preprocessing | compress | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.5052 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.5052 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.5052 | 57.7574 | 114.33x | pass |  |
 | preprocessing | compress | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.5647 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.5647 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.5647 | 57.7574 | 102.27x | pass |  |
 | preprocessing | compress | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.6589 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 1.6589 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 1.6589 | 154.0923 | 92.89x | pass | output row count differs |
 | preprocessing | compress | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.9969 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 1.9969 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 1.9969 | 154.0923 | 77.17x | pass | output row count differs |
 | preprocessing | compress | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.6751 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 0.6751 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.6751 | 155.5798 | 230.47x | pass | output row count differs |
 | preprocessing | compress | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.6155 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 0.6155 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.6155 | 155.5798 | 252.78x | pass | output row count differs |
 | preprocessing | compress | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.2385 | 250.9275 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.2385 | 90.3658 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.2385 | 14.7008 | 61.64x | pass |  |
 | preprocessing | compress | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.3093 | 250.9275 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.3093 | 90.3658 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.3093 | 14.7008 | 47.53x | pass |  |
 | preprocessing | compress | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0908 | 263.3489 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0908 | 90.3658 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0908 | 14.9349 | 164.45x | pass |  |
 | preprocessing | compress | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.1097 | 263.3489 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.1097 | 90.3658 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.1097 | 14.9349 | 136.18x | pass |  |
 | preprocessing | compress | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0335 | 26.3814 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0335 | 4.1726 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0335 | 1.5040 | 44.85x | pass |  |
 | preprocessing | compress | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0483 | 26.3814 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0483 | 4.1726 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0483 | 1.5040 | 31.15x | pass |  |
 | preprocessing | compress | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0170 | 26.8158 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0170 | 4.1726 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0170 | 1.5112 | 88.70x | pass |  |
 | preprocessing | compress | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0226 | 26.8158 | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0226 | 4.1726 | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0226 | 1.5112 | 66.85x | pass |  |
 | preprocessing | compress | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.5899 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.5899 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.5899 | 53.4736 | 90.65x | pass |  |
 | preprocessing | compress | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.7313 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.7313 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) | threads1_reused |
 | preprocessing | compress | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.7313 | 53.4736 | 73.12x | pass |  |
 | preprocessing | compress | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.2712 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.2712 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.2712 | 54.2012 | 199.84x | pass |  |
 | preprocessing | compress | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.2465 | n/a | n/a | not equivalent (Drops points instead of merging them) |  |
+| preprocessing | compress | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.2465 | n/a | n/a | not equivalent (Collapses detected stop segments only and keeps moving points) |  |
 | preprocessing | compress | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.2465 | 54.2012 | 219.88x | pass |  |
 | preprocessing | filter | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 6.1680 | 76.2386 | 12.36x | pass | threads1_reused |
 | preprocessing | filter | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 6.1680 | 244.1066 | 39.58x | pass | output row count differs |
@@ -2379,37 +2411,69 @@ Ratios divide the comparison library's mean seconds or memory delta by fastmob's
 | preprocessing | segment_speed | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3331 | n/a | n/a | unverified |  |
 | preprocessing | segment_speed | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3331 | n/a | n/a | unverified |  |
 | preprocessing | segment_stop | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 4.1676 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 4.1676 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 4.0133 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 4.0133 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.1082 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 1.1082 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.0047 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 1.0047 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.4633 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.4633 | 80.4680 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.5109 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.5109 | 80.4680 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1964 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.1964 | 80.4680 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.2110 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.2110 | 80.4680 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0680 | 177.7012 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0680 | 3.0233 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0732 | 177.7012 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0732 | 3.0233 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0273 | 183.3370 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0273 | 3.0233 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0528 | 183.3370 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0528 | 3.0233 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.4270 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 1.4270 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.4883 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 1.4883 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.4005 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.4005 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3799 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.3799 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 2.2889 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 2.2889 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 2.2270 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 2.2270 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.9731 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 0.9731 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.8676 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 0.8676 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.3411 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.3411 | 80.1823 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.2818 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.2818 | 80.1823 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1654 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.1654 | 80.1823 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1645 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.1645 | 80.1823 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0383 | 176.5618 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0383 | 2.9337 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0420 | 176.5618 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0420 | 2.9337 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0244 | 184.9333 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0244 | 2.9337 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0449 | 184.9333 | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0449 | 2.9337 | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.8346 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.8346 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.9279 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.9279 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) | threads1_reused |
 | preprocessing | segment_stop | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3578 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.3578 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_stop | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3338 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | segment_stop | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.3338 | n/a | n/a | not equivalent (Splits at adjacent-point distance and labels stops by summed time) |  |
 | preprocessing | segment_temporal | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 3.5638 | 232.8140 | n/a | unverified |  |
 | preprocessing | segment_temporal | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 3.3464 | 232.8140 | n/a | unverified |  |
 | preprocessing | segment_temporal | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 1.2553 | 230.2578 | n/a | unverified |  |
@@ -2667,68 +2731,100 @@ Ratios divide the comparison library's mean seconds or memory delta by fastmob's
 | preprocessing | smooth_kalman | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.6351 | n/a | n/a | unverified |  |
 | preprocessing | smooth_kalman | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.6064 | n/a | n/a | unverified |  |
 | preprocessing | stay_locations | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 3.9823 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 3.9823 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g182 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 3.9823 | 186.1463 | 46.74x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 4.0182 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 4.0182 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g182 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 4.0182 | 186.1463 | 46.33x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.2384 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 1.2384 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g182 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 1.2384 | 195.5232 | 157.88x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.2214 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 1.2214 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g182 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 1.2214 | 195.5232 | 160.08x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.5162 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.5162 | 80.1402 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g20 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.5162 | 19.5956 | 37.96x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.4165 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.4165 | 80.1402 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g20 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.4165 | 19.5956 | 47.05x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1698 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.1698 | 80.1402 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g20 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.1698 | 20.1476 | 118.69x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1661 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.1661 | 80.1402 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g20 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.1661 | 20.1476 | 121.32x | pass | output row count differs |
 | preprocessing | stay_locations | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0707 | 169.3964 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0707 | 2.9327 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g5 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0707 | 2.0065 | 28.36x | pass |  |
 | preprocessing | stay_locations | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0849 | 169.3964 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0849 | 2.9327 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g5 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0849 | 2.0065 | 23.65x | pass |  |
 | preprocessing | stay_locations | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0277 | 175.7041 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0277 | 2.9327 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g5 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0277 | 2.0424 | 73.78x | pass |  |
 | preprocessing | stay_locations | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0272 | 175.7041 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0272 | 2.9327 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g5 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0272 | 2.0424 | 75.16x | pass |  |
 | preprocessing | stay_locations | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.3058 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 1.3058 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g60 | indexed | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 1.3058 | 65.3016 | 50.01x | pass | output row count differs |
 | preprocessing | stay_locations | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.5909 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 1.5909 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g60 | indexed | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 1.5909 | 65.3016 | 41.05x | pass | output row count differs |
 | preprocessing | stay_locations | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.4634 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.4634 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g60 | indexed | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.4634 | 65.3818 | 141.10x | pass | output row count differs |
 | preprocessing | stay_locations | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.4362 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.4362 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g60 | indexed | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.4362 | 65.3818 | 149.88x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 1.8880 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 1.8880 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g182 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 1.8880 | 177.2803 | 93.90x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 2.0222 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 2.0222 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g182 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 2.0222 | 177.2803 | 87.67x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.7700 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / skipped | 0.7700 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g182 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.7700 | 180.8722 | 234.89x | pass | output row count differs |
 | preprocessing | stay_locations | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.7847 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / skipped | 0.7847 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g182 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.7847 | 180.8722 | 230.49x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.3180 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.3180 | 80.7966 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g20 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.3180 | 18.3358 | 57.65x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.3631 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.3631 | 80.7966 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g20 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.3631 | 18.3358 | 50.50x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1416 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.1416 | 80.7966 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g20 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.1416 | 19.3779 | 136.87x | pass | output row count differs |
 | preprocessing | stay_locations | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / timeout | 0.1391 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.1391 | 80.7966 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g20 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.1391 | 19.3779 | 139.30x | pass | output row count differs |
 | preprocessing | stay_locations | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0409 | 167.2004 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0409 | 3.0234 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g5 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0409 | 1.9215 | 46.99x | pass |  |
 | preprocessing | stay_locations | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0496 | 167.2004 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0496 | 3.0234 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g5 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0496 | 1.9215 | 38.76x | pass |  |
 | preprocessing | stay_locations | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0210 | 173.6096 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / ok | 0.0210 | 3.0234 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g5 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0210 | 1.9639 | 93.49x | pass |  |
 | preprocessing | stay_locations | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / ok | 0.0236 | 173.6096 | n/a | fail (user sets differ) | output row count differs |
+| preprocessing | stay_locations | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / ok | 0.0236 | 3.0234 | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g5 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.0236 | 1.9639 | 83.08x | pass |  |
 | preprocessing | stay_locations | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.7241 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.7241 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g60 | presorted | 1 | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.7241 | 62.1256 | 85.79x | pass | output row count differs |
 | preprocessing | stay_locations | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.8427 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.8427 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) | threads1_reused |
 | preprocessing | stay_locations | g60 | presorted | 1 | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.8427 | 62.1256 | 73.72x | pass | output row count differs |
 | preprocessing | stay_locations | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3158 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | pymove-3.0.1+eddae2ce | ok / timeout | 0.3158 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g60 | presorted | default | fastmob-0.3.4+7462b9da pandas | scikit-mobility-1.3.1+84237334 | ok / ok | 0.3158 | 62.3570 | 197.48x | pass | output row count differs |
 | preprocessing | stay_locations | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | movingpandas-0.22.4+18dd2781 | ok / skipped | 0.3026 | n/a | n/a | fail (user sets differ) |  |
+| preprocessing | stay_locations | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | pymove-3.0.1+eddae2ce | ok / timeout | 0.3026 | n/a | n/a | not equivalent (Labels points in stop segments instead of returning stay locations) |  |
 | preprocessing | stay_locations | g60 | presorted | default | fastmob-0.3.4+7462b9da polars | scikit-mobility-1.3.1+84237334 | ok / ok | 0.3026 | 62.3570 | 206.10x | pass | output row count differs |
 
 </details>
@@ -2737,6 +2833,6 @@ Ratios divide the comparison library's mean seconds or memory delta by fastmob's
 
 - Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz, 40 logical cores, governor `schedutil`.
 - Libraries include fastmob 0.3.4, humobi 0.1.17, movingpandas 0.22.4, ptrail 1.0, pymove 3.0.1, skmob 1.3.1, trackintel 1.4.2, tracktable 1.7.3, transbigdata 0.5.3.
-- Exported with harness commit `59b0cbd+dirty`.
+- Exported with harness commit `abfe47a+dirty`.
 - [Methodology](../METHODOLOGY.md)
 - Case, comparison, and iteration CSVs are in the host directories.
