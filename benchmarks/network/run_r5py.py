@@ -22,7 +22,7 @@ for n in (100, 1000):
     s = pts.sample(n, random_state=0).reset_index(drop=True)
     g = gpd.GeoDataFrame({"id": range(n)}, geometry=gpd.points_from_xy(s.longitude, s.latitude), crs=4326)
     times = []
-    for _ in range(3):
+    for _ in range(5):
         t = time.perf_counter()
         m = r5py.TravelTimeMatrix(net, origins=g, destinations=g,
                                   transport_modes=[r5py.TransportMode.CAR]).copy()
