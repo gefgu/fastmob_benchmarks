@@ -3,6 +3,9 @@
 NOT_EQUIVALENT = {
     ("preprocessing", "compress", "movingpandas"): "Drops points instead of merging them",
     ("preprocessing", "simplify_douglas_peucker", "movingpandas"): "Planar tolerance in degrees",
+    ("preprocessing", "compress", "pymove"): "Collapses detected stop segments only and keeps moving points",
+    ("preprocessing", "stay_locations", "pymove"): "Labels points in stop segments instead of returning stay locations",
+    ("preprocessing", "segment_stop", "pymove"): "Splits at adjacent-point distance and labels stops by summed time",
     ("measures", "distance_straight_line", "ptrail"): "Distance from start instead of cumulative path length",
     ("measures", "distance_straight_line", "tracktable"): "End-to-end distance instead of cumulative path length",
     ("measures", "jump_lengths", "humobi"): "Planar distances in degrees",

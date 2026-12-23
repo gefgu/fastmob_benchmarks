@@ -205,6 +205,12 @@ TRACKTABLE_MEASURES = {"distance_straight_line", "jump_lengths", "radius_of_gyra
 TRANSBIGDATA_MEASURES = {"home_location", "work_location", "jump_lengths", "trajectory_entropy", "od_matrix"}
 PYMOVE_MEASURES: set[str] = set()  # PyMove's only "home"-related function (join_with_home_by_id) requires
 # pre-known home coordinates as input -- it joins/labels, it doesn't detect. No genuine home_location analogue.
+# PyMove does generate per-point distance and time-to-previous features, which are two series measures, and the
+# two reductions sum/max the distance feature. Those pairings sit outside the frozen Wave 1 plan: they are listed
+# here, kept out of ``comparison_libraries``, and added by ``build_cases`` only when ``--case-libraries`` names pymove.
+PYMOVE_SUPPLEMENTAL_MEASURES = {"jump_lengths", "waiting_times", "distance_straight_line", "maximum_distance"}
+PYMOVE_REDUCTIONS = {"distance_straight_line": "sum", "maximum_distance": "max"}
+PYMOVE_WORKAROUNDS = {"waiting_times"}
 MOVINGPANDAS_REDUCTIONS = {"distance_straight_line": "sum", "maximum_distance": "max"}
 
 
@@ -228,6 +234,10 @@ def comparison_libraries(name: str) -> list[str]:
     if name in PYMOVE_MEASURES:
         libs.append("pymove")
     return libs
+
+
+def supplemental_libraries(name: str) -> list[str]:
+    return ["pymove"] if name in PYMOVE_SUPPLEMENTAL_MEASURES else []
 
 
 @dataclass(frozen=True)
@@ -829,8 +839,53 @@ def transbigdata_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Call
     raise SkippedMetric("no transbigdata analogue wired")
 
 
+def _pymove_reduce_distance(frame: Any, *, reduction: str, **kwargs: Any) -> Any:
+    """Per-user sum or max of PyMove's ``dist_to_prev`` feature (metres)."""
+    frame.generate_dist_features(**kwargs)
+    return getattr(frame.groupby("id")["dist_to_prev"], reduction)()
+
+
+def _pymove_distance_features(frame: Any, **kwargs: Any) -> Any:
+    frame.generate_dist_features(**kwargs)  # inplace on the per-call input copy
+    return frame
+
+
+def _pymove_time_features(frame: Any, **kwargs: Any) -> Any:
+    """``generate_time_features`` raises AttributeError on any user with a single record (``.at[user, "datetime"]``
+    returns a scalar Timestamp, which has no ``.values``), and Brightkite has such users. The sibling
+    ``generate_dist_time_speed_features`` guards that case and also yields ``time_to_prev``, at the price of
+    computing distance and speed too, so the comparison is labelled "library + workaround"."""
+    frame.generate_dist_time_speed_features(**kwargs)
+    return frame
+
+
 def pymove_callable_for_spec(spec: MeasureSpec, raw_df: Any) -> tuple[Callable[..., Any], dict[str, Any], Any]:
-    raise SkippedMetric("no pymove analogue: join_with_home_by_id requires pre-known home coordinates")
+    """PyMove 3.0.1 ``PandasMoveDataFrame`` wiring (metres and seconds, converted outside the timer)."""
+    try:
+        from pymove import PandasMoveDataFrame
+        from pymove.utils.log import set_verbosity
+
+        set_verbosity("WARNING")  # PyMove only draws its tqdm bars at INFO
+    except Exception as exc:
+        raise SkippedMetric(f"pymove import failed: {exc}") from exc
+    if spec.name not in PYMOVE_SUPPLEMENTAL_MEASURES:
+        raise SkippedMetric("no pymove analogue: join_with_home_by_id requires pre-known home coordinates")
+
+    df = raw_df.dropna(subset=["user", "check-in_time", "latitude", "longitude"])
+    df = df[df["latitude"].between(-90, 90) & df["longitude"].between(-180, 180)]
+    if df["check-in_time"].dt.tz is not None:
+        df = df.assign(**{"check-in_time": df["check-in_time"].dt.tz_localize(None)})
+    # PyMove's generate_* methods assume contiguous, time-ordered rows per user (their sort_values call is
+    # a no-op), so the sort happens here, outside the timer, as it does inside the PTRAIL/MovingPandas constructors.
+    df = df[["user", "check-in_time", "latitude", "longitude"]].sort_values(["user", "check-in_time"], kind="mergesort")
+    frame = PandasMoveDataFrame(
+        df.reset_index(drop=True), latitude="latitude", longitude="longitude", datetime="check-in_time", traj_id="user"
+    )
+    if spec.name == "jump_lengths":
+        return _pymove_distance_features, {"label_id": "id"}, frame
+    if spec.name == "waiting_times":
+        return _pymove_time_features, {"label_id": "id"}, frame
+    return _pymove_reduce_distance, {"reduction": PYMOVE_REDUCTIONS[spec.name], "label_id": "id"}, frame
 
 
 LIBRARY_DISPATCH: dict[str, Callable[[MeasureSpec, Any], tuple[Callable[..., Any], dict[str, Any], Any]]] = {
@@ -1011,7 +1066,9 @@ def measure_case(case: Case, args: argparse.Namespace, *, censor: dict[str, Any]
         "pair_first": case.pair_first, "pair_position": case.pair_position,
         "presorted_kwarg": child.get("presorted_kwarg"),
         "comparison_mode": "library + reduction"
-        if case.library == "movingpandas" and case.name in MOVINGPANDAS_REDUCTIONS else None,
+        if (case.library == "movingpandas" and case.name in MOVINGPANDAS_REDUCTIONS)
+        or (case.library == "pymove" and case.name in PYMOVE_REDUCTIONS)
+        else "library + workaround" if case.library == "pymove" and case.name in PYMOVE_WORKAROUNDS else None,
         "status": run_status, "reason": run.get("reason"),
         "average_seconds": child.get("average_seconds"), "stdev_seconds": child.get("stdev_seconds"),
         "minimum_seconds": child.get("minimum_seconds"), "warmup_seconds": child.get("warmup_seconds"),
@@ -1043,6 +1100,7 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
                 continue
             subjects = [("fastmob", backend) for backend in FASTMOB_BACKENDS]
             subjects.extend((library, None) for library in comparison_libraries(name))
+            subjects.extend((library, None) for library in supplemental_libraries(name) if library in (args.case_libraries or ()))
             orders = ("raw", "sorted") if args.order == "both" else (args.order,)
             for library, backend in subjects:
                 for order, first, position in common_runner.paired_orders(

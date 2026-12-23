@@ -73,6 +73,7 @@ PROVENANCE_PACKAGES = {
     "skmob": ["scikit-mobility", "pandas", "numpy"],
     "movingpandas": ["movingpandas", "geopandas", "pandas", "numpy"],
     "ptrail": ["ptrail", "pandas", "numpy"],
+    "pymove": ["pymove", "pandas", "numpy"],
 }
 TIME_BIN = Path("/usr/bin/time")
 RESULT_MARKER = "__FASTMOB_PREPROCESSING_BENCH_RESULT__="
@@ -80,7 +81,7 @@ GEOLIFE_COLUMNS = ["user", "check-in_time", "latitude", "longitude"]
 LOCATION_ID_PRECISION = 3  # decimal degrees (~111m grid cells at the equator)
 
 FASTMOB_BACKENDS = ("pandas", "polars")
-LIBRARIES = ("fastmob", "skmob", "movingpandas", "ptrail")
+LIBRARIES = ("fastmob", "skmob", "movingpandas", "ptrail", "pymove")
 DEFAULT_SIZES = (1_000, 10_000, 100_000, 1_000_000, 4_000_000)
 
 DISTANCE_OPERATIONS = {"distance_dtw", "distance_frechet", "distance_hausdorff", "distance_lcss"}
@@ -154,10 +155,14 @@ class BenchmarkSpec:
     kwargs: dict[str, Any]
     movingpandas_api: str | None = None
     ptrail_api: str | None = None
+    pymove_api: str | None = None
 
 
 PREPROCESSING_METRICS: tuple[BenchmarkSpec, ...] = (
-    BenchmarkSpec("filter", "fastmob.preprocessing", "skmob.preprocessing.filtering", "filter", {}),
+    BenchmarkSpec(
+        "filter", "fastmob.preprocessing", "skmob.preprocessing.filtering", "filter", {},
+        pymove_api="filters.clean_gps_speed_max_radius",
+    ),
     BenchmarkSpec(
         "compress",
         "fastmob.preprocessing",
@@ -165,6 +170,7 @@ PREPROCESSING_METRICS: tuple[BenchmarkSpec, ...] = (
         "compress",
         {},
         movingpandas_api="MinDistanceGeneralizer.generalize",
+        pymove_api="compression.compress_segment_stop_to_point",
     ),
     BenchmarkSpec(
         "stay_locations",
@@ -173,6 +179,7 @@ PREPROCESSING_METRICS: tuple[BenchmarkSpec, ...] = (
         "stay_locations",
         {},
         movingpandas_api="TrajectoryStopDetector.get_stop_points",
+        pymove_api="stay_point_detection.create_or_update_move_stop_by_dist_time",
     ),
     BenchmarkSpec("cluster", "fastmob.preprocessing", "skmob.preprocessing.clustering", "cluster", {}),
     BenchmarkSpec(
@@ -259,6 +266,7 @@ PREPROCESSING_METRICS: tuple[BenchmarkSpec, ...] = (
         "segment",
         {"method": "observation_gap", "gap_s": 3600.0},
         movingpandas_api="ObservationGapSplitter.split",
+        pymove_api="segmentation.by_max_time",
     ),
     BenchmarkSpec(
         "segment_speed",
@@ -275,6 +283,7 @@ PREPROCESSING_METRICS: tuple[BenchmarkSpec, ...] = (
         "segment",
         {"method": "stop", "stop_radius_km": 0.2, "minutes_for_a_stop": 20.0},
         movingpandas_api="StopSplitter.split",
+        pymove_api="stay_point_detection.create_or_update_move_stop_by_dist_time",
     ),
     BenchmarkSpec(
         "segment_value_change",
@@ -503,6 +512,27 @@ def load_clean_geolife_ptrail(data_path: Path, size: int, order: str = "sorted")
     return KinematicFeatures.create_speed_column(tdf)
 
 
+def load_clean_geolife_pymove(data_path: Path, size: int, order: str = "sorted") -> Any:
+    """GeoLife as a PyMove ``PandasMoveDataFrame`` (columns id, datetime, lat, lon).
+
+    PyMove assumes each user's rows are already contiguous and time-ordered:
+    ``_prepare_generate_data`` calls ``sort_values`` without assigning the result, so
+    its ``sort=True`` argument does nothing. The frame is therefore sorted by
+    (user, time) here, outside the timer, the same way the PTRAIL and MovingPandas
+    constructors sort before the timed call. Indexed and Presorted inputs thus reach
+    PyMove in the same state.
+    """
+    from pymove import PandasMoveDataFrame
+
+    df = clean_comparison_pandas(load_ordered_frame(load_geolife_pandas, data_path, size, order))
+    if df["check-in_time"].dt.tz is not None:
+        df["check-in_time"] = df["check-in_time"].dt.tz_localize(None)
+    df = df[["user", "check-in_time", "latitude", "longitude"]].sort_values(["user", "check-in_time"], kind="mergesort")
+    return PandasMoveDataFrame(
+        df.reset_index(drop=True), latitude="latitude", longitude="longitude", datetime="check-in_time", traj_id="user"
+    )
+
+
 def make_skmob_tdf(skmob_module: Any, df: Any) -> Any:
     return skmob_module.TrajDataFrame(
         df.copy(), latitude="latitude", longitude="longitude", datetime="check-in_time", user_id="user"
@@ -594,6 +624,9 @@ def load_case_input(case: Case, data_path: Path) -> Any:
 
     if case.library == "ptrail":
         return load_clean_geolife_ptrail(data_path, size, order)
+
+    if case.library == "pymove":
+        return load_clean_geolife_pymove(data_path, size, order)
 
     raise ValueError(f"Unsupported library: {case.library}")
 
@@ -771,8 +804,61 @@ def ptrail_callable_for_spec(spec: BenchmarkSpec) -> tuple[Callable[[Any], Any],
     raise SkippedMetric("no benchmarkable PTRAIL analogue")
 
 
+def pymove_callable_for_spec(spec: BenchmarkSpec) -> tuple[Callable[[Any], Any], dict[str, Any]]:
+    """PyMove 3.0.1 wiring. Units: metres, seconds, metres per second.
+
+    Every call runs ``inplace=True`` on the fresh per-call input copy and returns that frame, so the
+    timer excludes the defensive ``.copy()`` PyMove would otherwise make. PyMove silences its
+    tqdm bars below INFO, so the level is raised to avoid measuring terminal output.
+    """
+    try:
+        from pymove.utils.log import set_verbosity
+
+        set_verbosity("WARNING")
+        from pymove.preprocessing import filters, segmentation, stay_point_detection
+    except Exception as exc:
+        raise SkippedMetric(f"pymove import failed: {exc}") from exc
+
+    if spec.name == "filter":
+        # fastmob default max_speed_kmh=500 -> 500 / 3.6 m/s
+
+        def filter_call(frame: Any, **kwargs: Any) -> Any:
+            filters.clean_gps_speed_max_radius(frame, inplace=True, **kwargs)
+            return frame
+
+        return filter_call, {"label_id": "id", "speed_max": 500.0 / 3.6}
+    if spec.name == "segment_observation_gap":
+
+        def gap_call(frame: Any, **kwargs: Any) -> Any:
+            segmentation.by_max_time(frame, inplace=True, **kwargs)
+            return frame
+
+        return gap_call, {"label_id": "id", "max_time_between_adj_points": 3600.0, "drop_single_points": False}
+    if spec.name in {"segment_stop", "stay_locations"}:
+        # Defaults of the fastmob call: 0.2 km radius, 20 minutes.
+
+        def stop_call(frame: Any, **kwargs: Any) -> Any:
+            stay_point_detection.create_or_update_move_stop_by_dist_time(frame, inplace=True, **kwargs)
+            return frame
+
+        return stop_call, {"dist_radius": 200.0, "time_radius": 1200.0, "label_id": "id"}
+    if spec.name == "compress":
+        from pymove.preprocessing import compression
+
+        def compress_call(frame: Any, **kwargs: Any) -> Any:
+            compression.compress_segment_stop_to_point(frame, inplace=True, **kwargs)
+            return frame
+
+        return compress_call, {
+            "point_mean": "centroid", "drop_moves": False, "label_id": "id", "dist_radius": 200.0, "time_radius": 1200.0,
+        }
+    raise SkippedMetric("no benchmarkable PyMove analogue")
+
+
 def preprocessing_callable(case: Case) -> tuple[Any, dict[str, Any]]:
     spec = find_spec(case.operation)
+    if case.library == "pymove":
+        return pymove_callable_for_spec(spec)
     if case.library == "movingpandas":
         return movingpandas_callable_for_spec(spec)
     if case.library == "ptrail":
@@ -1017,6 +1103,15 @@ def comparison_libraries(operation: str) -> list[str]:
     return libs
 
 
+# Libraries outside the frozen Wave 1 plan. ``comparison_libraries`` (which the frozen plan, the tiers and the V0
+# correctness gate use) never lists them; ``build_cases`` adds them only when ``--case-libraries`` names them.
+SUPPLEMENTAL_LIBRARIES = ("pymove",)
+
+
+def supplemental_libraries(operation: str) -> list[str]:
+    return ["pymove"] if find_spec(operation).pymove_api else []
+
+
 def concrete_orders(order: str) -> tuple[str, ...]:
     return ("raw", "sorted") if order == "both" else (order,)
 
@@ -1037,6 +1132,9 @@ def build_cases(args: argparse.Namespace) -> list[Case]:
                 continue
             subjects = [("fastmob", backend) for backend in FASTMOB_BACKENDS]
             subjects.extend((library, None) for library in comparison_libraries(operation))
+            subjects.extend(
+                (library, None) for library in supplemental_libraries(operation) if library in (args.case_libraries or ())
+            )
             for library, backend in subjects:
                 for order, first, position in common_runner.paired_orders(
                     orders, args.pair_seed, "preprocessing", operation, library, backend, rung or size, args.threads, args.phase,

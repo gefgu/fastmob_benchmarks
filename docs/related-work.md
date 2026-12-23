@@ -19,7 +19,7 @@ file is the interpreter the environment is built with). Licences are in [THIRD_P
 | trackintel | <https://github.com/mie-lab/trackintel> | <https://trackintel.readthedocs.io/> | 1.4.2 (`trackintel.txt`) | measures, trajectory_hierarchy |
 | TransBigData | <https://github.com/ni1o1/transbigdata> | <https://transbigdata.readthedocs.io/> | 0.5.3 (`transbigdata.txt`) | measures, network |
 | Tracktable | <https://github.com/sandialabs/tracktable> | <https://tracktable.readthedocs.io> | 1.7.3 (`tracktable.txt`) | measures |
-| PyMove | <https://github.com/InsightLab/PyMove> | <https://pymove.readthedocs.io/> | 3.0.1 (`pymove.txt`) | measures |
+| PyMove | <https://github.com/InsightLab/PyMove> | <https://pymove.readthedocs.io/> | 3.0.1 (`pymove.txt`) | preprocessing, measures |
 | MoveTK (C++, optional) | <https://github.com/movetk/movetk> | <https://movetk.readthedocs.io/> | commit pinned in `scripts/setup_movetk.sh` | `movetk_cpp/` drivers |
 | SparkMobility (optional) | <https://github.com/humnetlab/sparkmobility> | repository | commit pinned in `benchmarks/environments/sparkmobility.README.md` | sparkmobility |
 | stplanr (R, optional) | <https://github.com/ropensci/stplanr> | <https://docs.ropensci.org/stplanr/> | conda-forge, not pinned | network (with OSRM) |

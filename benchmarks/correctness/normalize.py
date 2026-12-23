@@ -10,11 +10,12 @@ from typing import Any
 
 from benchmarks.correctness.compare import convert
 
-USER_COLUMNS = ("user", "uid", "user_id", "traj_id", "trajectory_id")
+USER_COLUMNS = ("user", "uid", "user_id", "traj_id", "trajectory_id", "id")
 TIME_COLUMNS = ("check-in_time", "datetime", "timestamp", "start_timestamp", "started_at", "t")
 LAT_COLUMNS = ("latitude", "lat")
 LON_COLUMNS = ("longitude", "lng", "lon", "long")
 SERIES_METRICS = {"jump_lengths", "waiting_times"}
+PYMOVE_FEATURES = {"jump_lengths": "dist_to_prev", "waiting_times": "time_to_prev"}
 VALUE_ALIASES = {
     "number_of_locations": ("Number of Locations", "Number_of_locations", "n_locations"),
     "location_frequency": ("frequency", "freq"),
@@ -92,7 +93,10 @@ def _value_table(frame, operation, library):
             raise ValueError(f"ambiguous {operation} value column in {list(frame.columns)}")
         column = candidates[0]
     values = {}
-    unit = "h" if (library, operation) == ("humobi", "waiting_times") else None
+    unit = {
+        ("humobi", "waiting_times"): "h",
+        ("pymove", "jump_lengths"): "m", ("pymove", "distance_straight_line"): "m", ("pymove", "maximum_distance"): "m",
+    }.get((library, operation))
     if operation in SERIES_METRICS:
         stamps = _column(frame, (*TIME_COLUMNS, "__index2"), optional=True)
         if stamps is not None:
@@ -233,4 +237,6 @@ def normalize(suite: str, operation: str, library: str, output: Any, raw: Any = 
     if library == "ptrail" and operation == "jump_lengths":
         column = _column(frame, ("Distance",))
         frame = frame.rename(columns={column: operation})
+    if library == "pymove" and operation in PYMOVE_FEATURES:
+        frame = frame.rename(columns={PYMOVE_FEATURES[operation]: operation})
     return _value_table(frame, operation, library)

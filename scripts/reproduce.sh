@@ -304,7 +304,7 @@ if not target.exists():
 PYEOF
 
     local prep_libs=(fastmob) meas_libs=(fastmob) lib
-    for lib in skmob movingpandas ptrail; do
+    for lib in skmob movingpandas ptrail pymove; do
         have_lib_env "$lib" && prep_libs+=("$lib")
     done
     for lib in skmob humobi movingpandas ptrail trackintel tracktable transbigdata pymove; do

@@ -38,6 +38,7 @@ LIBRARIES = {
     "transbigdata": ("TransBigData", "#6a8f3c"),
     "humobi": ("HuMobi", "#a05a7a"),
     "tracktable": ("Tracktable", "#7a7a52"),
+    "pymove": ("PyMove", "#5b4b9a"),
     "sparkmobility": ("SparkMobility", "#c0504d"),
 }
 CSV_NAMES = {"scikitmobility": "skmob"}
