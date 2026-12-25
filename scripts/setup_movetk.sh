@@ -155,6 +155,13 @@ else
     esac
 fi
 
+# Upstream bugs at the pinned commit. GreedyOutlierDetector declares m_predicate before m_threshold, so the predicate is built
+# from an uninitialised threshold (the detector keeps only the first point), and ZhengOutlierDetector never advances its previous-point iterator or emits the last segment. The patch fixes these (idempotent).
+PATCH="$MOVETK_DIR/../scripts/movetk_patches/outlier_detectors.patch"
+if [ "$DRY_RUN" -eq 0 ] && git -C "$SRC_REPO" apply --check "$PATCH" 2>/dev/null; then
+    run git -C "$SRC_REPO" apply "$PATCH"
+fi
+
 # ---------------------------------------------------------------------- 3. build
 echo "### 3/3 build: movetk/build.sh"
 run "$MOVETK_DIR/build.sh"

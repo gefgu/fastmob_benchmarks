@@ -1,0 +1,40 @@
+diff --git a/src/include/movetk/outlierdetection/GreedyOutlierDetector.h b/src/include/movetk/outlierdetection/GreedyOutlierDetector.h
+index b40d3df..8f50496 100644
+--- a/src/include/movetk/outlierdetection/GreedyOutlierDetector.h
++++ b/src/include/movetk/outlierdetection/GreedyOutlierDetector.h
+@@ -83,8 +83,8 @@ public:
+ 	}
+ 
+ private:
++	NT m_threshold;  // declared first: m_predicate is initialised from it (upstream order read an uninitialised value)
+ 	BinaryPredicate m_predicate;
+-	NT m_threshold;
+ };
+ }  // namespace movetk::outlierdetection
+ 
+diff --git a/src/include/movetk/outlierdetection/ZhengOutlierDetector.h b/src/include/movetk/outlierdetection/ZhengOutlierDetector.h
+index cb7f9bc..0578a70 100644
+--- a/src/include/movetk/outlierdetection/ZhengOutlierDetector.h
++++ b/src/include/movetk/outlierdetection/ZhengOutlierDetector.h
+@@ -71,7 +71,7 @@ namespace movetk::outlierdetection {
+             void operator()(InputIterator first, InputIterator beyond, OutputIterator result) {
+             size_t segment_size = 1;
+             auto range_start = first;
+-            for (auto prev = first, it = std::next(first); it != beyond; it++) {
++            for (auto prev = first, it = std::next(first); it != beyond; ++it, ++prev) {  // upstream never advanced prev
+                 if (m_predicate(*prev, *it))
+                     segment_size++;
+                 else {
+@@ -84,6 +84,12 @@ namespace movetk::outlierdetection {
+                     segment_size = 1;
+                 }
+             }
++            // upstream never emitted the last segment
++            if (segment_size > m_min_seg_size) {
++                for (auto it_to_copy = range_start; it_to_copy != beyond; ++it_to_copy) {
++                    *result = it_to_copy;
++                }
++            }
+         }  // operator()
+     private:
+         Predicate m_predicate;
