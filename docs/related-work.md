@@ -11,7 +11,7 @@ file is the interpreter the environment is built with). Licences are in [THIRD_P
 
 | Library | Source | Documentation | Pin | Used by |
 |---|---|---|---|---|
-| fastmob | <https://github.com/gefgu/fastmob> | <https://gefgu.github.io/fastmob/> | `fastmob==0.3.4` in `pyproject.toml` / `uv.lock` | all suites |
+| fastmob | <https://github.com/Fastkit-Mobility/fastmob> | <https://fastkit-mobility.github.io/fastmob/> | `fastmob==0.3.4` in `pyproject.toml` / `uv.lock` | all suites |
 | scikit-mobility | <https://github.com/scikit-mobility/scikit-mobility> | <https://scikit-mobility.github.io/scikit-mobility/> | 1.3.1 (`skmob.txt`) | preprocessing, measures, privacy, evaluation, generative_models |
 | MovingPandas | <https://github.com/movingpandas/movingpandas> | <https://movingpandas.readthedocs.io/> | 0.22.4 (`movingpandas.txt`) | preprocessing, measures |
 | PTRAIL | <https://github.com/YakshHaranwala/PTRAIL> | <https://PTRAIL.readthedocs.io/en/latest/> | 1.0 (`ptrail.txt`) | preprocessing, measures |

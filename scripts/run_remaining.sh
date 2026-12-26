@@ -4,7 +4,8 @@
 # One fastmob process at a time (each step runs under the campaign lock). A failed step is logged and the next one
 # runs; a step with a .done marker is skipped, so the driver can be restarted.
 set -u
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+cd "$ROOT" || exit 1
 export HOME=/mnt/raid5/gustavo/bench_home TMPDIR=/mnt/raid5/tmp XDG_CACHE_HOME=/mnt/raid5/gustavo/bench_home/.cache
 export FASTMOB_ALLOW_KERNEL_DRIFT=1 FASTMOB_ALLOW_GOVERNOR_DRIFT=1 FASTMOB_RESUME_OLD_ROOT=/mnt/raid5/gustavo/fastmob_benchmarks
 export PATH=/mnt/raid5/gustavo/.local/bin:$PATH

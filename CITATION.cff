@@ -10,7 +10,7 @@ authors:
     # TODO: orcid
     # TODO: affiliation
 license: MIT
-repository-code: "https://github.com/gefgu/fastmob_benchmarks"
+repository-code: "https://github.com/Fastkit-Mobility/fastmob_benchmarks"
 # TODO: doi (assign after the first Zenodo release is archived)
 keywords:
   - benchmark

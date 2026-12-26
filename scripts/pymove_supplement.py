@@ -22,7 +22,6 @@ in ``<root>/pymove_supplement/supplement.json``.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -33,8 +32,8 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from benchmarks._common import datasets, metadata, runner  # noqa: E402
-from benchmarks._common.campaign_lock import campaign_lock, lock_fds  # noqa: E402
+from benchmarks._common import datasets, metadata  # noqa: E402
+from benchmarks._common.campaign_lock import campaign_lock  # noqa: E402
 from benchmarks._common.output import atomic_write_json  # noqa: E402
 from scripts import campaign, campaign_preflight  # noqa: E402
 

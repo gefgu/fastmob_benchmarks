@@ -2,7 +2,8 @@
 # Follow-up to run_remaining.sh: the fastmob gravity cases of the SparkMobility suite (needs statsmodels, so a copy of the
 # benchmark environment with statsmodels==0.15.0, the version of the published SparkMobility environment) and the MoveTK check.
 set -u
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+cd "$ROOT" || exit 1
 export HOME=/mnt/raid5/gustavo/bench_home TMPDIR=/mnt/raid5/tmp XDG_CACHE_HOME=/mnt/raid5/gustavo/bench_home/.cache PATH=/mnt/raid5/gustavo/.local/bin:$PATH
 export FASTMOB_ALLOW_KERNEL_DRIFT=1 FASTMOB_ALLOW_GOVERNOR_DRIFT=1 FASTMOB_RESUME_OLD_ROOT=/mnt/raid5/gustavo/fastmob_benchmarks
 STATE="$ROOT/logs/remaining"; LOCK="python3 benchmarks/_common/campaign_lock.py --"

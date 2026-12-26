@@ -1,6 +1,6 @@
 # fastmob_benchmarks
 
-Benchmark protocol and harness for comparing [fastmob](https://github.com/gefgu/fastmob), a Rust-backed
+Benchmark protocol and harness for comparing [fastmob](https://github.com/Fastkit-Mobility/fastmob), a Rust-backed
 mobility-analysis library installed from PyPI, with other open-source movement-data libraries:
 scikit-mobility, MovingPandas, PTRAIL, HuMobi, trackintel, TransBigData, Tracktable, PyMove and, as optional extras,
 MoveTK (C++), SparkMobility and stplanr/OSRM. It is written for researchers and engineers who need to know how
@@ -63,7 +63,7 @@ set is of the order of 10 GB, an estimate, not measured). Building the full tier
 (`scripts/fetch_data.sh --help`).
 
 ```bash
-git clone https://github.com/gefgu/fastmob_benchmarks.git && cd fastmob_benchmarks
+git clone https://github.com/Fastkit-Mobility/fastmob_benchmarks.git && cd fastmob_benchmarks
 
 bash scripts/reproduce.sh setup [--all]          # root .venv from uv.lock; --all: also the comparison environments
 bash scripts/reproduce.sh data [--quick|--full]  # download + checksum-verify + derive inputs (default: quick)

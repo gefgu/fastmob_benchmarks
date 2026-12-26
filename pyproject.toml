@@ -31,8 +31,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/gefgu/fastmob_benchmarks"
-Repository = "https://github.com/gefgu/fastmob_benchmarks"
+Homepage = "https://github.com/Fastkit-Mobility/fastmob_benchmarks"
+Repository = "https://github.com/Fastkit-Mobility/fastmob_benchmarks"
 
 [dependency-groups]
 dev = ["pytest", "ruff", "shellcheck-py"]

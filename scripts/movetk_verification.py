@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -92,9 +91,8 @@ def simplify(results: list[dict]) -> None:
     src = ROOT / "data" / "geolife_sorted_full.csv"
     n = int(sum(1 for _ in open(SIMP)) - 1)
     raw = pd.read_csv(src, nrows=n)
-    cols = list(raw.columns)
     sim = pd.read_csv(SIMP, usecols=["uid", "row_index"])
-    ucol, tcol, la, lo = cols[0], cols[1], cols[2], cols[3]
+    tcol, la, lo = raw.columns[1:4]
     raw = raw.assign(uid=sim.uid.to_numpy(), row_index=sim.row_index.to_numpy())
     raw[tcol] = pd.to_datetime(raw[tcol])
     users = [str(u) for u in raw.uid.unique()]
